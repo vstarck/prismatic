@@ -1,0 +1,45 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseModel, usersOf, dependenciesOf, varUsages } from '../model.mjs';
+import { check } from '../check.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const coreDir = join(here, '..');
+const SAMPLE = join(here, '..', '..', 'iview', 'test', 'fixtures', 'sample.yaml');
+const model = () => parseModel(readFileSync(SAMPLE, 'utf8'), 'sample.yaml');
+
+test('core stays browser-safe: no node: imports outside node.mjs', () => {
+  for (const f of readdirSync(coreDir).filter((f) => f.endsWith('.mjs') && f !== 'node.mjs')) {
+    const src = readFileSync(join(coreDir, f), 'utf8');
+    assert.doesNotMatch(src, /from\s+['"]node:/, `${f} imports a node: module`);
+  }
+});
+
+test('dependenciesOf / usersOf give direct lineage within a flow', () => {
+  const m = model();
+  const get = (id) => m.flows[0].all.find((s) => s.refId === id);
+  const deps = dependenciesOf(get('getAcmeOrder'));
+  assert.deepEqual(deps.steps.map((d) => d.step.refId), ['getOrderLines']);
+  assert.deepEqual(deps.unresolved, []);
+  assert.deepEqual(usersOf(get('getAcmeOrder')).map((u) => u.step.refId), ['orderExists', 'reportNotFound']);
+});
+
+test('varUsages covers steps, other config vars and pages', () => {
+  const m = model();
+  const u = varUsages(m, m.configVars.find((c) => c.key === 'Acme Connection'));
+  assert.deepEqual(u.steps.map((s) => s.step.refId), ['getAcmeOrder']);
+  assert.deepEqual(u.configVars.map((c) => c.configVar.key), ['Field Mapping']);
+  assert.deepEqual(u.pages, ['Setup']);
+});
+
+test('check issues carry structured targets', () => {
+  const m = parseModel(readFileSync(SAMPLE, 'utf8').replace('value: getAcmeOrder.results\n', 'value: nope.results\n'));
+  const res = check(m);
+  const ref = res.issues.find((i) => i.code === 'unresolved-reference');
+  assert.deepEqual(ref.target, { flow: 1, step: 'reportNotFound' });
+  const unused = res.issues.find((i) => i.code === 'unused-config-var');
+  assert.deepEqual(unused.target, { configVar: 'Unused Setting' });
+});

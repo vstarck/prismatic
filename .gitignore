@@ -1,0 +1,24 @@
+# Secrets / local config
+.env
+.env.*
+!.env.example
+
+# Node
+node_modules/
+npm-debug.log*
+
+# Captured webhook payloads (prism integrations:flows:listen defaults to ./payloads)
+# These may contain customer data. Commit sanitized fixtures elsewhere, never raw captures.
+payloads/
+
+# Tool output / scratch
+.tmp/
+*.local.yaml
+*.local.yml
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json

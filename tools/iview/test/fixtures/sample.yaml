@@ -1,0 +1,196 @@
+# Synthetic fixture modeled on the structure of a real definitionVersion 7 export.
+# No real data. Covers: trigger, code steps, branch with conditions, loop, references,
+# config vars (incl. connection with masked inputs and an empty optional configVar input),
+# cross-flow invocation, config pages with an htmlElement.
+configPages:
+  - elements:
+      - type: configVar
+        value: Acme Connection
+      - type: htmlElement
+        value: <p>Map at least <b>one</b> field</p>
+      - type: configVar
+        value: Field Mapping
+    name: Setup
+    userLevelConfigured: false
+definitionVersion: 7
+description: Sample integration
+endpointType: flow_specific
+flows:
+  - description: ''
+    endpointSecurityType: customer_optional
+    isSynchronous: false
+    name: Order Created
+    steps:
+      - action:
+          component:
+            isPublic: true
+            key: webhook-triggers
+            version: 13
+          key: webhook
+        description: ''
+        inputs:
+          body:
+            type: value
+            value: ''
+        isTrigger: true
+        name: Order Created Trigger
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 87
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: "module.exports = async ({ logger, configVars }, stepResults) => {\n  const mapping = configVars[\"Field Mapping\"];\n  const { body } = stepResults.orderCreatedTrigger.results;\n  return { data: { lines: body.data.lines, mapping } };\n};"
+        name: Get Order Lines
+      - action:
+          component:
+            isPublic: true
+            key: acme
+            version: 4
+          key: getRecord
+        description: ''
+        inputs:
+          connection:
+            type: configVar
+            value: Acme Connection
+          id:
+            type: reference
+            value: getOrderLines.results.data.id
+          headers:
+            type: complex
+            value:
+              - name:
+                  type: value
+                  value: Content-Type
+                type: value
+                value: application/json
+          optionalConnection:
+            type: configVar
+            value: ''
+        name: Get Acme Order
+      - action:
+          component:
+            isPublic: true
+            key: branch
+            version: 37
+          key: branchOnExpression
+        branches:
+          - name: Found
+            steps:
+              - action:
+                  component:
+                    isPublic: true
+                    key: loop
+                    version: 21
+                  key: loopOverItems
+                description: ''
+                inputs:
+                  items:
+                    type: reference
+                    value: getOrderLines.results.data.lines
+                name: Loop Over Lines
+                steps:
+                  - action:
+                      component:
+                        isPublic: true
+                        key: code
+                        version: 87
+                      key: runCode
+                    description: ''
+                    inputs:
+                      code:
+                        type: value
+                        value: "module.exports = async (context, stepResults) => {\n  const item = stepResults.loopOverLines.currentItem;\n  return { data: item.response.stepResults.nodes };\n};"
+                    name: Map Line
+          - name: Else
+            steps:
+              - action:
+                  component:
+                    isPublic: true
+                    key: cross-flow
+                    version: 2
+                  key: invokeFlow
+                description: ''
+                inputs:
+                  data:
+                    type: reference
+                    value: getAcmeOrder.results
+                  flowName:
+                    type: value
+                    value: Report Error
+                name: Report Not Found
+        description: ''
+        inputs:
+          conditions:
+            type: complex
+            value:
+              - name: Found
+                type: complex
+                value:
+                  - and
+                  - - exists
+                    - name: ''
+                      type: reference
+                      value: getAcmeOrder.results.data
+        name: Order Exists?
+  - description: ''
+    endpointSecurityType: customer_optional
+    isSynchronous: false
+    name: Report Error
+    steps:
+      - action:
+          component:
+            isPublic: true
+            key: cross-flow
+            version: 2
+          key: crossFlow
+        description: ''
+        inputs: {}
+        isTrigger: true
+        name: Report Error Trigger
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 87
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: "module.exports = async ({ configVars }, stepResults) => {\n  const { errorMessage } =\n    stepResults.reportErrorTrigger.results.body.data;\n  return { data: errorMessage };\n};"
+        name: Build Error Message
+name: Sample Integration
+requiredConfigVars:
+  - connection:
+      component:
+        isPublic: true
+        key: acme
+        version: 4
+      key: apiKey
+    dataType: connection
+    inputs:
+      apiKey:
+        type: value
+        value: SUPER_SECRET_VALUE
+    key: Acme Connection
+    orgOnly: false
+  - dataType: jsonForm
+    defaultValue: ''
+    inputs:
+      code:
+        type: value
+        value: "module.exports = async (context) => {\n  return { result: { schema: {} } };\n};"
+      connection:
+        type: configVar
+        value: Acme Connection
+    key: Field Mapping
+    orgOnly: false
+  - dataType: string
+    defaultValue: unused@example.com
+    key: Unused Setting
+    orgOnly: true

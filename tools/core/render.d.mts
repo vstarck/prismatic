@@ -1,0 +1,10 @@
+export declare const DEFAULT_WIDTH: number;
+export declare function lines(range: [number, number] | null): string;
+export declare function truncate(s: string, width?: number): string;
+export declare function isEmptyInput(input: unknown): boolean;
+export declare function renderScalar(value: unknown, width: number): string;
+export declare function renderInput(input: unknown, width?: number): string;
+export declare function stepLabel(step: unknown): string;
+export declare function renderTree(steps: unknown[], opts: unknown, indent?: string): string[];
+export declare function conditionsByBranch(step: unknown): Record<string, string>;
+export declare function table(rows: unknown[][], headers?: unknown[]): string[];

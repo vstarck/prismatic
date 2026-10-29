@@ -1,0 +1,39 @@
+# tools
+
+Tooling for integration YAML: validate, normalize, inspect, diff, and later run (arc 0003).
+The plan is in `arc/0002-yaml-tooling.md`, and the runtime choice in ADR 0002 (Node.js).
+
+Setup: `npm install` at the repo root. Tests: `npm test`.
+
+## Conventions (all tools)
+
+Agents are first-class users of these tools, so every tool must:
+
+1. **Be non-interactive.** No prompts. Everything comes from flags, args or env vars.
+2. **Self-document.** `--help` prints usage, flags and examples.
+3. **Separate data from chatter.** Results go to stdout and diagnostics to stderr.
+   Support `--json` for machine-readable output.
+4. **Use meaningful exit codes.** `0` ok, `1` the check found problems, `2` usage/internal error.
+5. **Be read-only by default.** Anything that writes files needs an explicit flag (`--write`), and
+   tools never call Prismatic in ways that change things.
+6. **Be deterministic.** Same input, same output. No timestamps or random ordering in the output.
+7. **Have tests with fixtures.** Fixtures go under `tools/<tool>/fixtures/` and must be sanitized
+   (no real customer data or secrets).
+
+## Layout (proposed)
+
+```
+tools/
+├── README.md
+├── schema/            # JSON Schema for integration YAML (derived from real exports), planned
+├── core/              # shared logic (no node: imports outside core/node.mjs)
+└── <tool-name>/       # one folder per tool: entry, test/ (+ fixtures), README
+```
+
+## Index
+
+| Tool | Purpose | Status |
+|---|---|---|
+| [core](core/) | Shared, browser-safe parsing/model/checks used by iview and the viewer | library |
+| [iview](iview/README.md) | Token-efficient CLI viewer and consistency checker for integration YAML | usable (read-only) |
+| [viewer](viewer/README.md) | Flow Viewer SPA: designer-like flows, lineage, issues, review notes, live reload (`npm run viewer`) | usable |
