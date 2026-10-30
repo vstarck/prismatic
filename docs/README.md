@@ -8,6 +8,7 @@ Session notes go in `memory/`, and planned work goes in `arc/`.
 ### Prismatic
 - [low-code/](prismatic/low-code/README.md): **curated low-code reference** (flows, triggers, steps, config, connections,
   runtime limits, patterns, connectors), condensed from the full docs dump. Start here.
+- [components/](prismatic/components/README.md): **component cards**, the per-component YAML reference (generated + notes)
 - [concepts.md](prismatic/concepts.md): glossary of the Prismatic domain model
 - [yaml-format.md](prismatic/yaml-format.md): what we know about the integration YAML, with confidence levels
 - [cli.md](prismatic/cli.md): `prism` CLI commands we use, with caveats

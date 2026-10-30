@@ -1,0 +1,443 @@
+{
+  "sources": [
+    "examples/dacodes-stm/netsuite-v1.yaml"
+  ],
+  "excluded": [
+    "integrations/fizzbuzz/integration.yaml"
+  ],
+  "actions": {
+    "branch/branchOnExpression": {
+      "files": [
+        "examples/dacodes-stm/netsuite-v1.yaml"
+      ],
+      "inputs": {
+        "conditions": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ]
+      }
+    },
+    "code/runCode": {
+      "files": [
+        "examples/dacodes-stm/netsuite-v1.yaml"
+      ],
+      "inputs": {
+        "code": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ]
+      }
+    },
+    "cross-flow/crossFlow": {
+      "files": [
+        "examples/dacodes-stm/netsuite-v1.yaml"
+      ],
+      "inputs": {}
+    },
+    "cross-flow/invokeFlow": {
+      "files": [
+        "examples/dacodes-stm/netsuite-v1.yaml"
+      ],
+      "inputs": {
+        "data": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "flowName": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ]
+      }
+    },
+    "dealhub-billing/dealhubCallback": {
+      "files": [
+        "examples/dacodes-stm/netsuite-v1.yaml"
+      ],
+      "inputs": {
+        "connectionInput": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "debugInput": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "entity": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "entityData": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "entityId": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ]
+      }
+    },
+    "dealhub-billing/getAccount": {
+      "files": [
+        "examples/dacodes-stm/netsuite-v1.yaml"
+      ],
+      "inputs": {
+        "accountExtIdInput": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "connectionInput": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "debugInput": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ]
+      }
+    },
+    "http/httpPost": {
+      "files": [
+        "examples/dacodes-stm/netsuite-v1.yaml"
+      ],
+      "inputs": {
+        "connection": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "data": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "debugRequest": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "headers": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "ignoreSslErrors": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "includeFullResponse": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "maxRetries": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "queryParams": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "responseType": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "retryDelayMS": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "retryOnAllErrors": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "timeout": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "url": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "useExponentialBackoff": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ]
+      }
+    },
+    "loop/loopOverItems": {
+      "files": [
+        "examples/dacodes-stm/netsuite-v1.yaml"
+      ],
+      "inputs": {
+        "items": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ]
+      }
+    },
+    "netsuite/createRecord": {
+      "files": [
+        "examples/dacodes-stm/netsuite-v1.yaml"
+      ],
+      "inputs": {
+        "connection": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "debugInput": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "payload": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "recordType": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ]
+      }
+    },
+    "netsuite/getRecord": {
+      "files": [
+        "examples/dacodes-stm/netsuite-v1.yaml"
+      ],
+      "inputs": {
+        "connection": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "debugInput": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "expandSubResources": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "fields": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "id": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "recordType": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "simpleEnumFormat": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ]
+      }
+    },
+    "netsuite/rawRequest": {
+      "files": [
+        "examples/dacodes-stm/netsuite-v1.yaml"
+      ],
+      "inputs": {
+        "connection": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "data": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "debugRequest": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "fileData": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "fileDataFileNames": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "formData": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "headers": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "maxRetries": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "method": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "queryParams": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "responseType": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "retryAllErrors": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "retryDelayMS": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "serviceType": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "timeout": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "url": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "useExponentialBackoff": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ]
+      }
+    },
+    "netsuite/suiteQLQuery": {
+      "files": [
+        "examples/dacodes-stm/netsuite-v1.yaml"
+      ],
+      "inputs": {
+        "connection": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "debugInput": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "limitInput": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "offsetInput": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "suiteQLInput": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ]
+      }
+    },
+    "persist-data/appendInstanceValueToList": {
+      "files": [
+        "examples/dacodes-stm/netsuite-v1.yaml"
+      ],
+      "inputs": {
+        "keyInput": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "valueInput": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ]
+      }
+    },
+    "persist-data/getInstanceValue": {
+      "files": [
+        "examples/dacodes-stm/netsuite-v1.yaml"
+      ],
+      "inputs": {
+        "defaultValueInput": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "keyInput": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ]
+      }
+    },
+    "persist-data/saveInstanceValue": {
+      "files": [
+        "examples/dacodes-stm/netsuite-v1.yaml"
+      ],
+      "inputs": {
+        "dynamicValues": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "keyInput": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "valueInput": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ]
+      }
+    },
+    "prismatic/rawRequest": {
+      "files": [
+        "examples/dacodes-stm/netsuite-v1.yaml"
+      ],
+      "inputs": {
+        "connection": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "query": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "variables": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ]
+      }
+    },
+    "sendgrid/sendEmail": {
+      "files": [
+        "examples/dacodes-stm/netsuite-v1.yaml"
+      ],
+      "inputs": {
+        "bcc": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "cc": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "content": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "contentId": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "disposition": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "fileName": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "fileType": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "fromEmail": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "fromName": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "html": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "multipleAttachments": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "personalizations": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "replyToEmail": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "replyToName": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "sendGridConnection": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "subject": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "subscriptionTracking": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "text": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "to": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ]
+      }
+    },
+    "sleep/sleep": {
+      "files": [
+        "examples/dacodes-stm/netsuite-v1.yaml"
+      ],
+      "inputs": {
+        "ms": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ]
+      }
+    },
+    "stop-execution/stopExecution": {
+      "files": [
+        "examples/dacodes-stm/netsuite-v1.yaml"
+      ],
+      "inputs": {
+        "contentType": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "headers": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "jsonBody": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "statusCode": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ]
+      }
+    },
+    "webhook-triggers/webhook": {
+      "files": [
+        "examples/dacodes-stm/netsuite-v1.yaml"
+      ],
+      "inputs": {
+        "body": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "contentType": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "headers": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ],
+        "statusCode": [
+          "examples/dacodes-stm/netsuite-v1.yaml"
+        ]
+      }
+    }
+  }
+}

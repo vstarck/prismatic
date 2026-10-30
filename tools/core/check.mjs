@@ -4,7 +4,13 @@
 
 import { lines } from './render.mjs';
 
-export function check(model) {
+/**
+ * @param {object} model  parseModel() result
+ * @param {object} [opts]
+ * @param {object} [opts.observed]  docs/prismatic/components/_observed.json (evidence from real exports)
+ * @param {string} [opts.file]      repo-relative path of this file (its own usage doesn't count as evidence)
+ */
+export function check(model, opts = {}) {
   const issues = [];
   // `target` lets UIs attach an issue to an element: { flow, step } | { flow } | { configVar } | { page }
   const add = (level, code, where, msg, range, target = null) =>
@@ -59,6 +65,31 @@ export function check(model) {
     // Scoped connections (customer/org/user connections managed outside the integration) are
     // referenced via `useScopedConfigVar` and never appear on config pages: not an issue.
     if (!cv.pages.length && !cv.raw.useScopedConfigVar) add('warning', 'config-var-not-on-page', `config var "${cv.key}"`, 'not placed on any config page', cv.lines, { configVar: cv.key });
+  }
+
+  // Evidence check: flag actions / input keys that no *other* real export has shown us.
+  // Catches guessed YAML keys in hand-authored YAML before Prismatic rejects (or silently drops) them.
+  // Reference exports (observed.sources) ARE the evidence, so the rule only applies to other files
+  // (hand-authored YAML, new work).
+  if (opts.observed?.actions && !(opts.observed.sources ?? []).includes(opts.file)) {
+    const self = opts.file ?? null;
+    const others = (files) => (files ?? []).filter((f) => f !== self);
+    for (const flow of model.flows) {
+      for (const st of flow.all) {
+        if (!st.component || !st.action) continue;
+        const ev = opts.observed.actions[`${st.component}/${st.action}`];
+        const where = `flow #${flow.index} ${st.addr} ${st.refId}`;
+        if (!others(ev?.files).length) {
+          add('warning', 'unverified-action', where, `${st.component}/${st.action} is not used in any reference export; its input keys are UNVERIFIED (see docs/prismatic/components/${st.component}.md)`, st.lines, { flow: flow.index, step: st.refId });
+          continue;
+        }
+        for (const k of Object.keys(st.inputs)) {
+          if (!others(ev.inputs?.[k]).length) {
+            add('warning', 'unverified-input-key', where, `input key "${k}" of ${st.component}/${st.action} has not been seen in any reference export (UNVERIFIED)`, st.lines, { flow: flow.index, step: st.refId });
+          }
+        }
+      }
+    }
   }
 
   return {

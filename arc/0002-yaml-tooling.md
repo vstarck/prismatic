@@ -41,6 +41,9 @@ Executing flows (that is arc 0003).
 - Does Prismatic's import validate strictly, or does it accept and then silently drop unknown fields?
 
 ## Log
+- 2026-10-30: Component cards (`tools/cards`, `docs/prismatic/components/`): per-component YAML reference generated from
+  exports + docs dump, with preserved hand-written notes. `_observed.json` powers the new `iview check` evidence rules
+  (`unverified-action`, `unverified-input-key`) for hand-authored YAML. Per-component bullets moved from yaml-format.md.
 - 2026-10-30: `prism integrations validate-yaml` exists: use it as the authoritative validator. A local JSON
   Schema remains useful for offline and agent use. `check` no longer flags scoped connections (`useScopedConfigVar`)
   as missing from pages. yaml-format.md now records `dataSource` shape, `tagline`, Stop Execution keys and scoped connections.

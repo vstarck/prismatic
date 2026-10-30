@@ -13,7 +13,8 @@
     "typecheck": "tsc -p tools/viewer/tsconfig.json",
     "test": "node --test \"tools/**/*.test.mjs\"",
     "pdocs": "node tools/pdocs/pdocs.mjs",
-    "docs:fetch": "node tools/pdocs/pdocs.mjs fetch"
+    "docs:fetch": "node tools/pdocs/pdocs.mjs fetch",
+    "cards": "node tools/cards/cards.mjs"
   },
   "dependencies": {
     "react": "^19.3.0",

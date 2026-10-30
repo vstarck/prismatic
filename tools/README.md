@@ -34,6 +34,7 @@ tools/
 
 | Tool | Purpose | Status |
 |---|---|---|
+| [cards](cards/README.md) | Generates component cards + `_observed.json` evidence from exports and the docs dump (`npm run cards`) | usable |
 | [core](core/) | Shared, browser-safe parsing/model/checks used by iview and the viewer | library |
 | [iview](iview/README.md) | Token-efficient CLI viewer and consistency checker for integration YAML | usable (read-only) |
 | [pdocs](pdocs/README.md) | Page-level access to Prismatic's 15 MB `llms-full.txt` docs dump (toc/show/search/connector) | usable |

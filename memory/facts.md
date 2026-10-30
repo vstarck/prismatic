@@ -25,5 +25,7 @@
 
 - DealHub ⇄ ERP integrations: DealHub posts `{eventType,...}` where `eventType` = **target flow name**. Callbacks carry `erpSyncStatus/erpInternalId/erpExtId/erpSyncMessage/erpLastSyncDate`. See docs/apps/dealhub.md. _(source: netsuite-v1 export, 2026-10-30)_
 
+- Component cards: `docs/prismatic/components/<key>.md`. Only ✅/⚠️ input keys are safe to write. Regenerate with `npm run cards`. _(source: session, 2026-10-30)_
+
 ## Environment
 - Repo lives at `~/code/dacodes/prismatic` on the maintainer's machine. _(source: session, 2026-10-29)_

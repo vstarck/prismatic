@@ -1,0 +1,12 @@
+{
+  "sources": ["examples", "integrations"],
+  "exclude": [
+    {
+      "path": "integrations/fizzbuzz/integration.yaml",
+      "reason": "hand-authored, not yet round-tripped through Prismatic (remove from this list once imported and re-exported)"
+    }
+  ],
+  "extra": ["log", "schedule-triggers", "management-triggers", "recursive-flow"],
+  "outDir": "docs/prismatic/components",
+  "dump": "docs/prismatic/llms-full.txt"
+}

@@ -10,7 +10,8 @@ Every section cites its source. Read these before reaching for `tools/pdocs`, an
 | [config-and-connections.md](config-and-connections.md) | Config pages, all 12 config var data types, visibility, data sources/JSON forms, connection types, OAuth 2.0 |
 | [runtime-and-operations.md](runtime-and-operations.md) | Runner limits, instance lifecycle, persisted state, executions, logs, retry/replay, alerting, multi-region |
 | [patterns.md](patterns.md) | Pagination, large data and files, parallel and recursive flows, FIFO queues |
-| [connectors.md](connectors.md) | Built-in logic/trigger/helper connectors and the app connectors we use: action keys + input labels |
+| [../components/](../components/README.md) | **Component cards**: one per component we use (keys seen in exports, examples, behavior notes) |
+| [connectors.md](connectors.md) | Helpers without a card yet, plus cross-component discrepancies |
 | [../cli.md](../cli.md) | `prism` commands for the export → edit → validate → import loop, with risk levels |
 
 ## Most important facts

@@ -64,6 +64,15 @@ Read in this order, and stop as soon as the question is answered:
 
 When you learn something durable from 3 or 4, add it to the relevant curated doc, with its source.
 
+## Writing or editing steps (component cards)
+
+Before adding or changing a step, read its component card: `docs/prismatic/components/<component-key>.md`.
+- Only write input keys marked ✅ or ⚠️ (seen in a real export). ❓ means UNVERIFIED: ask for an export
+  that uses the action, never guess.
+- `iview check` warns (`unverified-action`, `unverified-input-key`) when hand-authored YAML uses unseen actions or keys.
+- After adding or refreshing an export: `npm run cards`, then review and commit the card diffs. Put behavior learnings
+  in the card's **Notes** section (everything after `GENERATED:END`), with a source.
+
 ## Integration target docs
 
 Every integration has `integrations/<slug>/TARGET.md` (template: `docs/templates/integration-target.md`). It is

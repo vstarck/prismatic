@@ -63,23 +63,11 @@ Keys: `name`, `description`, `endpointSecurityType` (`customer_optional`), `isAg
   branches: [ { name, steps: [...] } ]   # branch steps only
   steps: [...]                           # loop steps only (loop body)
 ```
-- **Triggers** seen: `webhook-triggers/webhook`, and `cross-flow/crossFlow` for flows that only other flows call.
-- **Branch**: `branch/branchOnExpression`. `inputs.conditions` is a `complex` list with one entry per
-  branch: `{ name: <branch name>, type: complex, value: <expression> }`. Expressions are prefix
-  arrays, e.g. `[and, [exists, {type: reference, value: getInvoice.results.data}]]`. The `Else`
-  branch appears in `branches` but has no condition.
-- **Loop**: `loop/loopOverItems` with `inputs.items` (a reference). The body is under `steps`, and the current
-  item is referenced as `<loopStepId>.currentItem` (plus `<loopStepId>.index`, 0-based). After the loop,
-  `<loopStepId>.results` is the array of the **last body step's** results, one per iteration
-  ([looping docs](https://prismatic.io/docs/integrations/low-code-integration-designer/looping/)).
-  The loop component also has `loopNTimes` ("Repeat X Times") and `breakLoop`
-  ([component docs](https://prismatic.io/docs/components/loop/)). The YAML input key for
-  `loopNTimes`'s "Number of Iterations" is UNVERIFIED (not documented, not yet seen in an export).
-- **Code step**: `code/runCode`. `inputs.code.value` holds the JS source (a block scalar in the export):
-  `module.exports = async ({ logger, configVars }, stepResults) => { ... }`.
-- **Cross-flow call**: `cross-flow/invokeFlow` with `inputs.flowName` (literal flow name) and `inputs.data`.
-- **Stop Execution**: `stop-execution/stopExecution` with `inputs.statusCode`, `inputs.contentType`,
-  `inputs.headers` and `inputs.jsonBody` (UI label "Response Body"). This is how synchronous flows shape their HTTP response.
+- **Per-component YAML** (action keys, input keys seen in exports, examples, result paths, behavior) lives in
+  the **[component cards](components/README.md)**, generated from our exports by `npm run cards`. This file keeps only
+  the format that is common to every step.
+- Containers: branch steps hold `branches: [{ name, steps }]` (conditions in `inputs.conditions`, see the branch card);
+  loop steps hold their body in `steps`. The first step of a flow has `isTrigger: true`.
 - Private (custom) components have `isPublic: false`.
 
 ### Inputs
