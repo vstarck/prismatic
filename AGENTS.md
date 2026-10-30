@@ -26,6 +26,8 @@ and repeatable before touching the Prismatic low-code UI.
 |-----------------|-------------------------------------------------------------------------|
 | `docs/`         | Durable technical knowledge: Prismatic concepts, YAML format, CLI, ADRs |
 | `docs/decisions/` | Architecture Decision Records (ADRs). Numbered, never rewritten.     |
+| `docs/apps/`    | Notes on third-party systems (APIs, limits, contracts), with sources     |
+| `docs/templates/` | Templates, e.g. the integration target doc                            |
 | `arc/`          | Development arcs: scoped bodies of work with goals, tasks and exit criteria |
 | `memory/`       | Agent memory: durable facts + dated session logs                        |
 | `tools/`        | Tooling: `core/` (shared logic), `iview/` (CLI viewer), `viewer/` (Flow Viewer SPA) |
@@ -44,11 +46,29 @@ node tools/iview/iview.mjs step <file.yaml> <stepId>        # one step + depende
 node tools/iview/iview.mjs code <file.yaml> <stepId>        # a code step's JS
 node tools/iview/iview.mjs find <file.yaml> <regex>         # locate things
 node tools/iview/iview.mjs check <file.yaml>                # run before and after edits
+prism integrations validate-yaml <file.yaml>                # Prismatic's own validation, no import (needs `prism login`)
 ```
 
 Every output includes line ranges (`L120-180`). When you must see or edit raw YAML, read only
 that slice. Renaming a step changes its reference id and breaks references to it
 (see `docs/prismatic/yaml-format.md`).
+
+## Prismatic documentation (important)
+
+Read in this order, and stop as soon as the question is answered:
+1. `docs/prismatic/low-code/`: curated, condensed low-code reference with sources (start at its README).
+2. `docs/prismatic/yaml-format.md`: what we verified from real exports (YAML keys come only from here or from exports).
+3. `node tools/pdocs/pdocs.mjs search|show|connector`: page-level lookups in Prismatic's full docs dump.
+   **Never read `docs/prismatic/llms-full.txt` directly** (~3.8M tokens). Run `npm run docs:fetch` if it's missing.
+4. The web (`https://prismatic.io/docs/<path>.md`) for anything newer than the dump.
+
+When you learn something durable from 3 or 4, add it to the relevant curated doc, with its source.
+
+## Integration target docs
+
+Every integration has `integrations/<slug>/TARGET.md` (template: `docs/templates/integration-target.md`). It is
+the agreed **what and why**. Read it before changing that integration. Don't implement anything marked
+`DECISION NEEDED`: ask the human. Update its change log when behavior changes.
 
 ## Review notes (`*.review.yaml`)
 

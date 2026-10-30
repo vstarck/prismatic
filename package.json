@@ -11,7 +11,9 @@
     "viewer": "vite --config tools/viewer/vite.config.ts",
     "viewer:build": "vite build --config tools/viewer/vite.config.ts",
     "typecheck": "tsc -p tools/viewer/tsconfig.json",
-    "test": "node --test \"tools/**/*.test.mjs\""
+    "test": "node --test \"tools/**/*.test.mjs\"",
+    "pdocs": "node tools/pdocs/pdocs.mjs",
+    "docs:fetch": "node tools/pdocs/pdocs.mjs fetch"
   },
   "dependencies": {
     "react": "^19.3.0",

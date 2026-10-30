@@ -56,7 +56,9 @@ export function check(model) {
 
   for (const cv of model.configVars) {
     if (!usedVars.has(cv.key)) add('warning', 'unused-config-var', `config var "${cv.key}"`, 'not referenced by any step input, code step or other config var', cv.lines, { configVar: cv.key });
-    if (!cv.pages.length) add('warning', 'config-var-not-on-page', `config var "${cv.key}"`, 'not placed on any config page', cv.lines, { configVar: cv.key });
+    // Scoped connections (customer/org/user connections managed outside the integration) are
+    // referenced via `useScopedConfigVar` and never appear on config pages: not an issue.
+    if (!cv.pages.length && !cv.raw.useScopedConfigVar) add('warning', 'config-var-not-on-page', `config var "${cv.key}"`, 'not placed on any config page', cv.lines, { configVar: cv.key });
   }
 
   return {

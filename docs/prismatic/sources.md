@@ -2,6 +2,10 @@
 
 ## For agents (start here)
 
+- **Curated low-code reference:** [`low-code/`](low-code/README.md). Read this first.
+- **Full docs dump:** <https://prismatic.io/docs/llms-full.txt> (~15 MB). It is downloaded locally to
+  `docs/prismatic/llms-full.txt` (git-ignored, `npm run docs:fetch`) and must be read only through
+  `node tools/pdocs/pdocs.mjs` (see [tools/pdocs](../../tools/pdocs/README.md)).
 - Docs index for LLMs: <https://prismatic.io/docs/llms.txt>
 - Every docs page has a Markdown version: append `.md` to the URL.
 - **Prism MCP server**: a local MCP server that wraps the Prismatic API and the `prism` CLI for

@@ -1,0 +1,135 @@
+category: Examples
+configPages:
+  - elements:
+      - type: configVar
+        value: FizzBuzz Limit
+    name: Configuration
+    tagline: ''
+    userLevelConfigured: false
+defaultInstanceProfile: Default Instance Profile
+definitionVersion: 7
+description: Classic FizzBuzz from 1 to N, built with a Repeat for Each loop and code steps.
+documentation: ''
+endpointType: flow_specific
+flows:
+  - description: Builds the numbers 1..N, maps each one to Fizz/Buzz/FizzBuzz inside a loop, then logs the result.
+    endpointSecurityType: customer_optional
+    isAgentFlow: false
+    isSynchronous: false
+    name: FizzBuzz
+    steps:
+      - action:
+          component:
+            isPublic: true
+            key: webhook-triggers
+            version: 13
+          key: webhook
+        description: ''
+        inputs:
+          body:
+            type: value
+            value: ''
+          contentType:
+            type: value
+            value: ''
+          headers:
+            type: complex
+            value: []
+          statusCode:
+            type: value
+            value: ''
+        isTrigger: true
+        name: FizzBuzz Trigger
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 87
+          key: runCode
+        description: Validates the limit config var and returns the array [1..N] for the loop.
+        inputs:
+          code:
+            type: value
+            value: |-
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                const raw = configVars["FizzBuzz Limit"];
+                const limit = Number(raw); // strict: "15abc" and "" are rejected below
+
+                if (!Number.isInteger(limit) || limit < 1 || limit > 10000) {
+                  throw new Error(`"FizzBuzz Limit" must be an integer between 1 and 10000, got: ${raw}`);
+                }
+
+                const numbers = Array.from({ length: limit }, (_, i) => i + 1);
+                logger.info(`FizzBuzz: evaluating 1..${limit}`);
+
+                return { data: numbers };
+              };
+        name: Build Numbers
+      - action:
+          component:
+            isPublic: true
+            key: loop
+            version: 21
+          key: loopOverItems
+        description: Repeat for Each over [1..N]. The loop collects the result of its last step into an array.
+        inputs:
+          items:
+            type: reference
+            value: buildNumbers.results
+        name: Loop Over Numbers
+        steps:
+          - action:
+              component:
+                isPublic: true
+                key: code
+                version: 87
+              key: runCode
+            description: Maps the current number to Fizz, Buzz, FizzBuzz or the number itself.
+            inputs:
+              code:
+                type: value
+                value: |-
+                  module.exports = async (context, stepResults) => {
+                    const n = stepResults.loopOverNumbers.currentItem;
+                    const fizz = n % 3 === 0;
+                    const buzz = n % 5 === 0;
+
+                    const value = fizz && buzz ? "FizzBuzz" : fizz ? "Fizz" : buzz ? "Buzz" : String(n);
+
+                    return { data: value };
+                  };
+            name: Evaluate Number
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 87
+          key: runCode
+        description: Runs after the loop; logs the full sequence and a summary, and returns both.
+        inputs:
+          code:
+            type: value
+            value: |-
+              module.exports = async ({ logger }, stepResults) => {
+                // A loop's result is the array of its last step's results, one per iteration.
+                const results = stepResults.loopOverNumbers.results;
+
+                const counts = results.reduce((acc, value) => {
+                  const key = ["Fizz", "Buzz", "FizzBuzz"].includes(value) ? value : "Number";
+                  acc[key] = (acc[key] || 0) + 1;
+                  return acc;
+                }, {});
+
+                logger.info(`FizzBuzz result (${results.length} items): ${results.join(", ")}`);
+                logger.info(`FizzBuzz counts: ${JSON.stringify(counts)}`);
+
+                return { data: { results, counts } };
+              };
+        name: Log Result
+name: FizzBuzz
+requiredConfigVars:
+  - dataType: string
+    defaultValue: '100'
+    description: Highest number to evaluate (an integer from 1 to 10000).
+    key: FizzBuzz Limit
+    orgOnly: false

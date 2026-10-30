@@ -41,6 +41,9 @@ Executing flows (that is arc 0003).
 - Does Prismatic's import validate strictly, or does it accept and then silently drop unknown fields?
 
 ## Log
+- 2026-10-30: `prism integrations validate-yaml` exists: use it as the authoritative validator. A local JSON
+  Schema remains useful for offline and agent use. `check` no longer flags scoped connections (`useScopedConfigVar`)
+  as missing from pages. yaml-format.md now records `dataSource` shape, `tagline`, Stop Execution keys and scoped connections.
 - 2026-10-29: Got the first real export (`examples/dacodes-stm/netsuite-v1.yaml`, sandbox). Built
   `tools/iview` (summary/tree/step/code/vars/pages/find/get/check/extract-code). Found that the step id
   rule is NOT lodash camelCase (inner capitals are not word boundaries); documented it in yaml-format.md.

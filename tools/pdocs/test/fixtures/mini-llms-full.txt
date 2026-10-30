@@ -1,0 +1,65 @@
+# Prismatic Docs
+
+> Documentation updated October 2026
+
+## Start Here
+
+- [Looping](https://prismatic.io/docs/integrations/low-code-integration-designer/looping.md): How loops work
+
+---
+
+### Build Productized Integrations
+
+#### Looping
+
+Use the [loop component](https://prismatic.io/docs/components/loop.md) to iterate.
+
+#### Example[​](#example "Direct link to Example")
+
+![diagram](/docs/img/x.png)
+
+Steps reference `currentItem` and `index`.
+
+```
+#### Not a heading (inside code)
+```
+
+---
+
+#### Branching
+
+Branches use conditions. See [Looping](https://prismatic.io/docs/integrations/low-code-integration-designer/looping.md).
+
+---
+
+### Logic Connectors
+
+#### Loop Connector
+
+key: loop[Connector Changelog](#changelog)
+
+#### Description[​](#description "Direct link to Description")
+
+Loop things.
+
+#### Actions[​](#actions "Direct link to Actions")
+
+##### Repeat for Each[​](#loopoveritems "Direct link to Repeat for Each")
+
+Loop over items. | **key: loopOverItems**
+
+| Input | Notes | Example |
+| ----- | ----- | ------- |
+| Items | The items to loop over. |         |
+
+***
+
+##### Repeat X Times[​](#loopntimes "Direct link to Repeat X Times")
+
+Loops N times. | **key: loopNTimes**
+
+| Input                | Notes                       | Example |
+| -------------------- | --------------------------- | ------- |
+| Number of Iterations | Times to execute the steps. | 1000    |
+
+***

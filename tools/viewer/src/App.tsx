@@ -339,7 +339,7 @@ export function App() {
             <optgroup key={dir} label={dir}>
               {fs.map((f) => (
                 <option key={f.path} value={f.path}>
-                  {f.path.split('/').pop()}
+                  {f.path.split('/').slice(1).join('/')}
                   {f.openNotes > 0 ? `  (${f.openNotes} open notes)` : ''}
                 </option>
               ))}

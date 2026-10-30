@@ -6,9 +6,17 @@ Versioned integration definitions. Each integration gets its own folder:
 integrations/
 └── <slug>/
     ├── integration.yaml   # exactly what `prism integrations:export` produced (then normalized, if a normalizer exists)
+    ├── TARGET.md          # what and why: scope, mapping, decisions (docs/templates/integration-target.md)
     ├── README.md          # purpose, Prismatic integration ID, flows overview, known quirks
     └── fixtures/          # sanitized sample payloads/config for local testing (arc 0003)
 ```
+
+## Index
+
+| Integration | Status |
+|---|---|
+| [fizzbuzz](fizzbuzz/README.md) | Hand-authored reference (loop + code steps). Not yet imported |
+| [rillet](rillet/TARGET.md) | DealHub ⇄ Rillet. **Target doc draft only** (arc 0005) |
 
 ## Rules
 

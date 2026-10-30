@@ -238,6 +238,13 @@ function computeDependencies(model) {
     if (step.component === 'cross-flow' && step.inputs.flowName?.type === 'value') {
       flowCalls.push(step.inputs.flowName.value);
     }
+    // A loop's result is the array of its LAST body step's results, one per iteration
+    // (https://prismatic.io/docs/integrations/low-code-integration-designer/looping/).
+    // Model that as an implicit dependency so lineage flows body → loop → later steps.
+    if (step.loopSteps?.length) {
+      const lastStep = step.loopSteps[step.loopSteps.length - 1];
+      stepRefs.push({ id: lastStep.refId, via: 'loop-result', expr: `${lastStep.refId}.results (collected per iteration)` });
+    }
     step.stepRefs = stepRefs;
     step.varRefs = varRefs;
     step.flowCalls = flowCalls;

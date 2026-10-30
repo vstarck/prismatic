@@ -190,6 +190,12 @@ requiredConfigVars:
         value: Acme Connection
     key: Field Mapping
     orgOnly: false
+  - dataType: connection
+    key: Shared Mailer Connection
+    meta:
+      visibleToCustomerDeployer: false
+      visibleToOrgDeployer: false
+    useScopedConfigVar: 00000000-0000-0000-0000-000000000000
   - dataType: string
     defaultValue: unused@example.com
     key: Unused Setting

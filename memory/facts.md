@@ -20,5 +20,10 @@
 - Flow Viewer: `npm run viewer` (port 5173). Review notes live in `<export>.review.yaml`. _(source: arc 0004, 2026-10-29)_
 - Dependency versions in use: Vite 8, React 19, TypeScript 7 (native compiler); Node ^20.19 or >=22.12 required. _(source: session, 2026-10-29)_
 
+- Prismatic docs: read `docs/prismatic/low-code/` first. Use `tools/pdocs` for page lookups. Never read `llms-full.txt` (git-ignored, `npm run docs:fetch`). _(source: session, 2026-10-30)_
+- Branch `exists` is false for 0, false, "", NaN, null, undefined. Don't use it on counts or booleans. _(source: Prismatic Branching docs, 2026-10-30)_
+
+- DealHub ⇄ ERP integrations: DealHub posts `{eventType,...}` where `eventType` = **target flow name**. Callbacks carry `erpSyncStatus/erpInternalId/erpExtId/erpSyncMessage/erpLastSyncDate`. See docs/apps/dealhub.md. _(source: netsuite-v1 export, 2026-10-30)_
+
 ## Environment
 - Repo lives at `~/code/dacodes/prismatic` on the maintainer's machine. _(source: session, 2026-10-29)_

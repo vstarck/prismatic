@@ -11,6 +11,9 @@ npm-debug.log*
 # These may contain customer data. Commit sanitized fixtures elsewhere, never raw captures.
 payloads/
 
+# Prismatic docs dump (15 MB, re-downloadable): npm run docs:fetch
+docs/prismatic/llms-full.txt
+
 # Tool output / scratch
 .tmp/
 *.local.yaml

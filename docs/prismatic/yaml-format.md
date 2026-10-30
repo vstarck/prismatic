@@ -69,10 +69,17 @@ Keys: `name`, `description`, `endpointSecurityType` (`customer_optional`), `isAg
   arrays, e.g. `[and, [exists, {type: reference, value: getInvoice.results.data}]]`. The `Else`
   branch appears in `branches` but has no condition.
 - **Loop**: `loop/loopOverItems` with `inputs.items` (a reference). The body is under `steps`, and the current
-  item is referenced as `<loopStepId>.currentItem`.
+  item is referenced as `<loopStepId>.currentItem` (plus `<loopStepId>.index`, 0-based). After the loop,
+  `<loopStepId>.results` is the array of the **last body step's** results, one per iteration
+  ([looping docs](https://prismatic.io/docs/integrations/low-code-integration-designer/looping/)).
+  The loop component also has `loopNTimes` ("Repeat X Times") and `breakLoop`
+  ([component docs](https://prismatic.io/docs/components/loop/)). The YAML input key for
+  `loopNTimes`'s "Number of Iterations" is UNVERIFIED (not documented, not yet seen in an export).
 - **Code step**: `code/runCode`. `inputs.code.value` holds the JS source (a block scalar in the export):
   `module.exports = async ({ logger, configVars }, stepResults) => { ... }`.
 - **Cross-flow call**: `cross-flow/invokeFlow` with `inputs.flowName` (literal flow name) and `inputs.data`.
+- **Stop Execution**: `stop-execution/stopExecution` with `inputs.statusCode`, `inputs.contentType`,
+  `inputs.headers` and `inputs.jsonBody` (UI label "Response Body"). This is how synchronous flows shape their HTTP response.
 - Private (custom) components have `isPublic: false`.
 
 ### Inputs
@@ -101,12 +108,24 @@ Consequence: **renaming a step breaks every reference to it** unless the referen
   `onPremiseConnectionConfig`, and `inputs` with **actual field values** (`clientId`, `privateKey`, …),
   each with its own `meta`. ⚠️ **Exports carry connection values.** In this sample they are placeholders,
   but a real org export would contain real credentials.
-- `jsonForm` vars: `dataSource: { component: code/runCodeJsonForm }` with `inputs.code` (JS),
-  `inputs.connection` (configVar) and `inputs.contextValue`.
+- `jsonForm` vars: `dataSource: { component: { isPublic, key: code, version }, key: runCodeJsonForm }`
+  (component `code`, action `runCodeJsonForm`) with `inputs.code` (JS), `inputs.connection` (configVar)
+  and `inputs.contextValue`.
+- **Scoped connections** (customer, organization or user connections managed outside the integration) appear as
+  a `connection` var with **no inputs**, `meta.visibleTo*: false` and `useScopedConfigVar: <uuid>`. They
+  are on no config page by design, so the secret stays out of the YAML. Integration-scoped connections (with
+  `inputs` values) do carry their values in the export
+  ([connections](https://prismatic.io/docs/integrations/connections), see
+  `low-code/config-and-connections.md`).
 
 ### Config pages
-`{ name, userLevelConfigured, elements: [{ type: configVar | htmlElement, value }] }`.
+`{ name, tagline, userLevelConfigured, elements: [{ type: configVar | htmlElement, value }] }`.
 `htmlElement` values are raw HTML.
+
+## Curated docs
+
+Behavior, limits and UI concepts (not YAML keys) are condensed in [`low-code/`](low-code/README.md).
+The docs give UI **labels**, never YAML keys, so this file stays the authority for keys.
 
 ## Unknown / open questions
 

@@ -40,6 +40,23 @@ test('check issues carry structured targets', () => {
   const res = check(m);
   const ref = res.issues.find((i) => i.code === 'unresolved-reference');
   assert.deepEqual(ref.target, { flow: 1, step: 'reportNotFound' });
-  const unused = res.issues.find((i) => i.code === 'unused-config-var');
+  const unused = res.issues.find((i) => i.code === 'unused-config-var' && i.target.configVar === 'Unused Setting');
   assert.deepEqual(unused.target, { configVar: 'Unused Setting' });
+});
+
+test('a loop depends on its last body step (loop result = array of its results)', () => {
+  const m = model();
+  const get = (id) => m.flows[0].all.find((s) => s.refId === id);
+  assert.deepEqual(dependenciesOf(get('loopOverLines')).steps.map((d) => [d.step.refId, d.via]), [
+    ['getOrderLines', ['input:items']],
+    ['mapLine', ['loop-result']],
+  ]);
+  assert.deepEqual(usersOf(get('mapLine')).map((u) => u.step.refId), ['loopOverLines']);
+});
+
+test('scoped connections (useScopedConfigVar) are not flagged as missing from config pages', () => {
+  const res = check(model());
+  const flagged = res.issues.filter((i) => i.code === 'config-var-not-on-page').map((i) => i.target.configVar);
+  assert.ok(!flagged.includes('Shared Mailer Connection'));
+  assert.ok(flagged.includes('Unused Setting'));
 });

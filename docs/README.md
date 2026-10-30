@@ -6,10 +6,19 @@ Session notes go in `memory/`, and planned work goes in `arc/`.
 ## Index
 
 ### Prismatic
+- [low-code/](prismatic/low-code/README.md): **curated low-code reference** (flows, triggers, steps, config, connections,
+  runtime limits, patterns, connectors), condensed from the full docs dump. Start here.
 - [concepts.md](prismatic/concepts.md): glossary of the Prismatic domain model
 - [yaml-format.md](prismatic/yaml-format.md): what we know about the integration YAML, with confidence levels
 - [cli.md](prismatic/cli.md): `prism` CLI commands we use, with caveats
 - [sources.md](prismatic/sources.md): links to the official docs, including the agent-friendly versions
+
+### Third-party systems
+- [apps/rillet.md](apps/rillet.md): Rillet ERP API (auth, limits, webhooks, entities), with sources
+- [apps/dealhub.md](apps/dealhub.md): the DealHub ⇄ ERP contract as implemented in our NetSuite integration
+
+### Templates
+- [templates/integration-target.md](templates/integration-target.md): integration target doc (copy to `integrations/<slug>/TARGET.md`)
 
 ### Decisions
 - [decisions/](decisions/README.md): Architecture Decision Records
