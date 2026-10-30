@@ -203,6 +203,39 @@ Component `recursive-flow`:
 Source: https://prismatic.io/docs/integrations/common-patterns/processing-data-recursive-flows ;
 https://prismatic.io/docs/components/recursive-flow
 
+## Customer-level fan-out router (our "Generic Router")
+
+**Problem:** one external system (DealHub) sends every event to **one** URL, but each customer can have several
+integrations deployed (ERP, notification "Webhooks" instance, …) that may each need the event.
+
+**As built** (`examples/dacodes-stm/generic-router-export.yml`, low-code, 23 steps):
+1. Universal webhook receives `{CustomerExternalId, EventType, Id, Entity, Payload}`.
+2. `prismatic/listCustomers` filters by `externalId`, then `prismatic/rawRequest` (GraphQL) runs `instances(customer, enabled: true)`.
+3. A code step normalizes the payload (parses the JSON strings inside `Payload`).
+4. Optional side channel: POST `{payload, event}` to the "Notify Event" flow of the instance named "Webhooks".
+5. Loop over instances. Skip the router's own instance. Look up the flow named "Integration Router" through GraphQL
+   (`flowConfigs(flow_Name: …)`), then `http/httpPost` the payload to its `webhookUrl`.
+6. Stop Execution 200.
+
+**Compared with the built-in options**
+
+| Option | Fits when | Trade-offs |
+|---|---|---|
+| **Shared endpoint** (Endpoint Type = Shared, route by external customer ID + flow name) | Events go to **one** integration | No router integration needed and no API key. Can't fan out to several integrations. Routing follows the latest version deployed to any customer |
+| **Router integration with registration** (docs' recommendation for multi-target payloads) | Many integrations or instances per customer | Each instance registers its `webhookUrls` with the router on deploy (deploy trigger + persisted state). No Prismatic API calls per event, and no org API key |
+| **Router integration with API discovery** (ours) | Same, and no instance changes are wanted | Every event costs 2 or more GraphQL calls plus 1 per instance. Needs an **org-wide Prismatic API key** in a config var. Couples to instance and flow **names** |
+
+**Rules if you keep this pattern**
+- Fail loudly when the customer isn't found: no `errorConfig: ignore` on the lookup, and branch on an empty result.
+- Never fall back to "the first flow" of an instance. Skip it and log instead.
+- Throw from code steps on invalid payloads (`throw new Error(…)`) instead of returning `{ error }`, so the
+  execution is marked failed and alerting/retry apply.
+- Forwarding is serial inside one execution (15-minute limit, 60 s HTTP timeout each). For many instances, prefer
+  fire-and-forget (async webhooks) and keep `debugRequest` off.
+
+Source: `examples/dacodes-stm/generic-router-export.yml`; https://prismatic.io/docs/integrations/triggers/endpoint-configuration ;
+llms-full #301 Using Shared Webhooks and Preprocess Flows
+
 ## Discrepancies and open questions
 
 - **Flow control (Throttled/FIFO/dedup), flow retry and batching settings** have no known YAML representation.

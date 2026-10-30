@@ -4,17 +4,21 @@
   "description": "Tooling for designing, versioning and testing Prismatic integrations",
   "type": "module",
   "engines": {
-    "node": "^20.19.0 || >=22.12.0"
+    "node": ">=26.13.0 <27"
   },
   "scripts": {
     "iview": "node tools/iview/iview.mjs",
     "viewer": "vite --config tools/viewer/vite.config.ts",
     "viewer:build": "vite build --config tools/viewer/vite.config.ts",
     "typecheck": "tsc -p tools/viewer/tsconfig.json",
-    "test": "node --test \"tools/**/*.test.mjs\"",
+    "test": "node tools/run-tests.mjs",
     "pdocs": "node tools/pdocs/pdocs.mjs",
     "docs:fetch": "node tools/pdocs/pdocs.mjs fetch",
-    "cards": "node tools/cards/cards.mjs"
+    "cards": "node tools/cards/cards.mjs",
+    "secrets": "node tools/secrets/secrets.mjs",
+    "hooks": "node tools/secrets/install-hook.mjs",
+    "prepare": "node tools/secrets/install-hook.mjs --quiet",
+    "verify": "node tools/verify.mjs"
   },
   "dependencies": {
     "react": "^19.3.0",

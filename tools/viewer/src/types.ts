@@ -123,7 +123,6 @@ export interface CheckResult {
 
 export interface ExportFile {
   path: string;
-  abs: string;
   size: number;
   mtimeMs: number;
   openNotes: number;

@@ -4,30 +4,28 @@
 | | |
 |---|---|
 | Component key | `webhook-triggers` |
-| Versions in our exports | v13 (4 steps) |
-| Used in | dacodes-stm/netsuite-v1.yaml |
+| Versions in our exports | v13 (5 steps) |
+| Used in | dacodes-stm/generic-router-export.yml, dacodes-stm/netsuite-v1.yaml |
 | Docs | https://prismatic.io/docs/components/webhook-triggers · `pdocs show '#524'` |
 
 **Legend:** ✅ YAML key seen in a real export (safe to write) · ❓ docs label with no observed key (UNVERIFIED: get it from an export, never guess) · ⚠️ key seen in an export (safe to write) but not matched to a docs label · ≈ label matched to the key by name similarity (inference).
 
-## `webhook` ("Universal Webhook"): used in 4 steps (trigger)
+## `webhook` ("Universal Webhook"): used in 5 steps (trigger)
 
 > Invoke a flow by making an HTTP request to the trigger's URL.
 
 | | YAML key | Docs label | Types seen | Example |
 |---|---|---|---|---|
-| ⚠️ | `body` | — | value | — |
+| ✅ | `body` | ≈ Response Body | value | — |
 | ⚠️ | `contentType` | — | value | — |
-| ⚠️ | `headers` | — | complex | — |
+| ✅ | `headers` | ≈ Additional Response Headers | complex | — |
 | ⚠️ | `statusCode` | — | value | — |
-| ❓ | UNVERIFIED | Response Body | — | `My example response` |
 | ❓ | UNVERIFIED | Response Content Type | — | `application/json` |
-| ❓ | UNVERIFIED | Additional Response Headers | — | — |
 | ❓ | UNVERIFIED | Response Status Code | — | `200` |
 
-**Results read by other steps as:** `<step>.results.body.data.id`
+**Results read by other steps as:** `<step>.results.body.data`, `<step>.results.body.data.CustomerExternalId`, `<step>.results.body.data.EventType`, `<step>.results.body.data.id`
 
-<details><summary>Example from <code>examples/dacodes-stm/netsuite-v1.yaml</code> L93–114</summary>
+<details><summary>Example from <code>examples/dacodes-stm/generic-router-export.yml</code> L19–40</summary>
 
 ```yaml
 - action:
@@ -51,7 +49,7 @@
       type: value
       value: ''
   isTrigger: true
-  name: Invoice Cancelled Trigger
+  name: General Router Processor
 ```
 
 </details>

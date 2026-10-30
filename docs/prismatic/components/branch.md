@@ -4,21 +4,23 @@
 | | |
 |---|---|
 | Component key | `branch` |
-| Versions in our exports | v37 (11 steps) |
-| Used in | dacodes-stm/netsuite-v1.yaml |
+| Versions in our exports | v37 (15 steps) |
+| Used in | dacodes-stm/generic-router-export.yml, dacodes-stm/netsuite-v1.yaml |
 | Docs | https://prismatic.io/docs/components/branch · `pdocs show '#515'` |
 
 **Legend:** ✅ YAML key seen in a real export (safe to write) · ❓ docs label with no observed key (UNVERIFIED: get it from an export, never guess) · ⚠️ key seen in an export (safe to write) but not matched to a docs label · ≈ label matched to the key by name similarity (inference).
 
-## `branchOnExpression` ("If Condition is Met"): used in 11 steps
+## `branchOnExpression` ("If Condition is Met"): used in 15 steps
 
 > Branch on Expression. Choose which step to execute next based on a condition.
 
 | | YAML key | Docs label | Types seen | Example |
 |---|---|---|---|---|
-| ✅ | `conditions` | ≈ Condition | complex | `[Exist: and(exists(ref:getInvoice.results.data))]` |
+| ✅ | `conditions` | ≈ Condition | complex | `[Yes: and(isNotEmpty(ref:getWebhooksInstanceUrl.results, ""))]` |
 
-<details><summary>Example from <code>examples/dacodes-stm/netsuite-v1.yaml</code> L225–632 (nested steps collapsed)</summary>
+**Condition operator ids seen in exports:** `and` ×14, `greaterThan` ×5, `exists` ×4, `isNotEmpty` ×3, `equal` ×2, `isTrue` ×2, `or` ×1
+
+<details><summary>Example from <code>examples/dacodes-stm/generic-router-export.yml</code> L425–751 (nested steps collapsed)</summary>
 
 ```yaml
 - action:
@@ -28,26 +30,26 @@
       version: 37
     key: branchOnExpression
   branches:
-    - name: Exist
+    - name: "True"
       steps:
-        - … 8 nested steps omitted
+        - … 3 nested steps omitted
     - name: Else
       steps:
-        - … 4 nested steps omitted
+        - … 2 nested steps omitted
   description: ""
   inputs:
     conditions:
       type: complex
       value:
-        - name: Exist
+        - name: "True"
           type: complex
           value:
             - and
             - - exists
               - name: ""
                 type: reference
-                value: getInvoice.results.data
-  name: Exist Invoice?
+                value: generalRouterProcessor.results.body.data.EventType
+  name: Event Type Exists?
 ```
 
 </details>
@@ -95,3 +97,10 @@ of the other operators below are UNVERIFIED. They look like camelCase forms of t
 | exists / does not exist | does not exist is true for `undefined`, `null`, `0`, `NaN`, `false` and `""`. Note that **`0` "does not exist"**. |
 
 Source: https://prismatic.io/docs/components/branch.md ; https://prismatic.io/docs/integrations/low-code-integration-designer/branching.md#branch-if-condition-is-met-operators
+
+### From `generic-router-export.yml` (2026-10-30)
+- New operator ids seen: **`or`** and **`equal`**. Example:
+  `or(equal(ref:getInstance.results.data.data.instance.name, "Generic Router"), equal(…))`. The docs' "equals" is a
+  loose comparison (`"5"` equals `5`).
+- Branch names are free text (`Yes`, `True`, `Success`). `Else` is always the fallback.
+- `isNotEmpty(ref:…, "")` is used to test that a string or array result has content. The second argument is an empty value.

@@ -74,13 +74,33 @@ tools/viewer/
 | Route | |
 |---|---|
 | `GET /api/files` | Exports under the roots, with open-note counts |
-| `GET /api/file?path=` | Raw YAML text + absolute path |
+| `GET /api/file?path=` | Raw YAML text (repo-relative path, no absolute paths in responses) |
 | `GET /api/notes?path=` | Notes for an export |
 | `POST /api/notes?path=` | `{op:'add', note}` · `{op:'update', id, patch}` · `{op:'delete', id}` |
 | `GET /api/whoami` | Reviewer name (git `user.name`, falling back to the OS user) |
 
-Paths are repo-relative and confined to `examples/` and `integrations/`. The server listens on
-localhost only. It is a local dev tool and has no authentication.
+Paths are repo-relative and confined to `examples/` and `integrations/`.
+
+### Security
+
+The API reads exports, which can hold credentials. It also writes review notes, which agents treat
+as requests. So it is locked down even though it is a local tool:
+
+- **Token.** Every `/api` call needs the `X-Viewer-Token` header. The token is random per server start
+  and injected into `index.html` as `<meta name="viewer-token">`. Other origins can't read the page, so
+  they can't get it. This blocks CSRF (a website posting notes) and cross-origin reads.
+- **Same-origin only.** Requests whose `Sec-Fetch-Site` says cross-site or same-site are refused.
+  POST bodies must be `application/json`, so form or text/plain posts are rejected (415).
+- **No CORS.** `server.cors: false`. Vite's default would let any `localhost` origin read responses.
+- **Raw files.** `server.fs.allow` covers only `tools/` and `node_modules/`, so exports and memory files
+  are never served raw (`/@fs/…`).
+- **Symlinks.** They are refused for exports, folders and notes sidecars. The real path must stay inside
+  a root. Notes for a missing export return 404, so no orphan sidecars are created.
+- **Open in editor.** `/__open-in-editor` (Vite built-in) only opens files inside the repo, and only for
+  same-origin callers.
+- **Binding.** The server listens on `localhost` only.
+
+Covered by `test/api.test.mjs`.
 
 ## Development
 
@@ -95,4 +115,4 @@ npm run viewer:build   # static build to .tmp/viewer-dist (no API: listing, note
 - Icons are glyphs per component kind, not connector logos. Labels are component/action keys, not
   the designer's display names (`netsuite · rawRequest` instead of "NetSuite - Raw Request").
 - Code lineage is regex-based (see `tools/iview` limitations).
-- Single reviewer identity per machine (git `user.name`). There is no auth, by design.
+- Single reviewer identity per machine (git `user.name`). The token protects against other origins, not against other local users or processes, which can read the files directly anyway.

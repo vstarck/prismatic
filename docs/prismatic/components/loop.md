@@ -4,21 +4,23 @@
 | | |
 |---|---|
 | Component key | `loop` |
-| Versions in our exports | v21 (2 steps) |
-| Used in | dacodes-stm/netsuite-v1.yaml |
+| Versions in our exports | v21 (3 steps) |
+| Used in | dacodes-stm/generic-router-export.yml, dacodes-stm/netsuite-v1.yaml |
 | Docs | https://prismatic.io/docs/components/loop · `pdocs show '#517'` |
 
 **Legend:** ✅ YAML key seen in a real export (safe to write) · ❓ docs label with no observed key (UNVERIFIED: get it from an export, never guess) · ⚠️ key seen in an export (safe to write) but not matched to a docs label · ≈ label matched to the key by name similarity (inference).
 
-## `loopOverItems` ("Repeat for Each"): used in 2 steps
+## `loopOverItems` ("Repeat for Each"): used in 3 steps
 
 > Loop over items. Applies each step in sequence, and returns a new collection of the results. Items must be an Array or Object.
 
 | | YAML key | Docs label | Types seen | Example |
 |---|---|---|---|---|
-| ✅ | `items` | Items | reference | `ref:getInvoiceLines.results` |
+| ✅ | `items` | Items | reference | `ref:liveInstances.results.data.data.instances.nodes` |
 
-<details><summary>Example from <code>examples/dacodes-stm/netsuite-v1.yaml</code> L1893–2460 (nested steps collapsed)</summary>
+**Results read by other steps as:** `<step>.currentItem.id`
+
+<details><summary>Example from <code>examples/dacodes-stm/generic-router-export.yml</code> L371–775 (nested steps collapsed)</summary>
 
 ```yaml
 - action:
@@ -31,10 +33,10 @@
   inputs:
     items:
       type: reference
-      value: getInvoiceLines.results
-  name: Loop Over Items
+      value: liveInstances.results.data.data.instances.nodes
+  name: Process Instances
   steps:
-    - … 3 nested steps omitted
+    - … 2 nested steps omitted
 ```
 
 </details>
@@ -60,3 +62,8 @@ _Hand-maintained (migrated from `low-code/connectors.md` on 2026-10-30). Behavio
 A loop runs inside one execution, so the 15-minute limit applies. For larger data sets, use recursive flows or the large-data-sync pattern.
 
 Source: https://prismatic.io/docs/components/loop.md ; https://prismatic.io/docs/integrations/low-code-integration-designer/looping (page header)
+
+### From `generic-router-export.yml` (2026-10-30)
+- The designer subtitle reads **"Loop - Loop Over Items"**, while the connector docs call it "Repeat for Each". Same
+  action, `loopOverItems`. In the designer the loop body is drawn inline, with a dashed line returning to the loop step.
+- Nested branches inside a loop body work. The generic router has three levels (loop → branch → branch → branch).

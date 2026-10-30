@@ -7,8 +7,10 @@ import { fileURLToPath } from 'node:url';
 import { join, relative, resolve, sep } from 'node:path';
 import { findFlow, findStep, findConfigVar, parsePath, UsageError, walkInput, usersOf as coreUsersOf, varUsages as coreVarUsages } from '../core/model.mjs';
 import { load } from '../core/node.mjs';
-import { lines, renderInput, renderTree, table, truncate, isEmptyInput, conditionsByBranch, DEFAULT_WIDTH } from '../core/render.mjs';
+import { stripControl, lines, renderInput, renderTree, table, truncate, isEmptyInput, conditionsByBranch, DEFAULT_WIDTH } from '../core/render.mjs';
 import { check, renderCheck } from '../core/check.mjs';
+import { findSecrets, maskSecrets } from '../core/secrets.mjs';
+import { parseDocument, visit } from 'yaml';
 
 const HELP = `iview: token-efficient viewer for Prismatic integration YAML
 
@@ -29,6 +31,7 @@ Commands
   pages                      Config wizard pages and their elements
   find <regex> [--limit N]   Search step names, inputs, code, config vars (case-insensitive)
   get <path> [--full]        Original YAML at a path, e.g. flows.2.steps.0.inputs
+       [--reveal]              connection inputs and credential-shaped values are masked unless --reveal
   check                      Consistency checks (exit 1 if any error)
 
 Selectors
@@ -40,7 +43,7 @@ Options
   --json       Machine-readable output (stable shape, no truncation)
   --width N    Truncate long values in text output to N chars (default ${DEFAULT_WIDTH})
   --all        tree --inputs: include empty inputs as well
-  --reveal     Show connection input values (masked by default)
+  --reveal     Show connection input values and credential-shaped values (masked by default)
   -h, --help   This help
 
 Input notation: "text"  ref:step.results.x  cv:"Config Var"  tpl:"..."  [complex]  op(a, b)  <js N lines>
@@ -71,9 +74,9 @@ function parseArgs(argv) {
 
 const yamlPath = (path) => path.map((p) => (typeof p === 'number' ? `[${p}]` : `.${p}`)).join('').replace(/^\./, '');
 
-function rawSlice(model, range) {
+function rawSlice(model, range, src) {
   if (!range) return '';
-  return model.srcLines.slice(range[0] - 1, range[1]).join('\n');
+  return (src ? src.split('\n') : model.srcLines).slice(range[0] - 1, range[1]).join('\n');
 }
 
 function countBy(items, fn) {
@@ -198,7 +201,8 @@ function cmdStep(model, opts) {
   if (!sel) throw new UsageError('step needs a step selector, e.g. `step getInvoice --flow 1`');
   const st = findStep(model, sel, opts.flow);
   if (opts.raw) {
-    return opts.json ? { ...stepRef(st), yaml: rawSlice(model, st.lines) } : `# ${st.refId}  ${yamlPath(st.path)}  ${lines(st.lines)}\n${rawSlice(model, st.lines)}`;
+    const raw = rawSlice(model, st.lines, opts.reveal ? undefined : maskedSource(model));
+    return opts.json ? { ...stepRef(st), yaml: raw } : `# ${st.refId}  ${yamlPath(st.path)}  ${lines(st.lines)}\n${raw}`;
   }
   const users = usersOf(model, st);
   const container = [];
@@ -466,15 +470,46 @@ function cmdFind(model, opts) {
   return out.join('\n');
 }
 
+/**
+ * The export source with connection input values and credential-shaped scalars replaced by
+ * `'<masked, N chars>'`. Line count is preserved, so line ranges from the model stay valid.
+ */
+export function maskedSource(model) {
+  const spans = new Map(); // start offset -> [start, end, length]
+  const add = (node) => {
+    if (node?.range && typeof node.value === 'string' && node.value !== '') spans.set(node.range[0], [node.range[0], node.range[1], node.value.length]);
+  };
+  for (const cv of model.configVars) {
+    if (cv.dataType !== 'connection') continue;
+    for (const k of Object.keys(cv.raw.inputs ?? {})) add(model.doc.getIn([...cv.path, 'inputs', k, 'value'], true));
+  }
+  visit(model.doc, {
+    Scalar(_, node) {
+      if (typeof node.value === 'string' && findSecrets(node.value).length) add(node);
+    },
+  });
+  let src = model.src;
+  for (const [a, b, n] of [...spans.values()].sort((x, y) => y[0] - x[0])) {
+    const newlines = (src.slice(a, b).match(/\n/g) ?? []).length;
+    src = `${src.slice(0, a)}'<masked, ${n} chars>'${'\n'.repeat(newlines)}${src.slice(b)}`;
+  }
+  return src;
+}
+
 function cmdGet(model, opts) {
   const p = opts._[2];
   if (p == null) throw new UsageError('get needs a path, e.g. `get flows.0.steps.2.inputs`');
   const path = parsePath(p);
   if (!model.doc.hasIn(path)) throw new UsageError(`Nothing at path "${p}".`);
   const range = path.length ? model.linesOf(path) : [1, model.totalLines];
-  if (opts.json) return { path: yamlPath(path), lines: range, value: model.doc.getIn(path)?.toJSON?.() ?? model.doc.getIn(path) };
+  const src = opts.reveal ? model.src : maskedSource(model);
+  if (opts.json) {
+    const doc = opts.reveal ? model.doc : parseDocument(src);
+    const node = doc.getIn(path);
+    return { path: yamlPath(path), lines: range, value: node?.toJSON?.() ?? node };
+  }
   const MAX = 300;
-  const text = rawSlice(model, range);
+  const text = src.split('\n').slice(range[0] - 1, range[1]).join('\n');
   const n = range[1] - range[0] + 1;
   if (n > MAX && !opts.full) {
     return `# ${yamlPath(path)}  ${lines(range)}  (showing first ${MAX} of ${n} lines; --full for all)\n${text.split('\n').slice(0, MAX).join('\n')}`;
@@ -485,12 +520,17 @@ function cmdGet(model, opts) {
 // Evidence from real exports (generated by `npm run cards`). Optional: without it, the evidence rules are skipped.
 const REPO = fileURLToPath(new URL('../..', import.meta.url));
 let observedCache;
+let allowCache;
 function checkOpts(model) {
   if (observedCache === undefined) {
     const p = join(REPO, 'docs', 'prismatic', 'components', '_observed.json');
     observedCache = existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')) : null;
   }
-  return { observed: observedCache, file: relative(REPO, resolve(model.file)).split(sep).join('/') };
+  if (allowCache === undefined) {
+    const p = join(REPO, 'tools', 'secrets', 'allow.json');
+    allowCache = existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')) : {};
+  }
+  return { observed: observedCache, allow: allowCache, file: relative(REPO, resolve(model.file)).split(sep).join('/') };
 }
 
 function cmdCheck(model, opts) {
@@ -529,7 +569,13 @@ export function run(argv) {
   const cmd = opts._[0];
   const model = load(file);
   const out = COMMANDS[cmd](model, opts);
-  return { text: typeof out === 'string' ? out : JSON.stringify(out, null, 2), code: opts.exitCode ?? 0 };
+  // Text output may contain names and code from the export: strip terminal control sequences
+  // (e.g. OSC 52 clipboard writes). JSON output escapes them already.
+  // Credential-shaped values (keys, tokens, PEM blocks) are masked in every command unless --reveal,
+  // so agents don't copy secrets into their context or logs.
+  let text = typeof out === 'string' ? stripControl(out) : JSON.stringify(out, null, 2);
+  if (!opts.reveal) text = maskSecrets(text);
+  return { text, code: opts.exitCode ?? 0 };
 }
 
 const isMain = import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith('iview.mjs');

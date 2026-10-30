@@ -14,7 +14,7 @@ Built to be worked on by humans and AI coding agents alike, without tying it to 
 │   └── decisions/
 ├── arc/               # Development arcs (scoped bodies of work)
 ├── memory/            # Agent memory: curated facts + dated session logs
-├── tools/             # core (shared logic), iview (CLI), viewer (Flow Viewer SPA)
+├── tools/             # core (shared logic), iview (CLI), viewer (Flow Viewer SPA), secrets (scanner)
 ├── integrations/      # Versioned integration definitions (exported YAML)
 ├── examples/          # Reference exports used to learn the format
 └── package.json       # Node tooling deps (npm install)
@@ -22,7 +22,9 @@ Built to be worked on by humans and AI coding agents alike, without tying it to 
 
 ## Prerequisites
 
-- Node.js (LTS) — Prismatic's tooling (`prism` CLI, Spectral SDK) is Node-based.
+- Node.js **26.13.0** (active LTS, pinned in `.nvmrc`, see ADR 0004): `nvm install && nvm use`.
+  `npm install` refuses other majors (`engine-strict`). On Linux, Node 25+ needs `libatomic`
+  (`sudo apt install libatomic1` if `node` won't start).
 - Prism CLI:
 
   ```bash
@@ -30,7 +32,8 @@ Built to be worked on by humans and AI coding agents alike, without tying it to 
   prism login
   ```
 
-- `npm install` at the repo root (installs tool dependencies).
+- `npm install` at the repo root (installs tool dependencies and the pre-commit secret-scan hook).
+- `npm run verify` checks everything works: Node version, tests, typecheck, cards, secret scans, viewer build.
 - Copy `.env.example` to `.env` and fill it in. `.env` is git-ignored.
 
 ## Tools
@@ -40,6 +43,8 @@ Built to be worked on by humans and AI coding agents alike, without tying it to 
 | `npm run viewer` | Flow Viewer at http://localhost:5173: review flows, lineage, issues, notes |
 | `node tools/iview/iview.mjs summary <file>` | Compact CLI views of an export (what agents use) |
 | `npm test` / `npm run typecheck` | Tests / TypeScript check |
+| `npm run verify` | Full health check of the workspace on this machine |
+| `npm run secrets` | Secret / personal-data scan (`--staged`, `--history`) |
 
 ## Typical loop (target state)
 

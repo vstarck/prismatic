@@ -43,10 +43,13 @@ Before editing YAML by hand, run `check` before and after the edit.
 | `vars [<KEY>] [--reveal]` | Config var table, or one var's detail and usages. Connection inputs are masked unless `--reveal` |
 | `pages` | Config wizard pages and their elements |
 | `find <regex> [--limit N]` | Case-insensitive search over step names, inputs, code lines and config vars |
-| `get <path> [--full]` | Original YAML at a path (`flows.2.steps.0.inputs` or `flows[2].steps[0]`) |
-| `check` | Consistency checks. Exits 1 if there are errors |
+| `get <path> [--full] [--reveal]` | Original YAML at a path (`flows.2.steps.0.inputs` or `flows[2].steps[0]`). Connection inputs are masked unless `--reveal` |
+| `check` | Consistency checks. Exits 1 if there are errors (including `possible-secret`) |
 
-Global: `--json` (stable, untruncated, machine-readable), `--width N` (text truncation, default 100).
+Global: `--json` (stable, untruncated, machine-readable), `--width N` (text truncation, default 100),
+`--reveal`. Credential-shaped values (private keys, tokens, auth headers) are masked in every command's
+output unless `--reveal`, so agents don't copy secrets into their context. Text output also strips
+terminal control sequences.
 The YAML file can be given anywhere among the arguments.
 
 ### Selectors

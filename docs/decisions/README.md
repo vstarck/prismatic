@@ -12,6 +12,7 @@ An accepted ADR is not edited, except to change its status line. To revise a dec
 | [0001](0001-agents-md-canonical.md) | AGENTS.md is the canonical agent instruction file | accepted |
 | [0002](0002-tooling-runtime.md) | Node.js as the tooling runtime | accepted |
 | [0003](0003-viewer-stack.md) | Flow viewer stack: Vite + React + TS, shared JS core | accepted |
+| [0004](0004-node-version-pin.md) | Pin Node.js to the active LTS (26.x) | accepted |
 
 ## Template
 

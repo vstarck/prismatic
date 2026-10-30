@@ -1,0 +1,819 @@
+category: Lucio
+configPages:
+  - elements:
+      - type: configVar
+        value: Prismatic Connection
+    name: Configuration
+defaultInstanceProfile: Default Instance Profile
+definitionVersion: 7
+description: ''
+documentation: ''
+endpointType: flow_specific
+flows:
+  - description: ''
+    endpointSecurityType: customer_optional
+    isAgentFlow: false
+    isSynchronous: false
+    name: Generic Router
+    steps:
+      - action:
+          component:
+            isPublic: true
+            key: webhook-triggers
+            version: 13
+          key: webhook
+        description: ''
+        inputs:
+          body:
+            type: value
+            value: ''
+          contentType:
+            type: value
+            value: ''
+          headers:
+            type: complex
+            value: []
+          statusCode:
+            type: value
+            value: ''
+        isTrigger: true
+        name: General Router Processor
+      - action:
+          component:
+            isPublic: true
+            key: prismatic
+            version: 19
+          key: listCustomers
+        description: ''
+        inputs:
+          after:
+            type: value
+            value: ''
+          before:
+            type: value
+            value: ''
+          connection:
+            type: configVar
+            value: Prismatic Connection
+          descriptionContains:
+            type: value
+            value: ''
+          externalId:
+            type: reference
+            value: generalRouterProcessor.results.body.data.CustomerExternalId
+          labelContains:
+            type: value
+            value: ''
+          last:
+            type: value
+            value: ''
+          name:
+            type: value
+            value: ''
+          nameContains:
+            type: value
+            value: ''
+          nameStartsWith:
+            type: value
+            value: ''
+          offset:
+            type: value
+            value: ''
+        name: List Customers
+      - action:
+          component:
+            isPublic: true
+            key: prismatic
+            version: 19
+          key: rawRequest
+        description: ''
+        inputs:
+          connection:
+            type: configVar
+            value: Prismatic Connection
+          query:
+            type: value
+            value: |-
+              query listInstances($customer: ID, $enabled: Boolean) {
+                instances(customer: $customer, enabled: $enabled,     sortBy: {direction: ASC, field: CREATED_AT}) {
+                  totalCount
+                  nodes {
+                    id
+                    name
+                    description
+                    enabled
+                    lastDeployedAt
+                    deployedVersion
+                    systemSuspended
+                    inFailedState
+                    needsDeploy
+                    lastExecutedAt
+                    flowConfigs {
+                      edges {
+                        node {
+                          id
+                          flow {
+                            name
+                          }
+                          webhookUrl
+                        }
+                      }
+                    }
+                    integration {
+                      id
+                    }
+                    customer {
+                      name
+                      externalId
+                      id
+                    }
+                  }
+                }
+              }
+          variables:
+            type: complex
+            value:
+              - name:
+                  type: value
+                  value: customer
+                type: reference
+                value: listCustomers.results.data.data.customers.nodes.0.id
+              - name:
+                  type: value
+                  value: enabled
+                type: value
+                value: 'true'
+        name: Live Instances
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 87
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: |-
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                const flowName = stepResults.generalRouterProcessor.results.body.data["EventType"];
+
+                return { data: flowName };
+              };
+        name: Get Flow Name
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 87
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: |
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                let payload = stepResults.generalRouterProcessor.results.body.data.Payload;
+                const entityId = stepResults.generalRouterProcessor.results.body.data.Id;
+                const entity = stepResults.generalRouterProcessor.results.body.data.Entity;
+                const flowName = stepResults.getFlowName.results;
+
+                if (typeof payload === "string") {
+                  try {
+                    payload = JSON.parse(payload);
+                  } catch (e) {
+                    return { error: "Invalid JSON in Payload" };
+                  }
+                }
+
+                const dataRaw = payload["Data"];
+                if (!dataRaw) {
+                  return { error: "Missing 'Data' in payload" };
+                }
+
+                let dataPayload;
+                try {
+                  dataPayload = JSON.parse(dataRaw);
+                } catch (err) {
+                  return { error: "Invalid JSON in 'Data'" };
+                }
+
+                const accountRaw = payload["Account"];
+                if (!accountRaw) {
+                  return { error: "Missing 'Account' in payload" };
+                }
+
+                let account;
+                try {
+                  account = JSON.parse(accountRaw);
+                } catch (err) {
+                  return { error: "Invalid JSON in 'Account'" };
+                }
+
+                const canceledInvoiceRaw = payload["CanceledInvoice"];
+                let canceledInvoice;
+                if (!canceledInvoiceRaw) {
+                  if (flowName === "Invoice Cancelled") {
+                    return { error: "Missing 'CanceledInvoice' in payload" };
+                  }
+                } else {
+                  try {
+                    canceledInvoice = JSON.parse(canceledInvoiceRaw);
+                  } catch (err) {
+                    return { error: "Invalid JSON in Invoice Cancelled" };
+                  }
+                }
+
+                return {
+                  dataPayload,
+                  account,
+                  entityId,
+                  entity,
+                  canceledInvoice,
+                  eventType: flowName
+                };
+              };
+        name: Get Payload
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 87
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: |
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                const data = stepResults.liveInstances.results.data.data;
+                const instances = data.instances.nodes;
+
+                const instanceWebhooks = instances.find((inst) => inst.name === "Webhooks");
+
+                let webhookUrl = '';
+
+                if (instanceWebhooks) {
+                  const flowEdge = instanceWebhooks.flowConfigs.edges.find(
+                    (edge) => edge.node.flow.name === "Notify Event",
+                  );
+
+                  if (flowEdge) {
+                    webhookUrl = flowEdge.node.webhookUrl;
+                  }
+                }
+
+                return { data: webhookUrl };
+              };
+        name: Get WEBHOOKS Instance URL
+      - action:
+          component:
+            isPublic: true
+            key: branch
+            version: 37
+          key: branchOnExpression
+        branches:
+          - name: 'Yes'
+            steps:
+              - action:
+                  component:
+                    isPublic: true
+                    key: code
+                    version: 87
+                  key: runCode
+                description: ''
+                inputs:
+                  code:
+                    type: value
+                    value: >
+                      module.exports = async ({ logger, configVars },
+                      stepResults) => {
+                        const event = stepResults.getFlowName.results;
+                        const payload = stepResults.getPayload.results;
+
+                        const notification = {
+                          payload: payload,
+                          event: event,
+                        };
+                        return { data: notification };
+                      };
+                name: Build notification for WEBHOOKS
+              - action:
+                  component:
+                    isPublic: true
+                    key: http
+                    version: 108
+                  key: httpPost
+                description: ''
+                inputs:
+                  connection:
+                    type: configVar
+                    value: ''
+                  data:
+                    type: reference
+                    value: buildNotificationForWebhooks.results
+                  debugRequest:
+                    type: value
+                    value: 'false'
+                  headers:
+                    type: complex
+                    value: []
+                  ignoreSslErrors:
+                    type: value
+                    value: 'false'
+                  includeFullResponse:
+                    type: value
+                    value: 'false'
+                  maxRetries:
+                    type: value
+                    value: '0'
+                  queryParams:
+                    type: complex
+                    value: []
+                  responseType:
+                    type: value
+                    value: json
+                  retryDelayMS:
+                    type: value
+                    value: '0'
+                  retryOnAllErrors:
+                    type: value
+                    value: 'false'
+                  timeout:
+                    type: value
+                    value: ''
+                  url:
+                    type: reference
+                    value: getWebhooksInstanceUrl.results
+                  useExponentialBackoff:
+                    type: value
+                    value: 'false'
+                name: Call WEBHOOKS instance
+          - name: Else
+            steps: []
+        description: ''
+        inputs:
+          conditions:
+            type: complex
+            value:
+              - name: 'Yes'
+                type: complex
+                value:
+                  - and
+                  - - isNotEmpty
+                    - name: ''
+                      type: reference
+                      value: getWebhooksInstanceUrl.results
+                    - name: ''
+                      type: value
+                      value: ''
+        name: Has WEBHOOKS instance?
+      - action:
+          component:
+            isPublic: true
+            key: loop
+            version: 21
+          key: loopOverItems
+        description: ''
+        inputs:
+          items:
+            type: reference
+            value: liveInstances.results.data.data.instances.nodes
+        name: Process Instances
+        steps:
+          - action:
+              component:
+                isPublic: true
+                key: prismatic
+                version: 19
+              key: getInstance
+            description: ''
+            inputs:
+              connection:
+                type: configVar
+                value: Prismatic Connection
+              instanceId:
+                type: reference
+                value: processInstances.currentItem.id
+            name: Get Instance
+          - action:
+              component:
+                isPublic: true
+                key: branch
+                version: 37
+              key: branchOnExpression
+            branches:
+              - name: 'Yes'
+                steps:
+                  - action:
+                      component:
+                        isPublic: true
+                        key: log
+                        version: 24
+                      key: writeLog
+                    description: ''
+                    inputs:
+                      level:
+                        type: value
+                        value: info
+                      message:
+                        type: value
+                        value: Skip forward  to Generic Router.
+                    name: Write Log Message
+              - name: Else
+                steps:
+                  - action:
+                      component:
+                        isPublic: true
+                        key: branch
+                        version: 37
+                      key: branchOnExpression
+                    branches:
+                      - name: 'True'
+                        steps:
+                          - action:
+                              component:
+                                isPublic: true
+                                key: code
+                                version: 87
+                              key: runCode
+                            description: ''
+                            inputs:
+                              code:
+                                type: value
+                                value: >
+                                  module.exports = async ({ logger, configVars
+                                  }, stepResults) => {
+                                    const instanceId = stepResults.processInstances.currentItem.id;
+                                    const gqlQuery = buildInstanceFlowQuery(instanceId);
+
+                                    return { data: gqlQuery };
+                                  };
+
+
+                                  function buildInstanceFlowQuery(instanceId) {
+                                    const filterParam = `(flow_Name: "Integration Router")`;
+
+                                    const query = `
+                                      query {
+                                        instance(id: "${instanceId}") {
+                                          flowConfigs${filterParam} {
+                                            nodes {
+                                              webhookUrl
+                                            }
+                                          }
+                                        }
+                                      }
+                                    `;
+
+                                    return query;
+                                  }
+                            name: Build WebhookUrl Query
+                          - action:
+                              component:
+                                isPublic: true
+                                key: prismatic
+                                version: 19
+                              key: rawRequest
+                            description: ''
+                            inputs:
+                              connection:
+                                type: configVar
+                                value: Prismatic Connection
+                              query:
+                                type: reference
+                                value: buildWebhookurlQuery.results
+                              variables:
+                                type: complex
+                                value: []
+                            name: Get Webhook URL
+                          - action:
+                              component:
+                                isPublic: true
+                                key: branch
+                                version: 37
+                              key: branchOnExpression
+                            branches:
+                              - name: Success
+                                steps:
+                                  - action:
+                                      component:
+                                        isPublic: true
+                                        key: http
+                                        version: 108
+                                      key: httpPost
+                                    description: ''
+                                    errorConfig:
+                                      delaySeconds: null
+                                      errorHandlerType: ignore
+                                      ignoreFinalError: null
+                                      maxAttempts: null
+                                      usesExponentialBackoff: null
+                                    inputs:
+                                      connection:
+                                        type: configVar
+                                        value: ''
+                                      data:
+                                        type: reference
+                                        value: getPayload.results
+                                      debugRequest:
+                                        type: value
+                                        value: 'true'
+                                      headers:
+                                        type: complex
+                                        value: []
+                                      ignoreSslErrors:
+                                        type: value
+                                        value: 'false'
+                                      includeFullResponse:
+                                        type: value
+                                        value: 'false'
+                                      maxRetries:
+                                        type: value
+                                        value: '0'
+                                      queryParams:
+                                        type: complex
+                                        value: []
+                                      responseType:
+                                        type: value
+                                        value: json
+                                      retryDelayMS:
+                                        type: value
+                                        value: '0'
+                                      retryOnAllErrors:
+                                        type: value
+                                        value: 'false'
+                                      timeout:
+                                        type: value
+                                        value: '60000'
+                                      url:
+                                        type: template
+                                        value: >-
+                                          {{$getWebhookUrl.results.data.data.instance.flowConfigs.nodes.0.webhookUrl}}
+                                      useExponentialBackoff:
+                                        type: value
+                                        value: 'false'
+                                    name: Call Flow
+                              - name: Else
+                                steps:
+                                  - action:
+                                      component:
+                                        isPublic: true
+                                        key: prismatic
+                                        version: 19
+                                      key: rawRequest
+                                    description: ''
+                                    inputs:
+                                      connection:
+                                        type: configVar
+                                        value: Prismatic Connection
+                                      query:
+                                        type: template
+                                        value: |-
+                                          query {
+                                            instance(id: "{{$getInstance.results.data.data.instance.id}}") {
+                                              flowConfigs {
+                                                nodes {
+                                                  webhookUrl
+                                                }
+                                              }
+                                            }
+                                          }
+                                      variables:
+                                        type: complex
+                                        value: []
+                                    name: Get Webhook URL v3
+                                  - action:
+                                      component:
+                                        isPublic: true
+                                        key: http
+                                        version: 108
+                                      key: httpPost
+                                    description: ''
+                                    inputs:
+                                      connection:
+                                        type: configVar
+                                        value: ''
+                                      data:
+                                        type: reference
+                                        value: generalRouterProcessor.results.body.data
+                                      debugRequest:
+                                        type: value
+                                        value: 'true'
+                                      headers:
+                                        type: complex
+                                        value: []
+                                      ignoreSslErrors:
+                                        type: value
+                                        value: 'false'
+                                      includeFullResponse:
+                                        type: value
+                                        value: 'true'
+                                      maxRetries:
+                                        type: value
+                                        value: '0'
+                                      queryParams:
+                                        type: complex
+                                        value: []
+                                      responseType:
+                                        type: value
+                                        value: json
+                                      retryDelayMS:
+                                        type: value
+                                        value: '0'
+                                      retryOnAllErrors:
+                                        type: value
+                                        value: 'false'
+                                      timeout:
+                                        type: value
+                                        value: ''
+                                      url:
+                                        type: reference
+                                        value: >-
+                                          getWebhookUrlV3.results.data.data.instance.flowConfigs.nodes.0.webhookUrl
+                                      useExponentialBackoff:
+                                        type: value
+                                        value: 'false'
+                                    name: Forward request to webhook v2
+                            description: ''
+                            inputs:
+                              conditions:
+                                type: complex
+                                value:
+                                  - name: Success
+                                    type: complex
+                                    value:
+                                      - and
+                                      - - isNotEmpty
+                                        - name: ''
+                                          type: reference
+                                          value: >-
+                                            getWebhookUrl.results.data.data.instance.flowConfigs.nodes
+                                        - name: ''
+                                          type: value
+                                          value: ''
+                            name: Webhook URL Exists
+                      - name: Else
+                        steps:
+                          - action:
+                              component:
+                                isPublic: true
+                                key: prismatic
+                                version: 19
+                              key: rawRequest
+                            description: ''
+                            inputs:
+                              connection:
+                                type: configVar
+                                value: Prismatic Connection
+                              query:
+                                type: template
+                                value: |-
+                                  query {
+                                    instance(id: "{{$getInstance.results.data.data.instance.id}}") {
+                                      flowConfigs {
+                                        nodes {
+                                          webhookUrl
+                                        }
+                                      }
+                                    }
+                                  }
+                              variables:
+                                type: complex
+                                value: []
+                            name: Get Webhook URL v2
+                          - action:
+                              component:
+                                isPublic: true
+                                key: http
+                                version: 108
+                              key: httpPost
+                            description: ''
+                            inputs:
+                              connection:
+                                type: configVar
+                                value: ''
+                              data:
+                                type: reference
+                                value: generalRouterProcessor.results.body.data
+                              debugRequest:
+                                type: value
+                                value: 'true'
+                              headers:
+                                type: complex
+                                value: []
+                              ignoreSslErrors:
+                                type: value
+                                value: 'false'
+                              includeFullResponse:
+                                type: value
+                                value: 'true'
+                              maxRetries:
+                                type: value
+                                value: '0'
+                              queryParams:
+                                type: complex
+                                value: []
+                              responseType:
+                                type: value
+                                value: json
+                              retryDelayMS:
+                                type: value
+                                value: '0'
+                              retryOnAllErrors:
+                                type: value
+                                value: 'false'
+                              timeout:
+                                type: value
+                                value: ''
+                              url:
+                                type: reference
+                                value: >-
+                                  getWebhookUrlV2.results.data.data.instance.flowConfigs.nodes.0.webhookUrl
+                              useExponentialBackoff:
+                                type: value
+                                value: 'false'
+                            name: Forward request to webhook
+                    description: ''
+                    inputs:
+                      conditions:
+                        type: complex
+                        value:
+                          - name: 'True'
+                            type: complex
+                            value:
+                              - and
+                              - - exists
+                                - name: ''
+                                  type: reference
+                                  value: >-
+                                    generalRouterProcessor.results.body.data.EventType
+                    name: Event Type Exists?
+            description: ''
+            inputs:
+              conditions:
+                type: complex
+                value:
+                  - name: 'Yes'
+                    type: complex
+                    value:
+                      - or
+                      - - equal
+                        - name: ''
+                          type: reference
+                          value: getInstance.results.data.data.instance.name
+                        - name: ''
+                          type: value
+                          value: Generic Router
+                      - - equal
+                        - name: ''
+                          type: reference
+                          value: getInstance.results.data.data.instance.name
+                        - name: ''
+                          type: value
+                          value: Webhooks
+            name: Generic Router Instance
+      - action:
+          component:
+            isPublic: true
+            key: stop-execution
+            version: 23
+          key: stopExecution
+        description: ''
+        inputs:
+          contentType:
+            type: value
+            value: application/json
+          headers:
+            type: complex
+            value: []
+          jsonBody:
+            type: value
+            value: ''
+          statusCode:
+            type: value
+            value: '200'
+        name: Terminate Flow
+name: Generic Router
+requiredConfigVars:
+  - connection:
+      component:
+        isPublic: true
+        key: prismatic
+        version: 19
+      key: apiKey
+    dataType: connection
+    inputs:
+      apiKey:
+        meta:
+          orgOnly: false
+          visibleToCustomerDeployer: true
+          visibleToOrgDeployer: true
+        type: value
+        value: PRISMATIC_API_KEY
+    key: Prismatic Connection
+    meta:
+      visibleToCustomerDeployer: true
+      visibleToOrgDeployer: true
+    onPremiseConnectionConfig: disallowed
+    orgOnly: false

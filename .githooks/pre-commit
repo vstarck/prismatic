@@ -1,0 +1,5 @@
+#!/bin/sh
+# Blocks commits that add credentials or personal data (tools/secrets).
+# Installed by `npm install` / `npm run hooks` (sets core.hooksPath to .githooks).
+# False positive? Add "secret-scan: allow" to the line, or list it in tools/secrets/allow.json.
+exec node tools/secrets/secrets.mjs --staged

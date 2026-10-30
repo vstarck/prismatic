@@ -16,12 +16,12 @@ Behavior docs: `../low-code/`. Evidence data for `iview check`: `_observed.json`
 | [Cross Flow (`cross-flow`)](cross-flow.md) | v2 | `crossFlow`, `invokeFlow` | used |
 | [dealhub-billing (`dealhub-billing`)](dealhub-billing.md) | v1 | `dealhubCallback`, `getAccount` | used (private) |
 | [HTTP (`http`)](http.md) | v108 | `httpPost` | used |
-| [Log (`log`)](log.md) | — | — | planned (docs only) |
+| [Log (`log`)](log.md) | v24 | `writeLog` | used |
 | [Loop (`loop`)](loop.md) | v21 | `loopOverItems` | used |
 | [Management Trigger (`management-triggers`)](management-triggers.md) | — | — | planned (docs only) |
 | [Oracle NetSuite (`netsuite`)](netsuite.md) | v19 | `createRecord`, `getRecord`, `rawRequest`, `suiteQLQuery` | used |
 | [Persist Data (`persist-data`)](persist-data.md) | v33 | `appendInstanceValueToList`, `getInstanceValue`, `saveInstanceValue` | used |
-| [Prismatic (`prismatic`)](prismatic.md) | v19 | `rawRequest` | used |
+| [Prismatic (`prismatic`)](prismatic.md) | v19 | `getInstance`, `listCustomers`, `rawRequest` | used |
 | [Recursive Flow (`recursive-flow`)](recursive-flow.md) | — | — | planned (docs only) |
 | [Schedule Trigger (`schedule-triggers`)](schedule-triggers.md) | — | — | planned (docs only) |
 | [SendGrid (`sendgrid`)](sendgrid.md) | v82 | `sendEmail` | used |

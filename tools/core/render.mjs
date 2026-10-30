@@ -153,3 +153,8 @@ export function table(rows, headers) {
   for (const r of all) r.forEach((c, i) => (widths[i] = Math.max(widths[i] ?? 0, String(c).length)));
   return all.map((r) => r.map((c, i) => (i === r.length - 1 ? String(c) : String(c).padEnd(widths[i]))).join('  ').trimEnd());
 }
+
+/** Remove terminal control characters (keeps \t and \n). Use on any text printed to a terminal. */
+export function stripControl(text) {
+  return String(text).replace(/[\x00-\x08\x0b-\x1f\x7f\x9b]/g, (c) => (c === '\x1b' ? '\\e' : ''));
+}

@@ -3,7 +3,8 @@
 // See tools/cards/README.md.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
+import { isSafeKey } from '../core/check.mjs';
 import { fileURLToPath } from 'node:url';
 import { buildIndex, parseConnector } from '../pdocs/lib/index.mjs';
 import { collectUsage, findExports, observedInputs } from './lib/collect.mjs';
@@ -52,8 +53,11 @@ export function generate({ repo = REPO, config } = {}) {
   const rows = [];
   for (const c of [...comps.values()].sort((a, b) => a.key.localeCompare(b.key))) {
     const d = docsByKey.get(c.key);
+    // Keys come from exports and config: never let one choose where we write.
+    if (!isSafeKey(c.key)) throw new Error(`Refusing component key ${JSON.stringify(c.key)}: not a plain identifier`);
     const rel = `${c.key}.md`;
     const path = join(outDir, rel);
+    if (!resolve(path).startsWith(resolve(outDir) + sep)) throw new Error(`Refusing to write outside ${cfg.outDir}: ${rel}`);
     const existing = existsSync(path) ? readFileSync(path, 'utf8') : null;
     outputs.set(path, mergeCard(existing, renderGenerated(c, d?.docs ?? null, d?.page), seeds[c.key]));
     rows.push({

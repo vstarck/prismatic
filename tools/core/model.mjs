@@ -77,7 +77,9 @@ export function parseModel(src, file = '<input>') {
     const e = doc.errors[0];
     throw new Error(`YAML parse error in ${file}: ${e.message}`);
   }
-  const data = doc.toJS({ maxAliasCount: -1 }) ?? {};
+  // Keep the yaml library's alias-expansion limit (default 100): exports don't use anchors, and
+  // unbounded expansion lets a tiny file hang every tool ("billion laughs").
+  const data = doc.toJS() ?? {};
   const srcLines = src.split('\n');
 
   const linesOf = (path) => {
@@ -223,7 +225,7 @@ function computeDependencies(model) {
         } else if (leaf.type === 'configVar' && typeof leaf.value === 'string' && leaf.value !== '') {
           varRefs.push({ key: leaf.value, via: `input:${name}` });
         } else if (leaf.type === 'template' && typeof leaf.value === 'string') {
-          // UNVERIFIED: template placeholder syntax not yet observed with a non-empty value.
+          // Template placeholders: {{$<stepId>.results.<path>}} (verified in generic-router-export.yml).
           for (const m of leaf.value.matchAll(/\{\{\s*[#$]?([A-Za-z_$][\w$]*)[^}]*\}\}/g)) {
             stepRefs.push({ id: m[1], via: `input:${name}`, expr: m[0] });
           }

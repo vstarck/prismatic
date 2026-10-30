@@ -5,6 +5,8 @@
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
+import { stripControl } from '../core/render.mjs';
 import { buildIndex, findPage, pageText, parseConnector, UsageError, DUMP_URL } from './lib/index.mjs';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -67,14 +69,39 @@ function loadIndex(file) {
   return buildIndex(readFileSync(file, 'utf8'));
 }
 
+const MAX_DUMP_BYTES = 64 * 1024 * 1024; // the dump is ~15 MB; refuse anything absurd
+
 async function fetchDump(file) {
-  const res = await fetch(DUMP_URL);
-  if (!res.ok) throw new Error(`GET ${DUMP_URL} → HTTP ${res.status}`);
-  const text = await res.text();
+  // Agents read this file, so its origin matters: follow redirects only over HTTPS within prismatic.io.
+  let url = DUMP_URL;
+  let res;
+  for (let hops = 0; ; hops++) {
+    res = await fetch(url, { redirect: 'manual' });
+    if (res.status < 300 || res.status >= 400) break;
+    const next = new URL(res.headers.get('location') ?? '', url);
+    const trusted = next.protocol === 'https:' && (next.hostname === 'prismatic.io' || next.hostname.endsWith('.prismatic.io'));
+    if (!trusted || hops >= 3) throw new Error(`GET ${url} redirected to ${next.href}; refusing (only https://*.prismatic.io, max 3 hops)`);
+    url = next.href;
+  }
+  if (!res.ok) throw new Error(`GET ${url} → HTTP ${res.status}`);
+  const declared = Number(res.headers.get('content-length') ?? 0);
+  if (declared > MAX_DUMP_BYTES) throw new Error(`Dump is ${declared} bytes (limit ${MAX_DUMP_BYTES}); refusing`);
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of res.body) {
+    size += chunk.length;
+    if (size > MAX_DUMP_BYTES) throw new Error(`Dump exceeds ${MAX_DUMP_BYTES} bytes; refusing`);
+    chunks.push(chunk);
+  }
+  const buf = Buffer.concat(chunks);
+  const text = buf.toString('utf8');
+  const previous = existsSync(file) ? createHash('sha256').update(readFileSync(file)).digest('hex') : null;
+  const sha = createHash('sha256').update(buf).digest('hex');
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, text);
   const idx = buildIndex(text);
-  return `Saved ${(text.length / 1e6).toFixed(1)} MB to ${relative(process.cwd(), file)} (${idx.pages.length} pages, updated: ${idx.updated ?? '?'})`;
+  const change = previous === null ? 'new' : previous === sha ? 'unchanged' : `changed, was sha256 ${previous.slice(0, 16)}…`;
+  return `Saved ${(text.length / 1e6).toFixed(1)} MB to ${relative(process.cwd(), file)} (${idx.pages.length} pages, updated: ${idx.updated ?? '?'})\nsha256 ${sha} (${change})`;
 }
 
 export async function run(argv) {
@@ -181,7 +208,8 @@ const isMain = process.argv[1]?.endsWith('pdocs.mjs');
 if (isMain) {
   run(process.argv.slice(2)).then(
     ({ text, code }) => {
-      process.stdout.write(`${text}\n`);
+      // Docs text is third-party content: strip terminal control sequences before printing.
+      process.stdout.write(`${stripControl(text)}\n`);
       process.exitCode = code;
     },
     (e) => {

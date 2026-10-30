@@ -9,7 +9,6 @@ import type { NotesActions } from './components/Notes';
 
 interface Doc {
   path: string;
-  abs: string;
   text: string;
   mtimeMs: number;
 }
@@ -213,7 +212,7 @@ export function App() {
     openInEditor: (line) => {
       if (!doc) return;
       api
-        .openInEditor(doc.abs, line)
+        .openInEditor(doc.path, line)
         .then((r) => say(r.ok ? `Opening ${doc.path}:${line} in your editor` : `Could not open editor (HTTP ${r.status}). Set LAUNCH_EDITOR.`, r.ok ? 'info' : 'error'))
         .catch((e) => say(String(e), 'error'));
     },

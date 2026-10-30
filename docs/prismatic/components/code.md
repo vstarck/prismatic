@@ -4,14 +4,14 @@
 | | |
 |---|---|
 | Component key | `code` |
-| Versions in our exports | v87 (61 steps) |
-| Used in | dacodes-stm/netsuite-v1.yaml |
+| Versions in our exports | v87 (66 steps) |
+| Used in | dacodes-stm/generic-router-export.yml, dacodes-stm/netsuite-v1.yaml |
 | Docs | https://prismatic.io/docs/components/code · `pdocs show '#490'` |
 | Data sources seen | runCodeJsonForm (config var "Account Field Mapping"); runCodeJsonForm (config var "Account Look Ups"); runCodeJsonForm (config var "Address Mapping (Optional)"); runCodeJsonForm (config var "Credit Memo Field Mapping"); runCodeJsonForm (config var "Invoice Field Mapping"); runCodeJsonForm (config var "Invoice Lines Custom Mapping"); runCodeJsonForm (config var "Invoice Lines Look Up Fields"); runCodeJsonForm (config var "Invoice Look Up Fields") |
 
 **Legend:** ✅ YAML key seen in a real export (safe to write) · ❓ docs label with no observed key (UNVERIFIED: get it from an export, never guess) · ⚠️ key seen in an export (safe to write) but not matched to a docs label · ≈ label matched to the key by name similarity (inference).
 
-## `runCode` ("Code Block"): used in 61 steps
+## `runCode` ("Code Block"): used in 66 steps
 
 > Author and run your own code
 

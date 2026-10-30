@@ -78,6 +78,10 @@ exceptions, so we keep polling but make it bounded and adaptive.
 - **Alternative to polling (if the poll's cost or latency matters):** entity flows call back themselves on success,
   and failures are caught by a Prismatic alert monitor / execution-failure webhook that triggers a failure-callback
   flow. That's more moving parts, so it's not proposed for v1. `DECISION NEEDED` only if polling proves insufficient.
+- **Entry point is the Generic Router** (`examples/dacodes-stm/generic-router-export.yml`, see `docs/apps/dealhub.md`).
+  So the Rillet integration must expose a flow named exactly **`Integration Router`** that accepts the normalized
+  payload `{dataPayload, account, entityId, entity, canceledInvoice, eventType}`. A customer with both NetSuite and Rillet
+  instances live would get **every event in both**. `DECISION NEEDED` if that can happen (e.g. during migration).
 - **Flow names vs DealHub `eventType`:** DealHub targets flows by name. Agree on event names with the DealHub
   configuration owner (`Create Customer Account NS` contains "NS"). `DECISION NEEDED`.
 - **HTTP calls:** prefer code steps with `fetch` plus the shared helper (retry on 429 with backoff, Idempotency-Key, version header)

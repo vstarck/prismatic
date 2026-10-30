@@ -27,7 +27,7 @@ Executing flows (that is arc 0003).
 - [x] Accept/reject ADR 0002 (runtime): accepted, Node.js
 - [ ] Export sample integrations with deliberately varied features (branch, loop, code step,
       multiple flows, connections, data sources)
-- [ ] Write a secret scan (or adopt `gitleaks`) and run it before commits
+- [x] Write a secret scan (or adopt `gitleaks`) and run it before commits (`tools/secrets` + pre-commit hook)
 - [ ] Derive the schema, starting loose (`additionalProperties: true`) and tightening it over time
 - [ ] `validate`: JSON Schema check (the semantic checks already live in `iview check`)
 - [ ] `normalize`: stable key ordering and formatting, only if exports turn out to be non-deterministic
@@ -41,6 +41,25 @@ Executing flows (that is arc 0003).
 - Does Prismatic's import validate strictly, or does it accept and then silently drop unknown fields?
 
 ## Log
+- 2026-10-30: Node pinned to 26.13.0 LTS (ADR 0004: `.nvmrc`, `engines`, `engine-strict`). `npm test` no longer uses a glob (it broke on Node 20).
+  Added `npm run verify` and a real Vite smoke test.
+- 2026-10-30: Security review (an independent agent reviewed tools/, its findings were reproduced) and fixes:
+  - **Scanning:** shared detector `tools/core/secrets.mjs` (PEM blocks, token formats, auth headers, URL creds,
+    assignments, emails), used by:
+    - `iview check`: `possible-secret` is now an error and covers defaults, step inputs and code. New
+      `possible-pii` warning, new `invalid-component-key` check.
+    - the repo scanner `tools/secrets` (`--staged`/`--history`, pre-commit hook);
+    - masking in iview output (`get` included, `--reveal` to opt out) and redaction of card examples.
+  - **Viewer:** per-start API token (CSRF and cross-origin reads), Sec-Fetch-Site check, JSON-only POST,
+    `cors: false`, narrowed `fs.allow`, symlink refusal, gated `/__open-in-editor`, no absolute paths in
+    responses.
+  - **Other tools:** cards refuse unsafe component keys (a crafted key overwrote AGENTS.md); the YAML alias
+    limit is restored (billion laughs); control characters are stripped from text output; `pdocs fetch`
+    has a size cap, follows redirects only within prismatic.io, and prints a sha256.
+- 2026-10-30: Second export (`generic-router-export.yml`) verified the **template syntax** `{{$step.results.path}}`, new
+  operators (`or`, `equal`), `.0` array indexes, and 13 new input keys (prismatic `listCustomers`/`getInstance`/
+  `rawRequest.variables`, `log/writeLog`). The step-id rule held on it too. Added the `possible-secret` check and operator
+  extraction to the cards. The export contained a real-looking Prismatic API key (the maintainer was told to redact it).
 - 2026-10-30: Component cards (`tools/cards`, `docs/prismatic/components/`): per-component YAML reference generated from
   exports + docs dump, with preserved hand-written notes. `_observed.json` powers the new `iview check` evidence rules
   (`unverified-action`, `unverified-input-key`) for hand-authored YAML. Per-component bullets moved from yaml-format.md.

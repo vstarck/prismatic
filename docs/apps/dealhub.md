@@ -1,15 +1,47 @@
 # DealHub ⇄ ERP contract (as implemented in our integrations)
 
-> **Reverse-engineered** from the sandbox export `examples/dacodes-stm/netsuite-v1.yaml` (2026-10-30, via
-> `tools/iview`). It describes what our existing DealHub ↔ NetSuite integration **does**, not DealHub's
+> **Reverse-engineered** from the sandbox exports `examples/dacodes-stm/netsuite-v1.yaml` and
+> `examples/dacodes-stm/generic-router-export.yml` (2026-10-30, via `tools/iview`). It describes what our existing DealHub ↔ NetSuite integration **does**, not DealHub's
 > official API. Confirm against DealHub docs, and against real payload samples, before relying on details.
 
 DealHub has **no built-in Prismatic connector**. Our org has a **private custom component**,
 `dealhub-billing` (version 1 in the export), with at least these actions: `dealhubCallback` and `getAccount`.
 
-## Inbound: DealHub → Prismatic
+## Architecture (two routing layers)
 
-DealHub posts events to the **Integration Router** flow's webhook (universal webhook trigger).
+```
+DealHub ──POST──▶ Generic Router (one integration, one webhook URL)
+                    1. listCustomers(externalId = CustomerExternalId)        → Prismatic customer
+                    2. GraphQL instances(customer, enabled: true)            → that customer's live instances
+                    3. normalize payload (parse the JSON strings in Payload)
+                    4. if the customer has an instance named "Webhooks": POST {payload, event} to its "Notify Event" flow
+                    5. for each instance (skipping the one named "Generic Router"):
+                         find the flow named "Integration Router" → POST normalized payload to its webhook URL
+                         (fallbacks when not found or no EventType: POST to the instance's FIRST flow, see review notes)
+                  ──▶ <ERP integration instance> "Integration Router" ──▶ entity flow by eventType ──▶ ERP
+                                                                   └──▶ "Dealhub Callback" ──▶ DealHub
+```
+
+**Contract for any ERP integration (NetSuite today, Rillet next):** its instances must have a flow named exactly
+**`Integration Router`** (the Generic Router looks it up by name), and that router must accept the normalized payload
+below. The integration needs **no per-customer DealHub webhook**: the Generic Router fans events out to every live
+instance of the customer.
+
+### Raw event (DealHub → Generic Router), observed fields
+
+| Field | Meaning |
+|---|---|
+| `CustomerExternalId` | Prismatic customer **external id** (used to find the customer) |
+| `EventType` | Target flow name in the ERP integration (`Invoice Created`, `Invoice Cancelled`, …) |
+| `Id`, `Entity` | DealHub entity id and type |
+| `Payload` | Object, or a JSON **string**, containing `Data` (JSON string), `Account` (JSON string) and `CanceledInvoice` (JSON string, required for `Invoice Cancelled`) |
+
+### Normalized payload (Generic Router → Integration Router)
+`{ dataPayload, account, entityId, entity, canceledInvoice, eventType }`. This is what the next section describes.
+
+## Inbound: Generic Router → ERP integration
+
+The Generic Router posts the normalized payload to the **Integration Router** flow's webhook (universal webhook trigger).
 
 | Field (in `body.data`) | Meaning (observed) |
 |---|---|

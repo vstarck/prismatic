@@ -24,7 +24,13 @@ function matchLabels(docInputs, observedKeys) {
       byKey.set(c, { ...inp, fuzzy: false });
       continue;
     }
-    const k = variants(c).slice(1).find((v) => observedKeys.has(v) && !byKey.has(v));
+    let k = variants(c).slice(1).find((v) => observedKeys.has(v) && !byKey.has(v));
+    if (!k) {
+      // A label word equal to the key: "Log Level" ≈ `level`, "GraphQL Variables" ≈ `variables`. Only if unique.
+      const words = new Set(inp.label.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean));
+      const hits = [...observedKeys].filter((o) => !byKey.has(o) && words.has(o.toLowerCase()));
+      if (hits.length === 1) k = hits[0];
+    }
     if (k) byKey.set(k, { ...inp, fuzzy: true });
     else unmatchedLabels.push(inp);
   }
@@ -75,6 +81,10 @@ export function renderGenerated(c, docs, page) {
     }
     for (const u of unmatchedLabels) out.push(`| ❓ | UNVERIFIED | ${esc(u.label)} | — | ${u.example ? code(esc(u.example)) : '—'} |`);
     out.push('');
+    if (a.operators?.size) {
+      const ops = [...a.operators.entries()].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]));
+      out.push(`**Condition operator ids seen in exports:** ${ops.map(([k, n]) => `${code(k)} ×${n}`).join(', ')}`, '');
+    }
     if (a.resultRefs.size) {
       const refs = [...a.resultRefs].sort().slice(0, 10);
       out.push(`**Results read by other steps as:** ${refs.map(code).join(', ')}${a.resultRefs.size > 10 ? ', …' : ''}`, '');

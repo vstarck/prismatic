@@ -6,6 +6,8 @@ import { stringify } from 'yaml';
 import { join, relative, sep } from 'node:path';
 import { parseModel } from '../../core/model.mjs';
 import { renderInput, isEmptyInput } from '../../core/render.mjs';
+import { isSafeKey } from '../../core/check.mjs';
+import { maskPii, redact, SECRET_NAME } from '../../core/secrets.mjs';
 
 const YAML = /\.ya?ml$/i;
 
@@ -66,21 +68,35 @@ export function collectUsage(repo, files) {
     const model = parseModel(src, file);
 
     for (const step of model.steps) {
-      if (!step.component) continue;
+      // Component keys become file names; odd keys are refused here and reported by `iview check`.
+      if (!step.component || !isSafeKey(step.component)) continue;
       const c = comp(step.component);
       if (step.isPublic != null) c.isPublic = step.isPublic;
       c.versions.set(step.version, (c.versions.get(step.version) ?? 0) + 1);
       c.files.add(file);
-      const a = get(c.actions, step.action, () => ({ key: step.action, count: 0, triggers: 0, files: new Set(), inputs: new Map(), resultRefs: new Set(), snippet: null }));
+      const a = get(c.actions, step.action, () => ({ key: step.action, count: 0, triggers: 0, files: new Set(), inputs: new Map(), resultRefs: new Set(), operators: new Map(), snippet: null }));
       a.count++;
       if (step.isTrigger) a.triggers++;
       a.files.add(file);
+      // Branch condition operator ids (prefix arrays: [op, ...args]); the docs only give labels.
+      if (step.inputs.conditions?.type === 'complex') {
+        const walk = (x) => {
+          if (!Array.isArray(x)) {
+            if (x && typeof x === 'object' && Array.isArray(x.value)) walk(x.value);
+            return;
+          }
+          if (typeof x[0] === 'string') a.operators.set(x[0], (a.operators.get(x[0]) ?? 0) + 1);
+          x.forEach(walk);
+        };
+        walk(step.inputs.conditions.value);
+      }
       for (const [k, v] of Object.entries(step.inputs)) {
         const inp = get(a.inputs, k, () => ({ key: k, types: new Set(), files: new Set(), example: null }));
         inp.types.add(v && typeof v === 'object' && 'type' in v ? v.type : typeof v);
         inp.files.add(file);
         if (!inp.example && !isEmptyInput(v)) {
-          inp.example = k === 'code' ? '<js code>' : renderInput(v, 70);
+          // Examples land in committed docs: never copy credentials or email addresses.
+          inp.example = k === 'code' ? '<js code>' : redact(renderInput(v, 70), { heuristic: v?.type === 'value' && SECRET_NAME.test(k) });
         }
       }
       // Smallest step = most readable example. Ties → first in file order (deterministic).
@@ -90,7 +106,7 @@ export function collectUsage(repo, files) {
       const size = isContainer ? ownText.split('\n').length : step.lines ? step.lines[1] - step.lines[0] : Infinity;
       if (!a.snippet || size < a.snippet.size) {
         const raw = isContainer ? ownText.split('\n') : dedent(model.srcLines.slice(step.lines[0] - 1, step.lines[1]));
-        a.snippet = { size, file, lines: step.lines, text: raw.slice(0, 45).join('\n'), truncated: raw.length > 45, collapsed: isContainer };
+        a.snippet = { size, file, lines: step.lines, text: maskPii(raw.slice(0, 45).join('\n')), truncated: raw.length > 45, collapsed: isContainer };
       }
     }
 
@@ -110,9 +126,9 @@ export function collectUsage(repo, files) {
 
     for (const cv of model.configVars) {
       const conn = cv.raw.connection;
-      if (conn?.component?.key) comp(conn.component.key).connections.add(`${conn.key} (config var "${cv.key}")`);
+      if (isSafeKey(conn?.component?.key)) comp(conn.component.key).connections.add(`${conn.key} (config var "${cv.key}")`);
       const ds = cv.raw.dataSource;
-      if (ds?.component?.key) comp(ds.component.key).dataSources.add(`${ds.key} (config var "${cv.key}")`);
+      if (isSafeKey(ds?.component?.key)) comp(ds.component.key).dataSources.add(`${ds.key} (config var "${cv.key}")`);
     }
   }
   return comps;

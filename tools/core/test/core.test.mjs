@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseModel, usersOf, dependenciesOf, varUsages } from '../model.mjs';
-import { check } from '../check.mjs';
+import { check, looksLikeSecret } from '../check.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const coreDir = join(here, '..');
@@ -59,4 +59,17 @@ test('scoped connections (useScopedConfigVar) are not flagged as missing from co
   const flagged = res.issues.filter((i) => i.code === 'config-var-not-on-page').map((i) => i.target.configVar);
   assert.ok(!flagged.includes('Shared Mailer Connection'));
   assert.ok(flagged.includes('Unused Setting'));
+});
+
+test('possible-secret: real-looking connection values are flagged, placeholders and URLs are not', () => {
+  assert.equal(looksLikeSecret('SUPER_SECRET_VALUE'), false);
+  assert.equal(looksLikeSecret('<your key here>'), false);
+  assert.equal(looksLikeSecret('https://example.com/oauth/token'), false);
+  assert.equal(looksLikeSecret('short1A'), false);
+  assert.equal(looksLikeSecret('aB3dE5fG7hJ9kL1mN3pQ5rS7'), true);
+  const src = readFileSync(SAMPLE, 'utf8').replace('value: SUPER_SECRET_VALUE', 'value: aB3dE5fG7hJ9kL1mN3pQ5rS7tU9');
+  const issues = check(parseModel(src)).issues.filter((i) => i.code === 'possible-secret');
+  assert.equal(issues.length, 1);
+  assert.deepEqual(issues[0].target, { configVar: 'Acme Connection' });
+  assert.doesNotMatch(issues[0].message, /aB3dE5/); // never echo the value
 });

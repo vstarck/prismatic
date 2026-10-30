@@ -97,3 +97,27 @@ test('_observed.json drives the evidence rules in check', () => {
   const self = check(parseModel(readFileSync(SAMPLE, 'utf8'), 'e.yaml'), { observed, file: 'examples/acme/export.yaml' });
   assert.equal(self.issues.filter((i) => i.code.startsWith('unverified')).length, 0);
 });
+
+test('component keys from exports cannot choose where cards are written (path traversal)', () => {
+  const root = repo();
+  const evil = readFileSync(SAMPLE, 'utf8').replace('key: acme\n', 'key: ../../../AGENTS\n');
+  writeFileSync(join(root, 'examples', 'acme', 'export.yaml'), evil);
+  const { outputs } = run(root);
+  for (const p of outputs.keys()) assert.ok(p.startsWith(join(root, 'docs', 'components')), p);
+  assert.ok(![...outputs.keys()].some((p) => /AGENTS/.test(p)));
+});
+
+test('example values and snippets in cards never carry credentials or emails', () => {
+  const root = repo();
+  const email = ['jane.doe', '@', 'acme-corp.io'].join('');
+  const token = ['Bear', 'er ', 'k7Q2v9XwLm3Np8Rt5Yz1'].join('');
+  // Literal values on the acme step (the smallest acme step, so it is also the YAML snippet).
+  const src = readFileSync(SAMPLE, 'utf8').replace(
+    '          id:\n',
+    `          owner:\n            type: value\n            value: ${email}\n          auth:\n            type: value\n            value: ${token}\n          id:\n`,
+  );
+  writeFileSync(join(root, 'examples', 'acme', 'export.yaml'), src);
+  const acme = run(root).outputs.get(join(root, 'docs/components/acme.md'));
+  assert.ok(!acme.includes(email) && !acme.includes('k7Q2v9XwLm3Np8Rt5Yz1'), acme);
+  assert.match(acme, /<redacted>|<email>|<masked/);
+});

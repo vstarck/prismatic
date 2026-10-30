@@ -4,20 +4,20 @@
 | | |
 |---|---|
 | Component key | `http` |
-| Versions in our exports | v108 (1 step) |
-| Used in | dacodes-stm/netsuite-v1.yaml |
+| Versions in our exports | v108 (5 steps) |
+| Used in | dacodes-stm/generic-router-export.yml, dacodes-stm/netsuite-v1.yaml |
 | Docs | https://prismatic.io/docs/components/http · `pdocs show '#498'` |
 
 **Legend:** ✅ YAML key seen in a real export (safe to write) · ❓ docs label with no observed key (UNVERIFIED: get it from an export, never guess) · ⚠️ key seen in an export (safe to write) but not matched to a docs label · ≈ label matched to the key by name similarity (inference).
 
-## `httpPost` ("POST Request"): used in 1 step
+## `httpPost` ("POST Request"): used in 5 steps
 
 > Issue a HTTP POST request
 
 | | YAML key | Docs label | Types seen | Example |
 |---|---|---|---|---|
 | ✅ | `connection` | Connection | configVar | — |
-| ✅ | `data` | Data | reference | `ref:getPayload.results` |
+| ✅ | `data` | Data | reference | `ref:buildNotificationForWebhooks.results` |
 | ✅ | `debugRequest` | Debug Request | value | `"false"` |
 | ✅ | `headers` | ≈ Header | complex | — |
 | ⚠️ | `ignoreSslErrors` | — | value | `"false"` |
@@ -27,8 +27,8 @@
 | ✅ | `responseType` | Response Type | value | `"json"` |
 | ⚠️ | `retryDelayMS` | — | value | `"0"` |
 | ✅ | `retryOnAllErrors` | Retry On All Errors | value | `"false"` |
-| ✅ | `timeout` | Timeout | value | — |
-| ✅ | `url` | URL | reference | `ref:getEventFlowUrl.results` |
+| ✅ | `timeout` | Timeout | value | `"60000"` |
+| ✅ | `url` | URL | reference, template | `ref:getWebhooksInstanceUrl.results` |
 | ✅ | `useExponentialBackoff` | Use Exponential Backoff | value | `"false"` |
 | ❓ | UNVERIFIED | Ignore SSL Errors (Not Recommended) | — | `false` |
 | ❓ | UNVERIFIED | Max Redirects | — | `5` |
@@ -38,7 +38,7 @@
 
 **Results read by other steps as:** `<step>.results.executionId`
 
-<details><summary>Example from <code>examples/dacodes-stm/netsuite-v1.yaml</code> L3175–3225</summary>
+<details><summary>Example from <code>examples/dacodes-stm/generic-router-export.yml</code> L301–351</summary>
 
 ```yaml
 - action:
@@ -54,7 +54,7 @@
       value: ''
     data:
       type: reference
-      value: getPayload.results
+      value: buildNotificationForWebhooks.results
     debugRequest:
       type: value
       value: 'false'
@@ -134,3 +134,10 @@ Connection types: `apiKey` (Basic or Bearer `Authorization` header, on-prem capa
 `authorizationCode`, `clientCredentials`. The changelog also mentions a "Custom API Key" connection that the connection list doesn't include.
 
 Source: https://prismatic.io/docs/components/http.md
+
+### From `generic-router-export.yml` (2026-10-30)
+- `httpPost` with `timeout: "60000"` (ms) and `includeFullResponse: "true"` (returns status/headers too).
+- ⚠️ `debugRequest: "true"` logs the outgoing request, **payload included**, into execution logs (kept 14 days).
+  Turn it off once a flow is stable if payloads carry customer data.
+- `url` can be a **template** (`{{$step.results.…webhookUrl}}`) or a reference.
+- The router's `callFlow` uses `errorConfig: ignore`: a failed POST doesn't stop the loop, and nothing records the failure.

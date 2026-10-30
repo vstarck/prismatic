@@ -1,5 +1,6 @@
 {
   "sources": [
+    "examples/dacodes-stm/generic-router-export.yml",
     "examples/dacodes-stm/netsuite-v1.yaml"
   ],
   "excluded": [
@@ -8,20 +9,24 @@
   "actions": {
     "branch/branchOnExpression": {
       "files": [
+        "examples/dacodes-stm/generic-router-export.yml",
         "examples/dacodes-stm/netsuite-v1.yaml"
       ],
       "inputs": {
         "conditions": [
+          "examples/dacodes-stm/generic-router-export.yml",
           "examples/dacodes-stm/netsuite-v1.yaml"
         ]
       }
     },
     "code/runCode": {
       "files": [
+        "examples/dacodes-stm/generic-router-export.yml",
         "examples/dacodes-stm/netsuite-v1.yaml"
       ],
       "inputs": {
         "code": [
+          "examples/dacodes-stm/generic-router-export.yml",
           "examples/dacodes-stm/netsuite-v1.yaml"
         ]
       }
@@ -85,59 +90,89 @@
     },
     "http/httpPost": {
       "files": [
+        "examples/dacodes-stm/generic-router-export.yml",
         "examples/dacodes-stm/netsuite-v1.yaml"
       ],
       "inputs": {
         "connection": [
+          "examples/dacodes-stm/generic-router-export.yml",
           "examples/dacodes-stm/netsuite-v1.yaml"
         ],
         "data": [
+          "examples/dacodes-stm/generic-router-export.yml",
           "examples/dacodes-stm/netsuite-v1.yaml"
         ],
         "debugRequest": [
+          "examples/dacodes-stm/generic-router-export.yml",
           "examples/dacodes-stm/netsuite-v1.yaml"
         ],
         "headers": [
+          "examples/dacodes-stm/generic-router-export.yml",
           "examples/dacodes-stm/netsuite-v1.yaml"
         ],
         "ignoreSslErrors": [
+          "examples/dacodes-stm/generic-router-export.yml",
           "examples/dacodes-stm/netsuite-v1.yaml"
         ],
         "includeFullResponse": [
+          "examples/dacodes-stm/generic-router-export.yml",
           "examples/dacodes-stm/netsuite-v1.yaml"
         ],
         "maxRetries": [
+          "examples/dacodes-stm/generic-router-export.yml",
           "examples/dacodes-stm/netsuite-v1.yaml"
         ],
         "queryParams": [
+          "examples/dacodes-stm/generic-router-export.yml",
           "examples/dacodes-stm/netsuite-v1.yaml"
         ],
         "responseType": [
+          "examples/dacodes-stm/generic-router-export.yml",
           "examples/dacodes-stm/netsuite-v1.yaml"
         ],
         "retryDelayMS": [
+          "examples/dacodes-stm/generic-router-export.yml",
           "examples/dacodes-stm/netsuite-v1.yaml"
         ],
         "retryOnAllErrors": [
+          "examples/dacodes-stm/generic-router-export.yml",
           "examples/dacodes-stm/netsuite-v1.yaml"
         ],
         "timeout": [
+          "examples/dacodes-stm/generic-router-export.yml",
           "examples/dacodes-stm/netsuite-v1.yaml"
         ],
         "url": [
+          "examples/dacodes-stm/generic-router-export.yml",
           "examples/dacodes-stm/netsuite-v1.yaml"
         ],
         "useExponentialBackoff": [
+          "examples/dacodes-stm/generic-router-export.yml",
           "examples/dacodes-stm/netsuite-v1.yaml"
+        ]
+      }
+    },
+    "log/writeLog": {
+      "files": [
+        "examples/dacodes-stm/generic-router-export.yml"
+      ],
+      "inputs": {
+        "level": [
+          "examples/dacodes-stm/generic-router-export.yml"
+        ],
+        "message": [
+          "examples/dacodes-stm/generic-router-export.yml"
         ]
       }
     },
     "loop/loopOverItems": {
       "files": [
+        "examples/dacodes-stm/generic-router-export.yml",
         "examples/dacodes-stm/netsuite-v1.yaml"
       ],
       "inputs": {
         "items": [
+          "examples/dacodes-stm/generic-router-export.yml",
           "examples/dacodes-stm/netsuite-v1.yaml"
         ]
       }
@@ -311,18 +346,75 @@
         ]
       }
     },
+    "prismatic/getInstance": {
+      "files": [
+        "examples/dacodes-stm/generic-router-export.yml"
+      ],
+      "inputs": {
+        "connection": [
+          "examples/dacodes-stm/generic-router-export.yml"
+        ],
+        "instanceId": [
+          "examples/dacodes-stm/generic-router-export.yml"
+        ]
+      }
+    },
+    "prismatic/listCustomers": {
+      "files": [
+        "examples/dacodes-stm/generic-router-export.yml"
+      ],
+      "inputs": {
+        "after": [
+          "examples/dacodes-stm/generic-router-export.yml"
+        ],
+        "before": [
+          "examples/dacodes-stm/generic-router-export.yml"
+        ],
+        "connection": [
+          "examples/dacodes-stm/generic-router-export.yml"
+        ],
+        "descriptionContains": [
+          "examples/dacodes-stm/generic-router-export.yml"
+        ],
+        "externalId": [
+          "examples/dacodes-stm/generic-router-export.yml"
+        ],
+        "labelContains": [
+          "examples/dacodes-stm/generic-router-export.yml"
+        ],
+        "last": [
+          "examples/dacodes-stm/generic-router-export.yml"
+        ],
+        "name": [
+          "examples/dacodes-stm/generic-router-export.yml"
+        ],
+        "nameContains": [
+          "examples/dacodes-stm/generic-router-export.yml"
+        ],
+        "nameStartsWith": [
+          "examples/dacodes-stm/generic-router-export.yml"
+        ],
+        "offset": [
+          "examples/dacodes-stm/generic-router-export.yml"
+        ]
+      }
+    },
     "prismatic/rawRequest": {
       "files": [
+        "examples/dacodes-stm/generic-router-export.yml",
         "examples/dacodes-stm/netsuite-v1.yaml"
       ],
       "inputs": {
         "connection": [
+          "examples/dacodes-stm/generic-router-export.yml",
           "examples/dacodes-stm/netsuite-v1.yaml"
         ],
         "query": [
+          "examples/dacodes-stm/generic-router-export.yml",
           "examples/dacodes-stm/netsuite-v1.yaml"
         ],
         "variables": [
+          "examples/dacodes-stm/generic-router-export.yml",
           "examples/dacodes-stm/netsuite-v1.yaml"
         ]
       }
@@ -403,38 +495,48 @@
     },
     "stop-execution/stopExecution": {
       "files": [
+        "examples/dacodes-stm/generic-router-export.yml",
         "examples/dacodes-stm/netsuite-v1.yaml"
       ],
       "inputs": {
         "contentType": [
+          "examples/dacodes-stm/generic-router-export.yml",
           "examples/dacodes-stm/netsuite-v1.yaml"
         ],
         "headers": [
+          "examples/dacodes-stm/generic-router-export.yml",
           "examples/dacodes-stm/netsuite-v1.yaml"
         ],
         "jsonBody": [
+          "examples/dacodes-stm/generic-router-export.yml",
           "examples/dacodes-stm/netsuite-v1.yaml"
         ],
         "statusCode": [
+          "examples/dacodes-stm/generic-router-export.yml",
           "examples/dacodes-stm/netsuite-v1.yaml"
         ]
       }
     },
     "webhook-triggers/webhook": {
       "files": [
+        "examples/dacodes-stm/generic-router-export.yml",
         "examples/dacodes-stm/netsuite-v1.yaml"
       ],
       "inputs": {
         "body": [
+          "examples/dacodes-stm/generic-router-export.yml",
           "examples/dacodes-stm/netsuite-v1.yaml"
         ],
         "contentType": [
+          "examples/dacodes-stm/generic-router-export.yml",
           "examples/dacodes-stm/netsuite-v1.yaml"
         ],
         "headers": [
+          "examples/dacodes-stm/generic-router-export.yml",
           "examples/dacodes-stm/netsuite-v1.yaml"
         ],
         "statusCode": [
+          "examples/dacodes-stm/generic-router-export.yml",
           "examples/dacodes-stm/netsuite-v1.yaml"
         ]
       }

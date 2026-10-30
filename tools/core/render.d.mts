@@ -8,3 +8,4 @@ export declare function stepLabel(step: unknown): string;
 export declare function renderTree(steps: unknown[], opts: unknown, indent?: string): string[];
 export declare function conditionsByBranch(step: unknown): Record<string, string>;
 export declare function table(rows: unknown[][], headers?: unknown[]): string[];
+export declare function stripControl(text: string): string;

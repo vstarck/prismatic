@@ -18,7 +18,7 @@
 |---|---|---|---|---|
 | ✅ | `bcc` | BCC | value | — |
 | ✅ | `cc` | CC | value | — |
-| ⚠️ | `content` | — | value | — |
+| ✅ | `content` | ≈ Attachment Content | value | — |
 | ⚠️ | `contentId` | — | value | — |
 | ⚠️ | `disposition` | — | value | — |
 | ✅ | `fileName` | File Name | value | — |
@@ -36,7 +36,6 @@
 | ✅ | `text` | Text | reference | `ref:buildEmail.results.errorMessage` |
 | ✅ | `to` | To | reference | `ref:getRecipients.results` |
 | ❓ | UNVERIFIED | Attachment Details | — | — |
-| ❓ | UNVERIFIED | Attachment Content | — | — |
 | ❓ | UNVERIFIED | Connection | — | — |
 
 <details><summary>Example from <code>examples/dacodes-stm/netsuite-v1.yaml</code> L1228–1293</summary>

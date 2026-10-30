@@ -1,8 +1,8 @@
 // Filesystem API for the flow viewer. Plain functions (no HTTP), so they are testable;
 // ./plugin.mjs wires them into the Vite dev server.
 
-import { readdirSync, readFileSync, statSync, writeFileSync, existsSync, renameSync } from 'node:fs';
-import { join, relative, resolve, sep, basename } from 'node:path';
+import { readdirSync, readFileSync, statSync, writeFileSync, existsSync, renameSync, lstatSync, realpathSync } from 'node:fs';
+import { join, relative, resolve, sep, basename, dirname } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { userInfo } from 'node:os';
 import { randomBytes } from 'node:crypto';
@@ -18,23 +18,67 @@ export class ApiError extends Error {
   }
 }
 
-export const isExport = (p) => YAML_RE.test(p) && !p.endsWith(NOTES_SUFFIX);
+// Case-insensitive: on macOS/Windows `x.Review.yaml` and `x.review.yaml` are the same file.
+export const isExport = (p) => YAML_RE.test(p) && !p.toLowerCase().endsWith(NOTES_SUFFIX);
 export const notesPathFor = (exportPath) => exportPath.replace(YAML_RE, NOTES_SUFFIX);
 
+const within = (p, root) => p === root || p.startsWith(root + sep);
+const realRoots = (cfg) =>
+  cfg.roots.flatMap((r) => {
+    try {
+      return [realpathSync(resolve(cfg.repoRoot, r))];
+    } catch {
+      return [];
+    }
+  });
+const isLink = (p) => {
+  try {
+    return lstatSync(p).isSymbolicLink();
+  } catch {
+    return false;
+  }
+};
+
 /**
- * Resolve a repo-relative path and make sure it stays inside one of the allowed roots.
+ * Resolve a repo-relative path to an existing export inside one of the allowed roots.
+ * Symlinks are refused (a committed link could point anywhere on disk), and the real path of
+ * the file and its folder must stay inside a root.
  * @param {{ repoRoot: string, roots: string[] }} cfg
  */
 export function resolveExport(cfg, relPath) {
-  if (typeof relPath !== 'string' || !relPath) throw new ApiError(400, 'Missing path');
+  if (typeof relPath !== 'string' || !relPath || relPath.includes('\0')) throw new ApiError(400, 'Missing path');
   const abs = resolve(cfg.repoRoot, relPath);
-  const inRoot = cfg.roots.some((r) => {
-    const rootAbs = resolve(cfg.repoRoot, r);
-    return abs === rootAbs || abs.startsWith(rootAbs + sep);
-  });
-  if (!inRoot) throw new ApiError(403, `Path outside allowed roots (${cfg.roots.join(', ')}): ${relPath}`);
+  if (!cfg.roots.some((r) => within(abs, resolve(cfg.repoRoot, r)))) {
+    throw new ApiError(403, `Path outside allowed roots (${cfg.roots.join(', ')}): ${relPath}`);
+  }
   if (!isExport(abs)) throw new ApiError(400, `Not an integration export (.yaml/.yml, not ${NOTES_SUFFIX}): ${relPath}`);
+  if (!existsSync(abs)) throw new ApiError(404, `Not found: ${relPath}`);
+  const roots = realRoots(cfg);
+  if (isLink(abs) || !roots.some((r) => within(realpathSync(abs), r)) || !roots.some((r) => within(realpathSync(dirname(abs)), r))) {
+    throw new ApiError(403, `Symlinks are not followed: ${relPath}`);
+  }
   return abs;
+}
+
+/** The notes sidecar of an export; refuses a symlinked sidecar (reads would follow it). */
+function notesFor(exportAbs) {
+  const abs = notesPathFor(exportAbs);
+  if (isLink(abs)) throw new ApiError(403, `Symlinks are not followed: ${basename(abs)}`);
+  return abs;
+}
+
+/**
+ * `Open in editor` target: a repo file (any type), as `path[:line[:col]]`. Returns the absolute
+ * path with the same suffix, or throws. Used to gate Vite's /__open-in-editor endpoint.
+ */
+export function resolveEditorTarget(cfg, spec) {
+  const m = /^(.*?)((?::\d+){0,2})$/.exec(String(spec ?? ''));
+  const file = m?.[1];
+  if (!file || file.includes('\0')) throw new ApiError(400, 'Missing file');
+  const abs = resolve(cfg.repoRoot, file);
+  if (!existsSync(abs)) throw new ApiError(404, 'Not found');
+  if (!within(realpathSync(abs), realpathSync(cfg.repoRoot))) throw new ApiError(403, 'Only files inside the repo can be opened');
+  return `${abs}${m[2]}`;
 }
 
 const toRel = (cfg, abs) => relative(cfg.repoRoot, abs).split(sep).join('/');
@@ -57,14 +101,14 @@ export function listExports(cfg) {
         const st = statSync(abs);
         const notesAbs = notesPathFor(abs);
         let openNotes = 0;
-        if (existsSync(notesAbs)) {
+        if (existsSync(notesAbs) && !isLink(notesAbs)) {
           try {
             openNotes = readNotesFile(notesAbs).notes.filter((n) => n.status !== 'resolved').length;
           } catch {
             openNotes = -1; // unreadable notes file; surfaced when opened
           }
         }
-        out.push({ path: toRel(cfg, abs), abs, size: st.size, mtimeMs: st.mtimeMs, openNotes });
+        out.push({ path: toRel(cfg, abs), size: st.size, mtimeMs: st.mtimeMs, openNotes });
       }
     }
   };
@@ -74,8 +118,8 @@ export function listExports(cfg) {
 
 export function readExport(cfg, relPath) {
   const abs = resolveExport(cfg, relPath);
-  if (!existsSync(abs)) throw new ApiError(404, `Not found: ${relPath}`);
-  return { path: toRel(cfg, abs), abs, text: readFileSync(abs, 'utf8'), mtimeMs: statSync(abs).mtimeMs };
+  // No absolute path in responses: the client only needs the repo-relative one.
+  return { path: toRel(cfg, abs), text: readFileSync(abs, 'utf8'), mtimeMs: statSync(abs).mtimeMs };
 }
 
 // ---------------------------------------------------------------- review notes
@@ -91,7 +135,7 @@ function readNotesFile(abs) {
 }
 
 export function readNotes(cfg, exportRel) {
-  const abs = notesPathFor(resolveExport(cfg, exportRel));
+  const abs = notesFor(resolveExport(cfg, exportRel));
   if (!existsSync(abs)) return { path: toRel(cfg, abs), exists: false, notes: [] };
   try {
     return { path: toRel(cfg, abs), exists: true, ...readNotesFile(abs) };
@@ -128,8 +172,8 @@ function cleanNote(n) {
  *   { op: 'delete', id }
  */
 export function applyNotesOp(cfg, exportRel, body, now = new Date()) {
-  const exportAbs = resolveExport(cfg, exportRel);
-  const abs = notesPathFor(exportAbs);
+  const exportAbs = resolveExport(cfg, exportRel); // 404 for missing exports: no orphan sidecars
+  const abs = notesFor(exportAbs);
   const current = existsSync(abs) ? readNotesFile(abs) : { version: 1, notes: [] };
   const notes = current.notes.slice();
   const ts = now.toISOString();

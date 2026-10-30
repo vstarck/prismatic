@@ -4,28 +4,27 @@
 | | |
 |---|---|
 | Component key | `stop-execution` |
-| Versions in our exports | v23 (9 steps) |
-| Used in | dacodes-stm/netsuite-v1.yaml |
+| Versions in our exports | v23 (10 steps) |
+| Used in | dacodes-stm/generic-router-export.yml, dacodes-stm/netsuite-v1.yaml |
 | Docs | https://prismatic.io/docs/components/stop-execution · `pdocs show '#520'` |
 
 **Legend:** ✅ YAML key seen in a real export (safe to write) · ❓ docs label with no observed key (UNVERIFIED: get it from an export, never guess) · ⚠️ key seen in an export (safe to write) but not matched to a docs label · ≈ label matched to the key by name similarity (inference).
 
-## `stopExecution` ("Stop Execution"): used in 9 steps
+## `stopExecution` ("Stop Execution"): used in 10 steps
 
 > Terminates the current execution
 
 | | YAML key | Docs label | Types seen | Example |
 |---|---|---|---|---|
 | ⚠️ | `contentType` | — | value | `"application/json"` |
-| ⚠️ | `headers` | — | complex | — |
+| ✅ | `headers` | ≈ HTTP Headers | complex | — |
 | ⚠️ | `jsonBody` | — | reference, value | `ref:buildReturnOnSuccessPayload.results` |
 | ⚠️ | `statusCode` | — | value | `"200"` |
 | ❓ | UNVERIFIED | Response Content Type | — | `application/json` |
-| ❓ | UNVERIFIED | HTTP Headers | — | — |
 | ❓ | UNVERIFIED | Response Body | — | `{"example": "hello"}` |
 | ❓ | UNVERIFIED | HTTP Status Code | — | `200` |
 
-<details><summary>Example from <code>examples/dacodes-stm/netsuite-v1.yaml</code> L521–541</summary>
+<details><summary>Example from <code>examples/dacodes-stm/generic-router-export.yml</code> L776–796</summary>
 
 ```yaml
 - action:
@@ -43,12 +42,12 @@
       type: complex
       value: []
     jsonBody:
-      type: reference
-      value: buildReturnOnSuccessPayload.results
+      type: value
+      value: ''
     statusCode:
       type: value
       value: '200'
-  name: Stop Execution 4
+  name: Terminate Flow
 ```
 
 </details>

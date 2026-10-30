@@ -108,12 +108,10 @@
 | ✅ | `connection` | Connection | configVar | `cv:"NetSuite Connection"` |
 | ⚠️ | `debugInput` | — | value | `"false"` |
 | ✅ | `expandSubResources` | Expand Sub-Resources | value | `"false"` |
-| ⚠️ | `fields` | — | complex | — |
-| ⚠️ | `id` | — | reference | `ref:getInvoiceId.results` |
+| ✅ | `fields` | ≈ Fields to Return | complex | — |
+| ✅ | `id` | ≈ Record ID | reference | `ref:getInvoiceId.results` |
 | ✅ | `recordType` | Record Type | value | `"invoice"` |
 | ✅ | `simpleEnumFormat` | Simple Enum Format | value | `"false"` |
-| ❓ | UNVERIFIED | Fields to Return | — | `\["email", "companyname", "subsidiary"]` |
-| ❓ | UNVERIFIED | Record ID | — | `107` |
 
 **Results read by other steps as:** `<step>.results.data`
 

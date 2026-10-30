@@ -84,7 +84,7 @@ and boolean**.
 | **KEY/VALUE LIST** | `[{key, value}, …]` | `keyvaluelist` per code-native docs; not seen in a YAML export (UNVERIFIED) |
 
 In the YAML, a `valuelist` default is a **JSON-encoded array inside a string**:
-`defaultValue: '[]'`, `'["a@x.io","b@x.io"]'`. This was observed.
+`defaultValue: '[]'`, `'["ops@example.com","billing@example.com"]'`. This was observed.
 
 Source: https://prismatic.io/docs/integrations/config-wizard/config-variables
 

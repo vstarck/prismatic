@@ -1,0 +1,68 @@
+# Review notes for generic-router-export.yml. Written by tools/viewer; safe to edit by hand (keep the structure).
+# Anchor: flow = flow name; step = step id (derived from the step name), omit for flow-level notes.
+version: 1
+notes:
+  - id: 20261030-gr0001
+    flow: Generic Router
+    step: liveInstances
+    status: open
+    author: agent
+    created: 2026-10-30T18:30:00.000Z
+    text: |-
+      HIGH (verify): if CustomerExternalId matches no customer, listCustomers succeeds with an empty list, so
+      `listCustomers.results.data.data.customers.nodes.0.id` is undefined and `instances(customer: null, enabled: true)` runs.
+      If the API treats a null filter as "no filter", the event is forwarded to EVERY enabled instance in the org.
+      Test it with an unknown external id in a sandbox. Either way, add a branch "customer found?" (isNotEmpty on
+      customers.nodes) and stop or log when there's no match.
+  - id: 20261030-gr0002
+    flow: Generic Router
+    step: getPayload
+    status: open
+    author: agent
+    created: 2026-10-30T18:30:00.000Z
+    text: |-
+      Validation failures `return { error: "..." }` instead of throwing, so the execution still succeeds and later
+      steps forward a broken payload. It also returns `{ dataPayload, account, … }` without a `data` key, and the
+      docs only define `{ data }` (see yaml-format.md open questions). Throw `new Error(...)` on invalid input and
+      return `{ data: {...} }`. Check an execution log first to confirm what `getPayload.results` holds today.
+  - id: 20261030-gr0003
+    flow: Generic Router
+    step: getWebhookUrlV2
+    status: open
+    author: agent
+    created: 2026-10-30T18:30:00.000Z
+    text: |-
+      Fallback when EventType is missing: the query lists ALL flowConfigs and the POST goes to `nodes.0.webhookUrl`,
+      i.e. an arbitrary first flow of the instance. Same in getWebhookUrlV3 (when "Integration Router" isn't found).
+      Probably unintended. Skip and log instead. The V2 and V3 branches are also near-duplicates.
+  - id: 20261030-gr0004
+    flow: Generic Router
+    step: callFlow
+    status: open
+    author: agent
+    created: 2026-10-30T18:30:00.000Z
+    text: |-
+      errorConfig: ignore plus debugRequest: "true": failed forwards are invisible (the execution succeeds), and
+      every request payload (customer data) goes into the logs for 14 days. Consider logging failures (Log step or
+      code) and turning debugRequest off. The forwarding is also serial with a 60 s timeout per instance, inside a
+      15-minute execution limit.
+  - id: 20261030-gr0005
+    flow: Generic Router
+    status: open
+    author: agent
+    created: 2026-10-30T18:30:00.000Z
+    text: |-
+      Security: the "Prismatic Connection" config var exports the org API key in plain text (the original file
+      has a real-looking 45-char key; replace it with a placeholder before committing, and rotate the key if it was pushed). The
+      var is also `visibleToCustomerDeployer: true`. If this integration is ever deployed through the marketplace, a
+      customer deployer could see or replace an org-wide key. Make it org-only.
+  - id: 20261030-gr0006
+    flow: Generic Router
+    status: open
+    author: agent
+    created: 2026-10-30T18:30:00.000Z
+    text: |-
+      Routing is coupled to names: instance "Webhooks" (flow "Notify Event"), instance "Generic Router" (skipped), and
+      flow "Integration Router" in every ERP integration. Renaming any of them silently breaks routing. Document them
+      (done in docs/apps/dealhub.md), or move the names to config vars. The docs' alternative is to have each instance
+      register its webhook URLs with the router on deploy (see low-code/patterns.md).

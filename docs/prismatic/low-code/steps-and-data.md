@@ -70,14 +70,11 @@ Each input is one of four forms. The YAML `type` column comes from yaml-format.m
 
 - **Required** inputs show `*` in the UI.
 - **Multi-line values:** the docs recommend the Text Manipulation **Join Lines** action rather than literal newlines.
-- **Template syntax:** the docs page describes templates only in prose. Its examples are screenshots, and
-  the placeholder syntax for low-code step inputs is **not stated in text anywhere**. Two related syntaxes do appear:
-  - `{{$<stepId>.results.<path>}}` is used throughout the OpenAI connector page to reference step results,
-    e.g. `{{$agentRun.results.finalOutput}}` and `{{$trigger.body.question}}`. Note that the second omits `.results`.
-    This is the best textual evidence for template step references. It is **UNVERIFIED for YAML `template` values**.
-  - `{{#<inputKey>}}` is used in **connection** template inputs (connector authoring), e.g.
-    `https://{{#domain}}.acme.com/oauth/token/`. It references sibling connection inputs, not step results.
-  - Config-var placeholder syntax inside a template: **UNVERIFIED** (not documented).
+- **Template syntax** (verified in a real export, `generic-router-export.yml`; the docs show it only in screenshots):
+  `{{$<stepId>.results.<path>}}`, either as the whole value or embedded in text, including multi-line text such as a GraphQL
+  query. Example: URL = `{{$getWebhookUrl.results.data.data.instance.flowConfigs.nodes.0.webhookUrl}}`.
+  - `{{#<inputKey>}}` is a different syntax, used in **connection** template inputs (connector authoring).
+  - Config-var placeholder syntax inside a template: **UNVERIFIED**.
   - Raw request docs warn that building query strings by template concatenation has URL-encoding problems.
     Use the action's Query Parameters input instead.
 - **Action input types** (what you will meet as a low-code user): `string`, `text` (textarea), `password`

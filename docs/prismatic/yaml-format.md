@@ -32,9 +32,12 @@ Notes from the same page:
 
 ## Observed in real exports
 
-Source: `examples/dacodes-stm/netsuite-v1.yaml` (sandbox export, 2026-10-29: 4,424 lines,
-7 flows, 137 steps, 18 config vars). Explore it with `tools/iview` rather than reading it whole.
-One export is a small sample, so treat each finding as "seen once" until more exports confirm it.
+Sources (sandbox exports, explore them with `tools/iview` rather than reading them whole):
+- `examples/dacodes-stm/netsuite-v1.yaml` (2026-10-29: 4,424 lines, 7 flows, 137 steps, 18 config vars)
+- `examples/dacodes-stm/generic-router-export.yml` (2026-10-30: 819 lines, 1 flow, 23 steps, nested branches in a loop,
+  Prismatic API steps, a filled-in `template` input). Designer screenshot: `generic-router-export.png`.
+
+Findings confirmed by both exports are marked as such. Others are "seen once".
 
 ### Top level
 `category`, `configPages`, `defaultInstanceProfile`, `definitionVersion` (7), `description`,
@@ -79,9 +82,24 @@ Every input is `{ type, value }`:
 | `reference` | `<stepId>.results[.path]` | `stepId` is derived from the step **name** (rule below) |
 | `configVar` | config var key | `''` means not set (an optional input) |
 | `complex` | list | Items are `{ name?, type, value }`. `name` can itself be an input (e.g. headers) |
-| `template` | string | Seen once, empty. Placeholder syntax UNVERIFIED |
+| `template` | string | Static text with `{{$<stepId>.results.<path>}}` placeholders (see below) |
 
-**Step id rule**, observed in the sample and verified against every `reference` input in it: split the name on
+**Template inputs** (verified in `generic-router-export.yml`): the value is a string (a block scalar for multi-line
+text) with placeholders `{{$<stepId>.results.<path>}}`. They can replace a whole value or sit inside text:
+```yaml
+url:   { type: template, value: '{{$getWebhookUrl.results.data.data.instance.flowConfigs.nodes.0.webhookUrl}}' }
+query: { type: template, value: "query {\n  instance(id: \"{{$getInstance.results.data.data.instance.id}}\") { … } }" }
+```
+The syntax for config vars inside templates is still UNVERIFIED.
+
+**Array indexes in reference paths:** both forms appear: `.0` (`listCustomers.results.data.data.customers.nodes.0.id`,
+also inside templates) and `[0]` (`getNsAccount.results.data.items[0].id` in netsuite-v1).
+
+**Branch names** are free text chosen in the designer (`Yes`, `True`, `Success`, `Exist`…). The fallback branch is
+always named `Else` and has no condition.
+
+**Step id rule**, observed in the samples and verified against every `reference` input in **both** exports
+(e.g. `Get WEBHOOKS Instance URL` → `getWebhooksInstanceUrl`, `Build WebhookUrl Query` → `buildWebhookurlQuery`): split the name on
 non-alphanumeric characters, lowercase each word, capitalize every word except the first, join.
 Capitals inside a word are *not* boundaries, so this is not lodash `camelCase`:
 `Get TaxCode From QueryResult` → `getTaxcodeFromQueryresult`, `Build Credit Memo URL` → `buildCreditMemoUrl`.
@@ -117,7 +135,10 @@ The docs give UI **labels**, never YAML keys, so this file stays the authority f
 
 ## Unknown / open questions
 
-- Template input placeholder syntax.
+- Config var placeholders inside `template` inputs.
+- **Code step results when the return value has no `data` key** (e.g. `return { dataPayload, account }` or
+  `return { error: "…" }`, used in both exports, with later steps reading `<step>.results`). The docs only define
+  `{ data }`. Check an execution log to see what `<step>.results` holds in that case.
 - Whether imports accept a different `definitionVersion`.
 - Whether `isAgentFlow`, `defaultInstanceProfile` and `documentation` change import behavior.
 - Which fields are server-generated, and whether export → import → export is byte-identical.

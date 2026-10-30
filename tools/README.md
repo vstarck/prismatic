@@ -17,7 +17,11 @@ Agents are first-class users of these tools, so every tool must:
 5. **Be read-only by default.** Anything that writes files needs an explicit flag (`--write`), and
    tools never call Prismatic in ways that change things.
 6. **Be deterministic.** Same input, same output. No timestamps or random ordering in the output.
-7. **Have tests with fixtures.** Fixtures go under `tools/<tool>/fixtures/` and must be sanitized
+7. **Never print secrets.** Report where a credential is (file, line, rule, length), never its value.
+   Mask credential-shaped values in output by default, behind an explicit `--reveal`. Never build file
+   paths from YAML content without validating them (`isSafeKey`) and checking that they stay in the
+   intended folder.
+8. **Have tests with fixtures.** Fixtures go under `tools/<tool>/fixtures/` and must be sanitized
    (no real customer data or secrets).
 
 ## Layout (proposed)
@@ -37,5 +41,6 @@ tools/
 | [cards](cards/README.md) | Generates component cards + `_observed.json` evidence from exports and the docs dump (`npm run cards`) | usable |
 | [core](core/) | Shared, browser-safe parsing/model/checks used by iview and the viewer | library |
 | [iview](iview/README.md) | Token-efficient CLI viewer and consistency checker for integration YAML | usable (read-only) |
+| [secrets](secrets/README.md) | Secret and personal-data scanner for the working tree, staged changes and history. Also the pre-commit hook (`npm run secrets`) | usable |
 | [pdocs](pdocs/README.md) | Page-level access to Prismatic's 15 MB `llms-full.txt` docs dump (toc/show/search/connector) | usable |
 | [viewer](viewer/README.md) | Flow Viewer SPA: designer-like flows, lineage, issues, review notes, live reload (`npm run viewer`) | usable |
