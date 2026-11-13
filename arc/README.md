@@ -27,3 +27,4 @@ right now, and when is it done?"
 | [0003](0003-local-mock-runtime.md) | Local mock runtime | planned |
 | [0004](0004-flow-viewer.md) | Flow viewer | active |
 | [0005](0005-rillet-integration.md) | DealHub ⇄ Rillet integration | planned |
+| [0006](0006-component-builder.md) | Component builder | active |
