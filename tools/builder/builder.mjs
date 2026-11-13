@@ -1,9 +1,14 @@
 #!/usr/bin/env node
 // builder: check and publish Prismatic custom components. See tools/builder/DESIGN.md.
 
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { BuilderError } from './lib/errors.mjs';
 import { loadConfig } from './lib/config.mjs';
+import { resolveComponentNode } from './lib/exec.mjs';
+import { buildStage } from './lib/stages/build.mjs';
+import { loadDefinition } from './lib/definition.mjs';
+import { describeSurface, diffSurface, readRecord } from './lib/surface.mjs';
 
 const HELP = `builder: check and publish a Prismatic custom component
 
@@ -27,6 +32,39 @@ const COMMANDS = new Set(['check', 'surface', 'status', 'publish']);
 const FLAGS = new Set(['--allow-breaking', '--json']);
 const VALUED = new Set(['--org', '--confirm']);
 const DEFAULT_ROOT = fileURLToPath(new URL('../..', import.meta.url));
+
+const out = (json, obj, text, code = 0) => ({ text: json ? JSON.stringify(obj, null, 2) : text, code });
+
+function surfaceLines(s) {
+  const lines = [];
+  for (const [field, label] of [['actions', 'action'], ['dataSources', 'dataSource'], ['triggers', 'trigger'], ['connections', 'connection']]) {
+    for (const [k, it] of Object.entries(s[field])) {
+      lines.push(`${label}:${k}`);
+      for (const [ik, i] of Object.entries(it.inputs)) lines.push(`${label}:${k}.input:${ik} (${i.type}${i.required ? ', required' : ''})`);
+    }
+  }
+  return lines;
+}
+
+function diffLines(d) {
+  const mark = new Map();
+  for (const [list, m] of [[d.added, '+'], [d.removed, '-'], [d.changed, '~'], [d.breaking, '!']]) for (const id of list) mark.set(id, m);
+  return [...mark].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([id, m]) => `${m} ${id}`);
+}
+
+async function surfaceCommand(config, opts, deps, repoRoot) {
+  if (opts.org !== undefined && !(opts.org in config.orgs)) return fail(`unknown org ${JSON.stringify(opts.org.slice(0, 40))} (not in components/${config.key}/builder.json)`);
+  const d = { spawn: deps.spawn ?? spawnSync };
+  const nodePath = resolveComponentNode(config.source, d);
+  const { shipDist, findings } = buildStage(config, nodePath, d, repoRoot);
+  if (findings.length) {
+    return out(opts.json, { findings }, findings.map((f) => `${f.stage} ${f.rule}${f.item ? ` ${f.item}` : ''}: ${f.message}`).join('\n'), 1);
+  }
+  const surface = describeSurface(loadDefinition(shipDist, nodePath, d));
+  if (opts.org === undefined) return out(opts.json, surface, surfaceLines(surface).join('\n'));
+  const diff = diffSurface(readRecord(config, opts.org)?.surface ?? null, surface);
+  return out(opts.json, diff, diffLines(diff).join('\n'), diff.breaking.length ? 1 : 0);
+}
 
 const fail = (text) => ({ text: `builder: ${text}`, code: 2, stream: 'stderr' });
 
@@ -54,8 +92,10 @@ export async function run(argv, deps = {}) {
     else return fail('too many arguments. Run with --help.');
   }
   if (key === undefined) return fail(`${command} needs a <key>. Run with --help.`);
+  const repoRoot = deps.repoRoot ?? DEFAULT_ROOT;
   try {
-    loadConfig(deps.repoRoot ?? DEFAULT_ROOT, key);
+    const config = loadConfig(repoRoot, key);
+    if (command === 'surface') return await surfaceCommand(config, opts, deps, repoRoot);
   } catch (e) {
     if (e instanceof BuilderError) return { text: `builder: ${e.message}`, code: e.code, stream: 'stderr' };
     throw e;
