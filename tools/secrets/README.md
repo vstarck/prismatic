@@ -31,9 +31,12 @@ Rules live in `tools/core/secrets.mjs` (shared with `iview check`, the Flow View
 | `aws-access-key`, `github-token`, `slack-token`, `sendgrid-key`, `stripe-key`, `google-api-key`, `jwt` | Well-known token formats |
 | `auth-header` | `Bearer` / `Basic` / `Token` followed by a token |
 | `url-credentials` | `scheme://user:password@host` |
+| `webhook-url` | Prismatic trigger URLs (`hooks[.<region>].prismatic.io/trigger/<token>`): anyone with one can run the flow |
 | `assigned-secret` | `apiKey = "…"`, `"client_secret": "…"`, `password: '…'` (quoted literal) |
 | `credential-field`, `high-entropy` | Exports only: connection inputs with a non-placeholder value |
 | `email` | Email addresses outside reserved domains (personal data) |
+| `phone` | Phone numbers: `+CC …`, or North American `(NXX) NXX-XXXX` / `NXX-NXX-XXXX` (personal data). Fictional 555-0100…0199 is skipped |
+| `iban` | IBANs with a valid mod-97 checksum (personal data) |
 
 Placeholders are ignored: `UPPER_SNAKE`, `<…>`, `{{…}}`, `${…}`, and values containing
 `example` / `your_` / `xxxxx`. So are reserved domains (`example.com`, `*.test`, `*.invalid`, `localhost`).

@@ -53,6 +53,23 @@ test('emails in exports are findings (personal data)', () => {
   assert.deepEqual(res.findings.map((f) => [f.file, f.rule, f.level]), [['x.yaml', 'email', 'pii']]);
 });
 
+test('phone numbers, IBANs and webhook URLs are findings, reported by kind without the value', () => {
+  const { dir, git } = repo();
+  const phone = ['+1 415 ', '830 2741'].join('');
+  const iban = ['DE44 5001 ', '0517 5407 3249 31'].join('');
+  const hook = ['https://hooks.prismatic.io/trigger/', 'SW5zdGFuY2VGbG93Q29uZmlnOjNmMmI5YzFl'].join('');
+  writeFileSync(join(dir, 'c.md'), `phone ${phone}\niban ${iban}\nhook ${hook}\n`);
+  git('add', '.');
+  const json = JSON.parse(scan(dir, '--staged', '--json').text);
+  assert.deepEqual(json.findings.map((f) => [f.line, f.rule, f.level]).sort(), [[1, 'phone', 'pii'], [2, 'iban', 'pii'], [3, 'webhook-url', 'secret']]);
+  const res = scan(dir, '--staged');
+  assert.equal(res.code, 1);
+  assert.match(res.text, /c\.md:1 {2}phone number \(personal data\)/);
+  assert.match(res.text, /c\.md:2 {2}IBAN \(personal data\)/);
+  assert.match(res.text, /c\.md:3 {2}possible credential: webhook-url/);
+  for (const v of [phone, iban, 'SW5zdGFuY2VGbG93']) assert.ok(!res.text.includes(v), v);
+});
+
 test('exports: credential-looking connection inputs are caught even without a known format', () => {
   const { dir, git } = repo();
   const yaml = ['requiredConfigVars:', '  - key: Conn', '    dataType: connection', '    inputs:', '      apiKey:', '        type: value', '        value: aB3dE5fG7hJ9kL1mN3pQ5rS7', ''].join('\n');

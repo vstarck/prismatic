@@ -41,6 +41,9 @@ Executing flows (that is arc 0003).
 - Does Prismatic's import validate strictly, or does it accept and then silently drop unknown fields?
 
 ## Log
+- 2026-11-13: Scanner rules added after a data review: `webhook-url` (Prismatic trigger URLs, a credential), and
+  personal data `phone` and `iban` (mod-97 checked) via `findPii()`. Fictional 555-0100…0199 numbers are skipped.
+  Our repo stays clean (tree + history). In DealHub's repo the new rules found 6 real-looking phone numbers in history.
 - 2026-10-30: Node pinned to 26.13.0 LTS (ADR 0004: `.nvmrc`, `engines`, `engine-strict`). `npm test` no longer uses a glob (it broke on Node 20).
   Added `npm run verify` and a real Vite smoke test.
 - 2026-10-30: Security review (an independent agent reviewed tools/, its findings were reproduced) and fixes:

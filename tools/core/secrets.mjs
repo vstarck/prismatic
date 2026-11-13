@@ -20,6 +20,8 @@ export const RULES = [
   // Real tokens mix letters and digits; this skips prose like "Basic Username/Password".
   { id: 'auth-header', re: /\b(?:Bearer|Basic|Token)\s+([A-Za-z0-9._~+/-]{16,}=*)/, group: 1, valid: (v) => /\d/.test(v) && /[A-Za-z]/.test(v) },
   { id: 'url-credentials', re: /\b[a-z][a-z0-9+.-]*:\/\/[^\s/:@'"`]+:([^\s/@'"`]+)@/i, group: 1 },
+  // Prismatic trigger URLs need no other auth: anyone with the URL can run the flow.
+  { id: 'webhook-url', re: /\bhooks\.(?:[a-z0-9-]+\.)*prismatic\.io\/trigger\/([A-Za-z0-9+=_-]{16,})/i, group: 1 },
   // `apiKey = "…"`, `"client_secret": "…"`, `password: '…'` with a quoted literal value.
   {
     id: 'assigned-secret',
@@ -132,6 +134,48 @@ export function findEmails(text, allow = {}) {
     out.push({ rule: 'email', line, length: m[0].length, start: m.index, end: m.index + m[0].length });
   }
   return out;
+}
+
+// International (`+CC …`, spaces/dots/dashes optional) or North American (`(NXX) NXX-XXXX`,
+// `NXX.NXX.XXXX`). Not glued to other digits, words or `+`, so dates, ids, SKUs and `a+123…` don't match.
+const PHONE = /(?<![\w+.-])(?:\+\d{1,3}(?:[ .-]?\(?\d{1,5}\)?){1,6}|(?:\(\d{3}\) ?|\d{3}([.-]))\d{3}(?:\1|[.-])\d{4})(?![\w-]|\.\d)/g;
+const FICTIONAL_PHONE = /^1?(?:\d{3})?55501\d{2}$/; // NANP 555-0100…0199, reserved for fiction
+const IBAN = /(?<![A-Za-z0-9])[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,4})?(?![A-Za-z0-9])/g;
+
+function ibanChecksumOk(iban) {
+  const s = iban.replace(/ /g, '');
+  if (s.length < 15 || s.length > 34) return false;
+  let rem = 0;
+  for (const c of s.slice(4) + s.slice(0, 4)) {
+    for (const d of String(parseInt(c, 36))) rem = (rem * 10 + Number(d)) % 97;
+  }
+  return rem === 1;
+}
+
+function findPattern(text, re, rule, valid) {
+  const lines = text.split('\n');
+  const out = [];
+  for (const m of text.matchAll(re)) {
+    if (!valid(m[0])) continue;
+    const line = lineAt(text, m.index);
+    if (lines[line - 1]?.includes(ALLOW_MARKER)) continue;
+    out.push({ rule, line, length: m[0].length, start: m.index, end: m.index + m[0].length });
+  }
+  return out;
+}
+
+/**
+ * Find personal data: emails (see findEmails), phone numbers and IBANs (valid checksum only).
+ * @returns {{ rule: 'email'|'phone'|'iban', line: number, length: number }[]} in text order
+ */
+export function findPii(text, allow = {}) {
+  if (typeof text !== 'string') return [];
+  const phones = findPattern(text, PHONE, 'phone', (m) => {
+    const digits = m.replace(/\D/g, '');
+    return digits.length >= 8 && digits.length <= 15 && !FICTIONAL_PHONE.test(digits);
+  });
+  const ibans = findPattern(text, IBAN, 'iban', ibanChecksumOk);
+  return [...findEmails(text, allow), ...phones, ...ibans].sort((a, b) => a.start - b.start);
 }
 
 /** maskSecrets() plus email addresses replaced by `<email>` (for text copied into docs). */

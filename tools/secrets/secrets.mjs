@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { findEmails, findSecrets } from '../core/secrets.mjs';
+import { findPii, findSecrets } from '../core/secrets.mjs';
 import { parseModel } from '../core/model.mjs';
 import { check } from '../core/check.mjs';
 import { stripControl } from '../core/render.mjs';
@@ -20,9 +20,10 @@ Usage: node tools/secrets/secrets.mjs [scan] [--staged | --history] [--json] [--
   --history   Every file version in every commit (run before the first push)
   --json      Machine-readable output
 
-Rules: private keys, cloud/API tokens, JWTs, auth headers, credentials in URLs, quoted
-password/token/key assignments, credential-looking connection inputs in exports, and email
-addresses outside reserved domains (example.com, *.test, ...).
+Rules: private keys, cloud/API tokens, JWTs, auth headers, credentials in URLs, Prismatic
+webhook trigger URLs, quoted password/token/key assignments, credential-looking connection
+inputs in exports. Personal data: email addresses outside reserved domains (example.com,
+*.test, ...), phone numbers (not fictional 555-01xx), IBANs (valid checksum).
 
 False positive? Put "secret-scan: allow" on that line, or list the email, domain or path in
 tools/secrets/allow.json. Don't bypass the hook with --no-verify for real findings.
@@ -52,7 +53,7 @@ const pathAllowed = (allow, path) => (allow.paths ?? []).some((p) => (p.endsWith
 export function scanText(file, text, allow = {}) {
   const out = [];
   for (const h of findSecrets(text)) out.push({ file, line: h.line, rule: h.rule, length: h.length, level: 'secret' });
-  for (const h of findEmails(text, allow)) out.push({ file, line: h.line, rule: 'email', length: h.length, level: 'pii' });
+  for (const h of findPii(text, allow)) out.push({ file, line: h.line, rule: h.rule, length: h.length, level: 'pii' });
   if (/\.ya?ml$/i.test(file) && !/\.review\.ya?ml$/i.test(file) && /^(flows|requiredConfigVars):/m.test(text)) {
     let model = null;
     try {
@@ -116,12 +117,14 @@ export function scan({ repo = DEFAULT_REPO, mode = 'tree' } = {}) {
   return { mode, scanned, findings };
 }
 
+const PII_LABEL = { email: 'email address', phone: 'phone number', iban: 'IBAN' };
+
 function render(res) {
   if (!res.findings.length) return `secrets: ${res.scanned} file(s) scanned (${res.mode}), nothing found`;
   const out = [`secrets: ${res.findings.length} finding(s) in ${res.scanned} file(s) scanned (${res.mode})`];
   for (const f of res.findings) {
     const loc = f.blob ? `${f.path ?? f.file} (blob ${f.blob})` : f.file;
-    const what = f.level === 'pii' ? 'email address (personal data)' : `possible credential: ${f.rule}${f.length ? `, ${f.length} chars` : ''}`;
+    const what = f.level === 'pii' ? `${PII_LABEL[f.rule] ?? f.rule} (personal data)` : `possible credential: ${f.rule}${f.length ? `, ${f.length} chars` : ''}`;
     out.push(`  ${loc}:${f.line}  ${what}${f.where ? `  [${f.where}]` : ''}`);
   }
   if (res.mode === 'history') out.push('Find the commits with: git log --all --find-object=<blob>. Rewrite them before pushing, and rotate any real credential.');
