@@ -1,0 +1,17 @@
+{
+  "connection": { "key": "acmeApiKey", "values": { "baseUrl": "https://api.example.test" } },
+  "cases": [
+    {
+      "name": "found",
+      "expect": "success",
+      "inputs": { "id": "t_1" },
+      "http": [{ "method": "GET", "url": "https://api.example.test/things/t_1", "status": 200, "body": { "id": "t_1", "owner": "{{PII}}" } }]
+    },
+    {
+      "name": "not found",
+      "expect": "error",
+      "inputs": { "id": "t_2" },
+      "http": [{ "method": "GET", "url": "https://api.example.test/things/t_2", "status": 404, "body": { "error": "no thing for {{PII}}" } }]
+    }
+  ]
+}

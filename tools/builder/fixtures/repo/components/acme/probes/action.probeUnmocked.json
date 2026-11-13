@@ -1,0 +1,11 @@
+{
+  "connection": { "key": "acmeApiKey", "values": { "baseUrl": "https://api.example.test" } },
+  "cases": [
+    {
+      "name": "lists things",
+      "expect": "success",
+      "http": [{ "method": "GET", "url": "https://api.example.test/things", "query": true, "status": 200, "body": [] }]
+    },
+    { "name": "server down", "expect": "error", "http": [] }
+  ]
+}

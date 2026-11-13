@@ -7,6 +7,19 @@ const connectionInputs = [
   { key: "apiKey", label: "API key", type: "password", required: true, comments: "Key for the API", default: undefined },
 ];
 
+// Probe-test actions: one clean, one that logs its connection, one that logs the response body on debug,
+// one that calls a URL its probe does not mock.
+const connectionInput = { key: "connection", label: "Connection", type: "connection", required: true, comments: "", default: undefined };
+const idInput = { key: "id", label: "Id", type: "string", required: true, comments: "Thing id", default: "" };
+const authHeader = (connection) => "Basic " + Buffer.from("user:" + connection.fields.apiKey).toString("base64");
+async function call(connection, path) {
+  const res = await fetch(connection.fields.baseUrl + path, { headers: { Authorization: authHeader(connection) } });
+  const body = await res.json();
+  if (!res.ok) throw new Error("request failed with status " + res.status);
+  return body;
+}
+const probeAction = (key, label, inputs, perform) => ({ key, display: { label, description: label }, inputs, perform });
+
 exports.default = {
   key: "acme",
   public: false,
@@ -32,6 +45,26 @@ exports.default = {
       inputs: [{ key: "id", label: "Id", type: "string", required: true, comments: "Thing id", default: "" }],
       perform: async (_ctx, params) => ({ data: { id: params.id } }),
     },
+    probeClean: probeAction("probeClean", "Probe clean", [connectionInput, idInput], async (_ctx, p) => ({
+      data: await call(p.connection, "/things/" + encodeURIComponent(p.id)),
+    })),
+    probeLogsConnection: probeAction("probeLogsConnection", "Probe logs connection", [connectionInput, idInput], async (ctx, p) => {
+      ctx.logger.debug("auth", authHeader(p.connection));
+      return { data: await call(p.connection, "/things/" + encodeURIComponent(p.id)) };
+    }),
+    probeDebugBody: probeAction(
+      "probeDebugBody",
+      "Probe debug body",
+      [connectionInput, idInput, { key: "debug", label: "Debug", type: "boolean", required: false, comments: "", default: "false", clean: (v) => v === true || v === "true" }],
+      async (_ctx, p) => {
+        const body = await call(p.connection, "/things/" + encodeURIComponent(p.id));
+        if (p.debug) console.log("response", body);
+        return { data: { id: body.id } };
+      },
+    ),
+    probeUnmocked: probeAction("probeUnmocked", "Probe unmocked", [connectionInput], async (_ctx, p) => ({
+      data: await call(p.connection, "/unmocked"),
+    })),
   },
   dataSources: {},
   triggers: {},
