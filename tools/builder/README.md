@@ -1,0 +1,128 @@
+# builder
+
+The one channel from a Prismatic custom component's source to a Prismatic org: it builds the component,
+runs the technical, security and data-visibility checks, shows the surface diff, and publishes.
+It knows nothing about any particular component: everything specific lives in `components/<key>/`.
+Design and rationale: [DESIGN.md](DESIGN.md). Plan: [PLAN.md](PLAN.md). Arc: `arc/0006-component-builder.md`.
+
+```bash
+npm install                                   # once, at repo root (Node from .nvmrc)
+npm run builder -- --help
+npm run builder -- check acme                 # build + all checks, no Prismatic call
+npm run builder -- check acme --json          # same, machine-readable
+npm run builder -- surface acme               # what the component would ship
+npm run builder -- status acme --org dev      # compare with what is published in that org
+npm run builder -- publish acme --org dev --confirm dev
+```
+
+## Commands
+
+| Command | Does | Writes |
+|---|---|---|
+| `check <key>` | Source scripts, staged build, every check. No Prismatic call | `.tmp/builder/<key>/` only |
+| `surface <key>` | The shipped actions, data sources, triggers and connections, with input keys, types and required flags | nothing |
+| `status <key> --org N` | Surface diff against the snapshot, and the live component's presence and signature in the org | nothing |
+| `publish <key> --org N --confirm N` | Runs `check`, then the surface diff, then `prism components:publish` | `components/<key>/published/<org>.json` |
+
+Options: `--org N`, `--confirm N` (must equal `--org`; the only way to publish), `--allow-breaking`, `--json`.
+Exit codes: `0` ok, `1` a check failed, `2` usage or internal error. Output is deterministic and never holds a
+secret or personal value: findings carry stage, rule, item, file and line only.
+
+`publish` is the only command that writes to Prismatic. It calls `npx -y @prismatic-io/prism@10.6.0 components:publish`
+with `--profile`, `--comment`, `--commitHash`, `--no-confirm` and `--skip-on-signature-match`. It never passes
+`--include-source`. Breaking surface changes stop it unless `--allow-breaking` is given.
+
+Everything the builder generates goes to `.tmp/builder/<key>/` (git-ignored). It never writes into the component's
+source folder.
+
+## Files per component
+
+```
+components/<key>/
+  builder.json                         config (below)
+  probes/<kind>.<itemKey>.json         one probe file per shipped item (kind: action, dataSource, trigger)
+  published/<org>.json                 snapshot of what is live in that org (written by publish)
+```
+
+### builder.json
+
+```json
+{
+  "source": "../component-acme",
+  "orgs": { "dev": { "profile": "acme-dev" } },
+  "surface": { "actions": ["ping"], "dataSources": [], "triggers": [] },
+  "hooks": ["hooks/pre.mjs"],
+  "allow": [{ "rule": "dist:phone", "item": "...", "reason": "why this finding is a false positive" }]
+}
+```
+
+- `source` (required): path to the component's folder, relative to the repo root. It needs a `package.json` with
+  `lint`, `typecheck` and `test` scripts and a `.nvmrc`; the scripts run on that Node, resolved with nvm.
+- `orgs`: org name to `prism` profile. An org name is a plain identifier. May be empty until an org is chosen.
+- `surface`: the keys of the actions, data sources and triggers to ship. Everything else is left out of the bundle.
+  An unknown key, a duplicate, or an empty surface is a finding.
+- `hooks`: optional modules, relative to `components/<key>/`, whose default export transforms the filtered definition.
+- `allow`: findings that are accepted, matched by `rule` and `item`, each with a written `reason`.
+
+### Probe files
+
+A probe runs a shipped item against its staged bundle with the network disabled. HTTP is answered from the file.
+Every connection field of type `password` holds a unique credential canary, and `{{PII}}` is replaced by a unique
+personal-data canary, in inputs, payload, connection values and response bodies.
+
+```json
+{
+  "connection": { "key": "acmeApiKey", "values": { "baseUrl": "https://api.example.test" } },
+  "cases": [
+    {
+      "name": "found",
+      "expect": "success",
+      "inputs": { "id": "t_1" },
+      "http": [{ "method": "GET", "url": "https://api.example.test/things/t_1", "status": 200, "body": { "id": "t_1", "owner": "{{PII}}" } }]
+    },
+    {
+      "name": "not found",
+      "expect": "error",
+      "inputs": { "id": "t_2" },
+      "http": [{ "method": "GET", "url": "https://api.example.test/things/t_2", "status": 404, "body": { "error": "no thing for {{PII}}" } }]
+    }
+  ]
+}
+```
+
+- `connection` (needed when the item takes one): the connection `key` and non-secret `values`; defaults fill the rest.
+- `cases`: at least one `success` and one `error` case. Each has `name`, `expect`, `inputs`, optional `payload`
+  and `http` (`method`, absolute `url` with query string, `status`, `body`). A request no entry matches, or an entry never
+  requested, is a finding.
+- Every case runs twice: with Spectral's debug mode off, then on (and the item's boolean `debug` input, if any).
+- Every shipped item needs a probe file.
+
+## Rules
+
+Each finding is one rule on one item (`action:<key>`, `dataSource:<key>`, `trigger:<key>`, `connection:<key>`,
+inputs as `action:<key>.input:<inputKey>`). Stages run in order: source, build, technical, security, visibility.
+
+| Rule | Meaning |
+|---|---|
+| `missing-script`, `script-failed` | A required source script (`lint`, `typecheck`, `test`) is absent or failed |
+| `build-failed` | The staged tsdown build failed |
+| `unknown-surface-key`, `duplicate-surface-key`, `empty-surface`, `unlisted-item-shipped` | The surface list does not match the definition |
+| `missing-label`, `missing-description`, `icon-missing`, `icon-not-png`, `icon-path-outside-dist` | Incomplete component metadata or icon |
+| `source:*`, `dist:*` | The secret and personal-data scanner found something in the source or the shipped bundle (`*` is the scanner rule) |
+| `dist-extra-file` | `dist/` holds a file other than `index.js` and the declared icons |
+| `secret-not-password` | A secret-looking connection or action input is not `type: "password"` |
+| `metadata-secret`, `metadata-pii` | Published metadata (labels, comments, `examplePayload`) holds a credential or personal data |
+| `probe-missing`, `probe-invalid`, `probe-incomplete` | No probe file, a malformed one, or no success or no error case |
+| `probe-crashed`, `probe-unexpected-outcome`, `probe-unmatched-http` | The run crashed, ended differently from `expect`, or did not match its `http` entries |
+| `credential-in-result`, `-logs`, `-console`, `-error` | A connection credential reached the result, logs, console output or an error message |
+| `pii-in-logs`, `pii-in-console`, `pii-in-error` | Personal data reached the logs, console output or an error message (it may appear in a step result) |
+| `check-crashed` | A check threw; the tool failed, not necessarily the component |
+
+Breaking surface changes (publish) are: a removed action, data source, trigger or connection; a removed or renamed input;
+an input that became required; an input whose type changed.
+Fixing a failing component is component work, in the component's own repo and arc.
+
+## Tests
+
+`npm test` runs `tools/builder/test/*.test.mjs` against `fixtures/` (an invented component `acme`; fixtures are sanitized).
+The agnostic test fails if any file here names a consumer that has a `components/<key>/builder.json`.

@@ -1,0 +1,5 @@
+{
+  "source": "external/prismatic/components/rillet",
+  "orgs": {},
+  "surface": { "actions": ["findCustomerByExternalReference"], "triggers": [] }
+}

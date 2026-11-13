@@ -20,12 +20,12 @@ the checks (that's each component's own arc).
 ## Exit criteria
 - [ ] `check`, `surface`, `status` and `publish` work as designed, with tests and sanitized fixtures
 - [ ] The builder holds no consumer-specific names (component, company, org) in code, tests, fixtures or defaults
-- [ ] A first consumer config in `components/<key>/` runs `check` end to end (passing or failing for real reasons)
+- [x] A first consumer config in `components/<key>/` runs `check` end to end (passing or failing for real reasons)
 - [ ] One `publish` to a dev org, with the maintainer's approval, writes `published/<org>.json`
 
 ## Tasks
 - [x] Implementation plan: `tools/builder/PLAN.md` (10 tasks)
-- [ ] Tasks 1–10 of the plan
+- [x] Tasks 1–10 of the plan (2026-11-13; first `publish` to a dev org left for the maintainer, see exit criteria)
 
 ## Open questions
 - …
@@ -45,3 +45,10 @@ the checks (that's each component's own arc).
   `components:list` gives JSON with `--output json`, needs `--extended` to include the `key` column, narrows with
   `--search <key>` (substring on key or label, so the builder filters `key` exactly), and has no signature column.
   The live signature comes from `components:signature` run in the package folder (prints it only if it matches).
+- 2026-11-13: Task 10 (first consumer, README). `components/rillet/` (surface: `findCustomerByExternalReference`, `orgs: {}` until
+  the maintainer names the dev org and prism profile) runs `check` end to end: exit 1, source/build/technical/declarations/
+  metadata pass. Findings (rules and items only): `visibility` `pii-in-error` and `pii-in-console` (the latter only with
+  debug on) on `action:findCustomerByExternalReference`; `security` `dist:assigned-secret` (1), `dist:email` (1),
+  `dist:phone` (2) in the shipped `index.js`, likely bundled dependency code, to triage. Fixes are tasks in arc 0005.
+  The component's repo was not touched. Still open: the first `publish` to a dev org (needs the org name, the prism
+  profile, a commit in the component's repo and the maintainer's approval).

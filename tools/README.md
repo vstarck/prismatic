@@ -39,7 +39,7 @@ tools/
 
 | Tool | Purpose | Status |
 |---|---|---|
-| [builder](builder/DESIGN.md) | The single channel from a custom component's source to an org: checks (technical, security, data visibility), surface diff, publish (arc 0006) | designed |
+| [builder](builder/README.md) | The single channel from a custom component's source to an org: checks (technical, security, data visibility), surface diff, publish (arc 0006) | usable |
 | [cards](cards/README.md) | Generates component cards + `_observed.json` evidence from exports and the docs dump (`npm run cards`) | usable |
 | [core](core/) | Shared, browser-safe parsing/model/checks used by iview and the viewer | library |
 | [iview](iview/README.md) | Token-efficient CLI viewer and consistency checker for integration YAML | usable (read-only) |
