@@ -100,7 +100,7 @@ Flags: `--json` everywhere. `publish` only: `--allow-breaking`.
    `prism components:publish` from the staging folder with `--profile`, `--comment`, `--commitHash`, `--no-confirm`,
    `--skip-on-signature-match`; never `--include-source`.
 6. **Record**: writes `published/<org>.json`: version, signature, date, **both commits** (the component repo's,
-   which is also `--commit-hash`, and ours, which holds the surface list and probes), and the surface with input
+   which is also `--commitHash`, and ours, which holds the surface list and probes), and the surface with input
    keys, types and required flags.
 
 ### Checks

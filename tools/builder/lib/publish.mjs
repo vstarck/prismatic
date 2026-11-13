@@ -1,10 +1,9 @@
 // `publish` (the only command that writes to Prismatic) and `status` (read-only comparison with the org).
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { runCheck as defaultRunCheck } from './pipeline.mjs';
 import { renderReport } from './report.mjs';
 import { diffSurface, readRecord } from './surface.mjs';
-import { stagingDir } from './stages/build.mjs';
 import { brief, liveVersion, prism } from './prism.mjs';
 
 const refuse = (code, text) => ({ code, text: `publish refused: ${text}` });
@@ -34,6 +33,10 @@ export function publish(config, { org, confirm, allowBreaking = false }, deps, r
   const src = git(deps, config.source, ['status', '--porcelain', '--', '.']);
   if (!src.ok) return refuse(2, 'the component folder is not in a git repository (a publish needs a commit there)');
   if (src.out) return refuse(1, 'uncommitted changes in the component folder; commit them first');
+  // An ignored or untracked folder inside another repo reports a clean status and that repo's HEAD.
+  if (!git(deps, config.source, ['ls-files', '--error-unmatch', '--', 'package.json']).ok) {
+    return refuse(1, "the component's package.json is not tracked by git (ignored or untracked folder); commit the component in its own repository");
+  }
   const ourPath = `components/${config.key}`;
   const ours = git(deps, repoRoot, ['status', '--porcelain', '--', ourPath]);
   if (!ours.ok) return refuse(2, 'could not read git status of this repository');
@@ -41,6 +44,7 @@ export function publish(config, { org, confirm, allowBreaking = false }, deps, r
 
   const res = (deps.runCheck ?? defaultRunCheck)(config, deps, repoRoot);
   if (!res.ok) return refuse(1, `checks failed\n${renderReport(res, { json: false })}`);
+  if (!res.shipDist || !res.surface) return refuse(2, 'the checks returned no staged package');
 
   const diff = diffSurface(readRecord(config, org)?.surface ?? null, res.surface);
   if (diff.breaking.length && !allowBreaking) {
@@ -56,7 +60,8 @@ export function publish(config, { org, confirm, allowBreaking = false }, deps, r
   if (!pushed.ok || !pushed.out) warnings.push(`warning: component commit ${short(componentHead.out)} is not on any remote branch (not pushed)`);
 
   const profile = config.orgs[org].profile;
-  const cwd = join(stagingDir(repoRoot, config.key), 'ship');
+  // Publish exactly the folder the checks ran on.
+  const cwd = dirname(res.shipDist);
   const comment = `component ${short(componentHead.out)}, builder repo ${short(repoHead.out)}`;
   const r = prism(['components:publish', '--profile', profile, '--comment', comment, '--commitHash', componentHead.out, '--skip-on-signature-match', '--no-confirm'], { cwd }, deps);
   if (!r.ok) return { code: 2, text: [...warnings, `publish failed: prism components:publish exited with an error: ${brief(r.stderr)}`, 'no record written'].join('\n') };
@@ -68,19 +73,25 @@ export function publish(config, { org, confirm, allowBreaking = false }, deps, r
     return { code: 2, text: [...warnings, `published, but reading the live version failed: ${e.message}`, `no record written; run: builder status ${config.key}`].join('\n') };
   }
   if (!live) return { code: 2, text: [...warnings, `published, but ${config.key} is not listed in org ${org}`, `no record written; run: builder status ${config.key}`].join('\n') };
+  // prism prints "Successfully submitted <label> (vN)!"; on a signature-match skip it prints no version.
+  const submitted = /Successfully submitted .*\(v(\d+)\)/.exec(r.stdout);
+  const version = submitted ? Number(submitted[1]) : live.version;
   if (!live.signature) warnings.push('warning: the live signature does not match the staged package yet (still processing?)');
 
   const record = {
-    version: live.version,
+    version,
     signature: live.signature,
     date: deps.now ? deps.now() : new Date().toISOString(),
     componentCommit: componentHead.out,
     repoCommit: repoHead.out,
     surface: res.surface,
   };
-  mkdirSync(join(config.dir, 'published'), { recursive: true });
-  writeFileSync(join(config.dir, 'published', `${org}.json`), `${JSON.stringify(record, null, 2)}\n`);
-  return { code: 0, text: [...warnings, `published ${config.key} v${live.version} to ${org}; record: ${ourPath}/published/${org}.json (commit it)`].join('\n'), record };
+  const dir = join(config.dir, 'published');
+  mkdirSync(dir, { recursive: true });
+  const tmp = join(dir, `.${org}.json.${process.pid}.tmp`);
+  writeFileSync(tmp, `${JSON.stringify(record, null, 2)}\n`);
+  renameSync(tmp, join(dir, `${org}.json`));
+  return { code: 0, text: [...warnings, `published ${config.key} v${version} to ${org}; record: ${ourPath}/published/${org}.json (commit it)`].join('\n'), record };
 }
 
 /**

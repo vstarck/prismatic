@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { publish } from '../lib/publish.mjs';
@@ -29,7 +29,7 @@ function setup({ record } = {}) {
 /**
  * Fake spawn: git answers from `git`, prism answers from `prism` (keyed by subcommand). Records every call.
  */
-function fakeDeps({ dirtySource = '', dirtyOurs = '', pushed = 'origin/main', publishResult, list, check, surface = surf() } = {}) {
+function fakeDeps({ dirtySource = '', dirtyOurs = '', tracked = true, pushed = 'origin/main', publishResult, list, check, surface = surf() } = {}) {
   const calls = [];
   const spawn = (cmd, args, opts) => {
     calls.push({ cmd, args, opts });
@@ -37,6 +37,7 @@ function fakeDeps({ dirtySource = '', dirtyOurs = '', pushed = 'origin/main', pu
       const sub = args.slice(2).join(' ');
       if (sub.startsWith('status --porcelain')) return { status: 0, stdout: args.includes('components/acme') ? dirtyOurs : dirtySource, stderr: '' };
       if (sub === 'rev-parse HEAD') return { status: 0, stdout: `${args[1].endsWith('src') ? COMPONENT_HEAD : REPO_HEAD}\n`, stderr: '' };
+      if (sub === 'ls-files --error-unmatch -- package.json') return tracked ? { status: 0, stdout: 'package.json\n', stderr: '' } : { status: 1, stdout: '', stderr: 'did not match' };
       if (sub.startsWith('branch -r --contains')) return { status: 0, stdout: pushed, stderr: '' };
       return { status: 1, stdout: '', stderr: 'unexpected git call' };
     }
@@ -135,7 +136,7 @@ test('publish: prism args', () => {
   assert.ok(!comment.includes('\n'));
   assert.ok(!a.includes('--include-source'));
   assert.ok(call.opts.cwd.endsWith(`${sep}ship`), call.opts.cwd);
-  assert.equal(call.opts.cwd, join(root, '.tmp', 'builder', 'acme', 'ship'));
+  assert.equal(call.opts.cwd, '/x/ship', 'publishes the folder runCheck checked');
 });
 
 test('prism: refuses --include-source', () => {
@@ -228,4 +229,50 @@ test('cli: status --json lists orgs', async () => {
   const r = await run(['status', 'acme', '--json'], { ...fakeDeps(), repoRoot: root });
   assert.equal(r.code, 1);
   assert.deepEqual(JSON.parse(r.text).orgs, [{ org: 'dev', record: null, live: { version: 7 }, mismatch: true }]);
+});
+
+test('publish: refuses a component folder whose package.json git does not track (ignored path)', () => {
+  const { root, config } = setup();
+  const d = fakeDeps({ tracked: false });
+  const r = publish(config, { org: 'dev', confirm: 'dev' }, d, root);
+  assert.equal(r.code, 1);
+  assert.match(r.text, /not tracked/);
+  assert.equal(prismCalls(d).length, 0);
+  const ls = d.calls.find((c) => c.cmd === 'git' && c.args.includes('ls-files'));
+  assert.deepEqual(ls.args, ['-C', config.source, 'ls-files', '--error-unmatch', '--', 'package.json']);
+});
+
+test('publish: version comes from prism publish output, components:list is the fallback', () => {
+  const a = setup();
+  const d = fakeDeps({ publishResult: { status: 0, stdout: 'Successfully submitted Acme (v8)! The publish should finish processing shortly.\n', stderr: '' } });
+  assert.equal(publish(a.config, { org: 'dev', confirm: 'dev' }, d, a.root).code, 0);
+  assert.equal(JSON.parse(readFileSync(join(a.dir, 'published', 'dev.json'), 'utf8')).version, 8);
+  const b = setup();
+  const skipped = fakeDeps({ publishResult: { status: 0, stdout: 'Package signatures match, skipping publish.\n', stderr: '' } });
+  assert.equal(publish(b.config, { org: 'dev', confirm: 'dev' }, skipped, b.root).code, 0);
+  assert.equal(JSON.parse(readFileSync(join(b.dir, 'published', 'dev.json'), 'utf8')).version, 7);
+});
+
+test('prism: personal values in stderr are masked', () => {
+  const email = ['jane.doe', 'corp-mail.net'].join('@');
+  const { root, dir, config } = setup();
+  const d = fakeDeps({ publishResult: { status: 1, stdout: '', stderr: `Error: user ${email} has no access` } });
+  const r = publish(config, { org: 'dev', confirm: 'dev' }, d, root);
+  assert.equal(r.code, 2);
+  assert.ok(!r.text.includes(email), 'email leaked');
+  assert.ok(!existsSync(join(dir, 'published', 'dev.json')));
+});
+
+test('publish: record write leaves no temp file', () => {
+  const { root, dir, config } = setup();
+  assert.equal(publish(config, { org: 'dev', confirm: 'dev' }, fakeDeps(), root).code, 0);
+  assert.deepEqual(readdirSync(join(dir, 'published')), ['dev.json']);
+});
+
+test('cli: status errors go to stderr', async () => {
+  const { run } = await import('../builder.mjs');
+  const root = cliRepo();
+  const r = await run(['status', 'acme'], { ...fakeDeps({ list: { status: 1, stdout: '', stderr: 'boom' } }), repoRoot: root });
+  assert.equal(r.code, 2);
+  assert.equal(r.stream, 'stderr');
 });

@@ -6,19 +6,19 @@
 //                        local package's (else an empty line).
 //   components:publish   --profile, --comment, --commitHash (camelCase), --skip-on-signature-match,
 //                        --no-confirm (the default prompts); there is no --yes. Never --include-source.
-import { maskSecrets } from '../../core/secrets.mjs';
+import { maskPii } from '../../core/secrets.mjs';
 import { BuilderError } from './errors.mjs';
 
 export const PRISM = '@prismatic-io/prism@10.6.0';
 
 /**
  * @param {string[]} args @param {{ cwd: string }} opts @param {import('./types.mjs').Deps} deps
- * @returns {{ ok: boolean, stdout: string, stderr: string }} stderr is masked
+ * @returns {{ ok: boolean, stdout: string, stderr: string }} stderr is masked (secrets and emails)
  */
 export function prism(args, { cwd }, deps) {
   if (args.includes('--include-source')) throw new BuilderError('refusing to pass --include-source to prism');
   const r = deps.spawn('npx', ['-y', PRISM, ...args], { cwd, encoding: 'utf8', env: { ...process.env, NO_COLOR: '1' } });
-  return { ok: !r.error && r.status === 0, stdout: r.stdout ?? '', stderr: maskSecrets(r.stderr ?? (r.error ? r.error.message : '')) };
+  return { ok: !r.error && r.status === 0, stdout: r.stdout ?? '', stderr: maskPii(r.stderr ?? (r.error ? r.error.message : '')) };
 }
 
 /** Last non-empty stderr line, masked and shortened, for error messages. */

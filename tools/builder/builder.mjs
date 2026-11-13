@@ -76,7 +76,8 @@ function checkCommand(config, opts, deps, repoRoot) {
 
 function statusCommand(config, opts, deps) {
   const r = status(config, { ...deps, spawn: deps.spawn ?? spawnSync });
-  return out(opts.json, { orgs: r.orgs }, r.text, r.code);
+  const res = out(opts.json, { orgs: r.orgs }, r.text, r.code);
+  return r.code === 2 ? { ...res, stream: 'stderr' } : res;
 }
 
 function publishCommand(config, opts, deps, repoRoot) {
