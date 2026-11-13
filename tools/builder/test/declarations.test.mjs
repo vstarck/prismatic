@@ -41,3 +41,14 @@ test('metadata: secrets in input defaults and comments', () => {
   assert.deepEqual(f.map((x) => `${x.rule}@${x.item}`).sort(), ['metadata-pii@action:a.input:n', 'metadata-secret@action:a.input:h']);
   assert.ok(f.every((x) => !x.message.includes(BEARER) && !x.message.includes(EMAIL)));
 });
+
+test('metadata: every published field of an input or item, and the component display, is scanned', () => {
+  const s = snap({
+    display: { ...disp, description: `support ${EMAIL}` },
+    actions: { a: { key: 'a', display: disp, inputs: [inp('n', 'string', { placeholder: `e.g. ${EMAIL}` }), inp('m', 'string', { model: [{ label: 'x', value: BEARER }] })] } },
+    triggers: { t: { key: 't', display: { ...disp, extra: EMAIL }, inputs: [] } },
+  });
+  const f = checkMetadata(s, {});
+  assert.deepEqual(f.map((x) => `${x.rule}@${x.item}`).sort(), ['metadata-pii@action:a.input:n', 'metadata-pii@component', 'metadata-pii@trigger:t', 'metadata-secret@action:a.input:m']);
+  assert.ok(f.every((x) => !x.message.includes(BEARER) && !x.message.includes(EMAIL)));
+});

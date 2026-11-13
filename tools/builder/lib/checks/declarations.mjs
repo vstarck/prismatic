@@ -44,18 +44,19 @@ function scan(text, allow, item, findings) {
 }
 
 /**
- * Scan what gets published (display, input label/comments/default, example payloads).
+ * Scan everything that gets published: the component display, each item as a whole (its inputs apart) and each
+ * whole input. The snapshot is already function-free, so JSON.stringify covers every published field.
  * @param {object} ship DefinitionSnapshot
  * @param {object} allow allow-list (tools/secrets/allow.json format)
  * @returns {import('../types.mjs').Finding[]}
  */
 export function checkMetadata(ship, allow) {
   const findings = [];
+  scan(JSON.stringify(ship.display ?? {}), allow, 'component', findings);
   for (const { id, item } of items(ship)) {
-    scan(JSON.stringify({ display: item.display, label: item.label, comments: item.comments, examplePayload: item.examplePayload }), allow, id, findings);
-    for (const i of item.inputs ?? []) {
-      scan(JSON.stringify({ label: i.label, comments: i.comments, default: i.default }), allow, `${id}.input:${i.key}`, findings);
-    }
+    const { inputs, ...rest } = item;
+    scan(JSON.stringify(rest), allow, id, findings);
+    for (const i of inputs ?? []) scan(JSON.stringify(i), allow, `${id}.input:${i.key}`, findings);
   }
   return findings;
 }

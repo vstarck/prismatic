@@ -73,6 +73,24 @@ test('pipeline: allow entries move matching findings to allowed', () => {
   assert.equal(other.ok, false);
 });
 
+test('pipeline: scanner findings are allowed by exact item or by <file>#<rule> (all hits of that rule in that file)', () => {
+  const hits = () => [
+    F('security', 'dist:phone', 'index.js#phone#0a1b2c3d'),
+    F('security', 'dist:phone', 'index.js#phone#99999999'),
+    F('security', 'dist:email', 'index.js#email#12345678'),
+    F('security', 'dist:phone', 'other.js#phone#0a1b2c3d'),
+  ];
+  const sec = (allow) => runCheck(cfg(allow), fake({ security: hits() }), '/r').stages.find((s) => s.name === 'security');
+  let s = sec([{ rule: 'dist:phone', item: 'index.js#phone#0a1b2c3d', reason: 'r' }]);
+  assert.deepEqual(s.allowed.map((f) => f.item), ['index.js#phone#0a1b2c3d']);
+  s = sec([{ rule: 'dist:phone', item: 'index.js#phone', reason: 'r' }]);
+  assert.deepEqual(s.allowed.map((f) => f.item), ['index.js#phone#0a1b2c3d', 'index.js#phone#99999999']);
+  assert.deepEqual(s.findings.map((f) => f.item), ['index.js#email#12345678', 'other.js#phone#0a1b2c3d']);
+  // A prefix that is not <file>#<rule> matches nothing.
+  assert.equal(sec([{ rule: 'dist:phone', item: 'index.js', reason: 'r' }]).allowed.length, 0);
+  assert.equal(sec([{ rule: 'dist:phone', item: 'index.js#pho', reason: 'r' }]).allowed.length, 0);
+});
+
 test('config: allow entry without reason makes loadConfig throw code 2', () => {
   const root = mkdtempSync(join(tmpdir(), 'builder-pl-'));
   mkdirSync(join(root, 'components', 'acme'), { recursive: true });

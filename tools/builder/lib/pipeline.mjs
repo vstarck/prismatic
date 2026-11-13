@@ -25,12 +25,19 @@ const DEFAULT_STAGES = {
   probes: runProbes,
 };
 
-/** Split findings into failing and allowed by the config's allow entries (rule + item). */
+/**
+ * An allow entry matches a finding with the same rule and the same item. A scanner entry may also name
+ * `<file>#<rule>` (two parts), matching every hit of that rule in that file (`<file>#<rule>#<hash>`).
+ */
+const matches = (a, f) =>
+  a.rule === f.rule && typeof a.item === 'string' && (a.item === f.item || (a.item.split('#').length === 2 && f.item.startsWith(`${a.item}#`)));
+
+/** Split findings into failing and allowed by the config's allow entries. */
 function partition(name, findings, allow) {
   const kept = [];
   const allowed = [];
   for (const f of findings) {
-    (f.item !== undefined && allow.some((a) => a.rule === f.rule && a.item === f.item) ? allowed : kept).push(f);
+    (typeof f.item === 'string' && allow.some((a) => matches(a, f)) ? allowed : kept).push(f);
   }
   return { name, findings: kept, allowed };
 }

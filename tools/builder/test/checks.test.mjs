@@ -48,6 +48,7 @@ test('technical: icon checks', () => {
 test('security: dist extra file and secret in bundle', () => {
   const src = tmp();
   spawnSync('git', ['-C', src, 'init', '-q']);
+  writeFileSync(join(src, 'package.json'), '{}');
   writeFileSync(join(src, 'clean.js'), 'export const x = 1;\n');
   const dist = tmp();
   mkdirSync(join(dist, 'sub'));
@@ -77,6 +78,7 @@ test('security: git failure is a finding', () => {
 test('security: symlinks in dist are flagged and never followed', () => {
   const src = tmp();
   spawnSync('git', ['-C', src, 'init', '-q']);
+  writeFileSync(join(src, 'package.json'), '{}');
   const dist = tmp();
   const target = join(tmp(), 'target.txt');
   writeFileSync(target, `const h = "${BEARER}";\n`);
@@ -97,6 +99,7 @@ test('icon paths outside dist are rejected by technical and ignored by security'
   }
   const src = tmp();
   spawnSync('git', ['-C', src, 'init', '-q']);
+  writeFileSync(join(src, 'package.json'), '{}');
   writeFileSync(join(d, 'index.js'), 'x');
   writeFileSync(join(d, 'x.png'), PNG);
   const def = { ...full, display: { ...disp, iconPath: '../x.png' } };
@@ -108,6 +111,7 @@ test('security: allow.json suppresses an allowed hit; malformed allow.json is a 
   const src = tmp();
   spawnSync('git', ['-C', src, 'init', '-q']);
   const email = j('jane.doe', '@', 'acme-corp.io');
+  writeFileSync(join(src, 'package.json'), '{}');
   writeFileSync(join(src, 'a.txt'), `contact ${email}\n`);
   const dir = tmp();
   const dist = tmp();
@@ -133,4 +137,52 @@ test('technical: icon through a symlinked directory is outside dist; "sub/.." is
   };
   assert.deepEqual(rules('sub/icon.png'), ['icon-path-outside-dist']);
   assert.deepEqual(rules('real/..'), ['icon-missing']);
+});
+
+/** A git-initialised component folder with a package.json and the given files. */
+function gitSource(files = {}) {
+  const src = tmp();
+  spawnSync('git', ['-C', src, 'init', '-q']);
+  writeFileSync(join(src, 'package.json'), '{}');
+  for (const [name, text] of Object.entries(files)) writeFileSync(join(src, name), text);
+  return src;
+}
+
+test('security: every scanner finding has a stable, value-free item <file>#<rule>#<8 hex>', () => {
+  const src = gitSource({ 'leak.js': `const a = "${BEARER}";\nconst b = "${BEARER}x";\n` });
+  const dist = tmp();
+  writeFileSync(join(dist, 'index.js'), `const h = "${BEARER}";\n`);
+  const config = { ...cfg({}), dir: tmp(), source: src };
+  const run = () => checkSecurity({ config, ship: { connections: [] }, shipDist: dist, deps: { spawn: spawnSync } });
+  const f = run();
+  const src2 = f.filter((x) => x.rule === 'source:auth-header');
+  assert.equal(src2.length, 2);
+  for (const x of src2) assert.match(x.item, /^leak\.js#auth-header#[0-9a-f]{8}$/);
+  assert.notEqual(src2[0].item, src2[1].item);
+  assert.match(f.find((x) => x.rule === 'dist:auth-header').item, /^index\.js#auth-header#[0-9a-f]{8}$/);
+  assert.ok(!JSON.stringify(f).includes('k7Q2v9XwLm3Np8Rt5Yz1'));
+  // Stable when the hit moves to another line.
+  writeFileSync(join(src, 'leak.js'), `\n\nconst a = "${BEARER}";\nconst b = "${BEARER}x";\n`);
+  assert.deepEqual(run().filter((x) => x.rule === 'source:auth-header').map((x) => x.item), src2.map((x) => x.item));
+});
+
+test('security: a git listing without package.json is source:scan-failed (never a silent empty scan)', () => {
+  const dist = tmp();
+  writeFileSync(join(dist, 'index.js'), 'x');
+  const config = { ...cfg({}), dir: tmp(), source: tmp() };
+  const listed = (stdout) => checkSecurity({ config, ship: { connections: [] }, shipDist: dist, deps: { spawn: () => ({ status: 0, stdout, stderr: '' }) } });
+  assert.deepEqual(listed('').map((x) => x.rule), ['source:scan-failed']);
+  assert.deepEqual(listed('a.js\0').map((x) => x.rule), ['source:scan-failed']);
+  const src = tmp();
+  spawnSync('git', ['-C', src, 'init', '-q']);
+  writeFileSync(join(src, 'a.js'), 'x');
+  assert.deepEqual(checkSecurity({ config: { ...config, source: src }, ship: { connections: [] }, shipDist: dist, deps: { spawn: spawnSync } }).map((x) => x.rule), ['source:scan-failed']);
+});
+
+test('security: index.js is scanned even when it holds a NUL byte', () => {
+  const src = gitSource();
+  const dist = tmp();
+  writeFileSync(join(dist, 'index.js'), `const z = "\0";\nconst h = "${BEARER}";\n`);
+  const f = checkSecurity({ config: { ...cfg({}), dir: tmp(), source: src }, ship: { connections: [] }, shipDist: dist, deps: { spawn: spawnSync } });
+  assert.deepEqual(f.map((x) => x.rule), ['dist:auth-header']);
 });
