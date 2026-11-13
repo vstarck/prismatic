@@ -36,6 +36,7 @@ export function runScript(dir, script, nodePath, deps, logDir) {
   const r = deps.spawn(join(bin, 'npm'), ['run', script], {
     cwd: dir,
     encoding: 'utf8',
+    maxBuffer: 256 * 1024 * 1024,
     env: { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH ?? ''}` },
   });
   mkdirSync(logDir, { recursive: true });

@@ -54,6 +54,7 @@ test('runScript: uses the component npm and PATH, logs output', () => {
   assert.equal(r.status, 3);
   assert.equal(r.logFile, join(logDir, 'lint.log'));
   assert.equal(readFileSync(r.logFile, 'utf8'), 'outerr');
+  assert.ok(calls[0].opts.maxBuffer >= 256 * 1024 * 1024, 'large script output must not fail with ENOBUFS');
 });
 
 function component(scripts) {

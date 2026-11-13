@@ -49,6 +49,10 @@ export function checkTechnical({ config, full, ship, shipDist }) {
   const out = [];
   const def = ship ?? full;
 
+  // Prismatic publishes under the definition's key; it must be the folder's key (records, probes, status use it).
+  if (typeof def.key !== 'string' || !def.key) out.push(find('technical', 'missing-key', 'component definition has no key', { item: 'component' }));
+  else if (def.key !== config.key) out.push(find('technical', 'component-key-mismatch', 'component definition key differs from the components/<key>/ folder name', { item: 'component' }));
+
   if (!def.display?.label) out.push(find('technical', 'missing-label', 'component has no label', { item: 'component' }));
   if (!def.display?.description) out.push(find('technical', 'missing-description', 'component has no description', { item: 'component' }));
   checkIcon(out, shipDist, def.display?.iconPath, 'component');

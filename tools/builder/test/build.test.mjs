@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildStage, stagingDir, writeEntry, writeTsdownConfig } from '../lib/stages/build.mjs';
+import { buildStage, mapCopy, stagingDir, writeEntry, writeTsdownConfig } from '../lib/stages/build.mjs';
 import { loadDefinition } from '../lib/definition.mjs';
 import { resolveComponentNode } from '../lib/exec.mjs';
 
@@ -201,4 +201,25 @@ test('buildStage: removes stale output of both variants before building', () => 
   assert.deepEqual(seen[0], [false, true], 'full removed before its build');
   assert.equal(seen[1][1], false, 'ship removed before its build');
   assert.ok(!existsSync(join(staging, 'ship', 'dist', 'index.js')));
+});
+
+test('mapCopy: string and object entries, `to` kept relative to the base outDir', () => {
+  const source = '/c';
+  const out = '/stage/ship/dist';
+  assert.deepEqual(mapCopy(undefined, source, 'dist', out), []);
+  assert.deepEqual(mapCopy('assets/*', source, 'dist', out), [{ from: '/c/assets/*', to: out }]);
+  assert.deepEqual(mapCopy([{ from: 'assets/*', to: 'dist' }], source, 'dist', out), [{ from: '/c/assets/*', to: out }]);
+  assert.deepEqual(mapCopy([{ from: 'a.png', to: 'dist/icons', rename: 'x.png' }], source, 'dist', out), [{ from: '/c/a.png', to: '/stage/ship/dist/icons', rename: 'x.png' }]);
+  assert.deepEqual(mapCopy([{ from: 'a.png', to: './build/img' }], source, 'build', out), [{ from: '/c/a.png', to: '/stage/ship/dist/img' }]);
+  assert.deepEqual(mapCopy(['x.txt', { from: 'y' }], source, undefined, out), [{ from: '/c/x.txt', to: out }, { from: '/c/y', to: out }]);
+  assert.throws(() => mapCopy([{ from: 'a', to: 'elsewhere' }], source, 'dist', out), /outside/);
+  assert.throws(() => mapCopy(() => [], source, 'dist', out), /function/);
+});
+
+test('writeTsdownConfig: copy goes through mapCopy with the base outDir', () => {
+  const { config } = repo();
+  const variantDir = tmp();
+  const text = readFileSync(writeTsdownConfig(config, join(variantDir, 'entry.mjs'), join(variantDir, 'dist')), 'utf8');
+  assert.match(text, /import \{ mapCopy \} from /);
+  assert.match(text, /copy: mapCopy\(base\.copy, source, base\.outDir, outDir\)/);
 });

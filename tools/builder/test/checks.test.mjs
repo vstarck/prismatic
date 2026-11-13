@@ -186,3 +186,13 @@ test('security: index.js is scanned even when it holds a NUL byte', () => {
   const f = checkSecurity({ config: { ...cfg({}), dir: tmp(), source: src }, ship: { connections: [] }, shipDist: dist, deps: { spawn: spawnSync } });
   assert.deepEqual(f.map((x) => x.rule), ['dist:auth-header']);
 });
+
+test('technical: the definition key must equal the folder key', () => {
+  const d = tmp();
+  writeFileSync(join(d, 'icon.png'), PNG);
+  const rules = (def) => checkTechnical({ config: cfg({ actions: ['a'] }), full: def, ship: def, shipDist: d }).map((x) => `${x.rule}@${x.item}`);
+  assert.deepEqual(rules(full), []);
+  assert.deepEqual(rules({ ...full, key: 'other' }), ['component-key-mismatch@component']);
+  const { key: _k, ...noKey } = full;
+  assert.deepEqual(rules(noKey), ['missing-key@component']);
+});
