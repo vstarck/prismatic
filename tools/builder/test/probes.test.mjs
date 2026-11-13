@@ -50,7 +50,7 @@ test('containsCanary: encoded variants', () => {
 test('probe: clean action passes', () => {
   const { findings, jobs, canaries } = probe(only('probeClean'));
   assert.deepEqual(findings, []);
-  assert.equal(jobs.length, 2, 'one run per case');
+  assert.equal(jobs.length, 4, 'every case runs with debug off and on');
   assert.ok(canaries.size >= 2, 'credential and personal-data canaries were sent');
 });
 
@@ -153,5 +153,43 @@ test('probe: requests never reach a real listener (fetch and node:http)', async 
     assert.equal(got, '', 'no connection reached the listener');
   } finally {
     server.kill();
+  }
+});
+
+const single = (key) => {
+  const { findings } = probe(only(key));
+  return { findings, r: rules(findings) };
+};
+
+test('probe: Spectral debug mode (globalDebug) is switched on in a second run', () => {
+  const { findings, r } = single('probeSpectralDebug');
+  assert.deepEqual(r, ['pii-in-logs@action:probeSpectralDebug']);
+  assert.match(findings[0].message, /debug on/);
+});
+
+test('probe: credential in result is caught, also inside a Buffer', () => {
+  assert.deepEqual(single('probeResultLeak').r, ['credential-in-result@action:probeResultLeak']);
+  assert.deepEqual(single('probeBufferResult').r, ['credential-in-result@action:probeBufferResult']);
+});
+
+test('probe: credential and personal data in the error message are caught', () => {
+  assert.deepEqual(single('probeErrorCredential').r, ['credential-in-error@action:probeErrorCredential']);
+  assert.deepEqual(single('probeErrorPii').r, ['pii-in-error@action:probeErrorPii']);
+});
+
+test('probe: credential in error properties (clean message) is caught', () => {
+  assert.deepEqual(single('probeErrorDetail').r, ['credential-in-error@action:probeErrorDetail']);
+});
+
+test('probe: logging after perform resolves is captured', () => {
+  assert.deepEqual(single('probeLateLog').r, ['credential-in-logs@action:probeLateLog']);
+});
+
+test('probe: the child does not inherit the parent environment', () => {
+  process.env.BUILDER_PROBE_ENV_MARKER = 'present';
+  try {
+    assert.deepEqual(single('probeEnv').r, []);
+  } finally {
+    delete process.env.BUILDER_PROBE_ENV_MARKER;
   }
 });

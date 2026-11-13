@@ -19,6 +19,11 @@ async function call(connection, path) {
   return body;
 }
 const probeAction = (key, label, inputs, perform) => ({ key, display: { label, description: label }, inputs, perform });
+// Mimics Spectral's perform wrapper, which sets context.debug from context.globalDebug.
+const withDebug = (perform) => (ctx, p) => perform({ ...ctx, debug: { enabled: Boolean(ctx.globalDebug) } }, p);
+const key = (p) => p.connection.fields.apiKey;
+// The *Leak*/*Error* actions succeed for id "ok" and misbehave otherwise.
+const leaky = (k, perform) => probeAction(k, k, [connectionInput, idInput], perform);
 
 exports.default = {
   key: "acme",
@@ -65,6 +70,40 @@ exports.default = {
     probeUnmocked: probeAction("probeUnmocked", "Probe unmocked", [connectionInput], async (_ctx, p) => ({
       data: await call(p.connection, "/unmocked"),
     })),
+    probeSpectralDebug: probeAction("probeSpectralDebug", "Probe Spectral debug", [connectionInput, idInput], withDebug(async (ctx, p) => {
+      if (ctx.debug.enabled) ctx.logger.info("looking up", p.id);
+      if (p.id === "missing") throw new Error("not found");
+      return { data: { ok: true } };
+    })),
+    probeResultLeak: leaky("probeResultLeak", async (_ctx, p) => {
+      if (p.id !== "ok") throw new Error("failed");
+      return { data: { nested: { list: [{ token: key(p) }] } } };
+    }),
+    probeBufferResult: leaky("probeBufferResult", async (_ctx, p) => {
+      if (p.id !== "ok") throw new Error("failed");
+      return { data: Buffer.from("key=" + key(p)), contentType: "text/plain" };
+    }),
+    probeErrorCredential: leaky("probeErrorCredential", async (_ctx, p) => {
+      if (p.id !== "ok") throw new Error("rejected key " + key(p));
+      return { data: 1 };
+    }),
+    probeErrorPii: leaky("probeErrorPii", async (_ctx, p) => {
+      if (p.id !== "ok") throw new Error("no thing for " + p.id);
+      return { data: 1 };
+    }),
+    probeErrorDetail: leaky("probeErrorDetail", async (_ctx, p) => {
+      if (p.id !== "ok") throw Object.assign(new Error("request failed"), { config: { headers: { Authorization: "Bearer " + key(p) } } });
+      return { data: 1 };
+    }),
+    probeLateLog: leaky("probeLateLog", async (ctx, p) => {
+      if (p.id !== "ok") throw new Error("failed");
+      setTimeout(() => ctx.logger.info("late", key(p)), 0);
+      return { data: 1 };
+    }),
+    probeEnv: leaky("probeEnv", async (_ctx, p) => {
+      if (p.id !== "ok" || process.env.BUILDER_PROBE_ENV_MARKER !== undefined) throw new Error("failed");
+      return { data: 1 };
+    }),
   },
   dataSources: {},
   triggers: {},

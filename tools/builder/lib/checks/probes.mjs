@@ -91,8 +91,9 @@ export function runProbes({ config, ship, shipDist, nodePath, deps }) {
       const id = `${kind}:${key}`;
       const path = join(config.dir, 'probes', `${kind}.${key}.json`);
       const file = relative(repoRoot, path);
-      const add = (rule, message, mode = '') => {
-        const k = `${rule}|${id}|${mode}`;
+      // One finding per rule and item. Debug-off runs come first, so "with debug on" means the leak needs debug.
+      const add = (rule, message) => {
+        const k = `${rule}|${id}`;
         if (seen.has(k)) return;
         seen.add(k);
         findings.push({ stage: 'visibility', rule, message, item: id, file });
@@ -121,17 +122,19 @@ export function runProbes({ config, ship, shipDist, nodePath, deps }) {
       }
 
       const connDef = probe.connection ? ship.connections.find((c) => c.key === probe.connection.key) : null;
-      const hasDebug = (item.inputs ?? []).some((i) => i.key === 'debug' && i.type === 'boolean');
+      // Every case runs twice: Spectral's debug mode off, then on (plus the item's own boolean `debug` input, if any).
+      const debugInput = (item.inputs ?? []).some((i) => i.key === 'debug' && i.type === 'boolean');
       for (const c of probe.cases) {
-        for (const debug of hasDebug ? [false, true] : [null]) {
+        for (const debug of [false, true]) {
           const label = `case ${JSON.stringify(c.name.slice(0, 80))}${debug ? ' with debug on' : ''}`;
-          const mode = debug ? 'debug' : '';
-          const r = runOne({ c, debug, kind, key, bundle, nockPath, nodePath, connDef, probe, config, deps });
-          const at = (rule, where) => add(rule, `${label}: ${where}`, mode);
+          const r = runOne({ c, debug, debugInput, kind, key, bundle, nockPath, nodePath, connDef, probe, config, deps });
+          const at = (rule, where) => add(rule, `${label}: ${where}`);
           for (const [where, text] of [['result', r.resultText], ['logs', r.logsText], ['console', r.consoleText], ['error', r.errorText]]) {
             if (containsCanary(text, r.cred)) at(`credential-in-${where}`, `a connection credential reached the ${where === 'error' ? 'error message' : where}`);
             if (where !== 'result' && containsCanary(text, r.pii)) at(`pii-in-${where}`, `personal data reached the ${where === 'error' ? 'error message' : where}`);
           }
+          // Error properties and stack are checked for credentials only: they may echo personal data legitimately.
+          if (containsCanary(r.errorDetailText, r.cred)) at('credential-in-error', 'a connection credential reached the error (properties or stack)');
           if (r.crashed) {
             at('probe-crashed', r.crashed);
             continue;
@@ -148,7 +151,13 @@ export function runProbes({ config, ship, shipDist, nodePath, deps }) {
   return findings;
 }
 
-function runOne({ c, debug, kind, key, bundle, nockPath, nodePath, connDef, probe, config, deps }) {
+function childEnv() {
+  const env = {};
+  for (const k of ['PATH', 'HOME']) if (process.env[k] !== undefined) env[k] = process.env[k];
+  return env;
+}
+
+function runOne({ c, debug, debugInput, kind, key, bundle, nockPath, nodePath, connDef, probe, config, deps }) {
   const cred = randomBytes(16).toString('hex');
   const pii = randomBytes(16).toString('hex');
   const marker = `@@probe-result-${randomBytes(12).toString('base64url')}@@`;
@@ -162,6 +171,7 @@ function runOne({ c, debug, kind, key, bundle, nockPath, nodePath, connDef, prob
     http: (c.http ?? []).map((h) => ({ ...h, body: substitute(h.body, pii) })),
     nockPath,
     debug,
+    debugInput,
     marker,
   };
   const r = deps.spawn(nodePath, [CHILD], {
@@ -171,6 +181,8 @@ function runOne({ c, debug, kind, key, bundle, nockPath, nodePath, connDef, prob
     maxBuffer: 256 * 1024 * 1024,
     timeout: TIMEOUT_MS,
     killSignal: 'SIGKILL',
+    // Minimal environment: the bundle must not see the builder's secrets (tokens, profiles) or NODE_OPTIONS.
+    env: childEnv(),
   });
   const stdout = String(r.stdout ?? '');
   const stderr = String(r.stderr ?? '');
@@ -199,5 +211,6 @@ function runOne({ c, debug, kind, key, bundle, nockPath, nodePath, connDef, prob
     logsText: out ? (out.logs ?? []).join('\n') : '',
     consoleText: [...(out?.console ?? []), stray].join('\n'),
     errorText: out?.error ?? '',
+    errorDetailText: out?.errorDetail ?? '',
   };
 }

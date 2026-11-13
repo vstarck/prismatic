@@ -1,18 +1,20 @@
 // Probe child: runs one item of a built bundle on the component's Node with the network disabled.
-// Job on stdin: { bundle, kind, key, connection, inputs, payload, http, nockPath, debug, marker }.
-// Result: one JSON line { ok, result, error, logs, console, pending, netConnect } on stdout, between two copies of
+// Job on stdin: { bundle, kind, key, connection, inputs, payload, http, nockPath, debug, debugInput, marker }.
+// `debug` switches Spectral's debug mode on (context.globalDebug); `debugInput` also sets the item's own `debug` input.
+// Result: one JSON line { ok, result, error, errorDetail, logs, console, pending, netConnect } on stdout, between two copies of
 // `marker` (the bundle may write to stdout itself; the parent ignores everything outside the markers and scans it).
 // Never prints anything else: the job holds canary values.
 import { readFileSync, writeSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { formatWithOptions } from 'node:util';
+import { formatWithOptions, inspect } from 'node:util';
 
 const require = createRequire(import.meta.url);
 const job = JSON.parse(readFileSync(0, 'utf8'));
-const out = { ok: false, result: null, error: null, logs: [], console: [], pending: [], netConnect: false };
+const out = { ok: false, result: null, error: null, errorDetail: null, logs: [], console: [], pending: [], netConnect: false };
 
 // Deep, untruncated formatting so nested values cannot hide behind "[Object]" or "... more items".
-const fmt = (args) => formatWithOptions({ depth: Infinity, maxArrayLength: Infinity, maxStringLength: Infinity, breakLength: Infinity }, ...args);
+const FULL = { depth: Infinity, maxArrayLength: Infinity, maxStringLength: Infinity, breakLength: Infinity };
+const fmt = (args) => formatWithOptions(FULL, ...args);
 
 const nockModule = require(job.nockPath);
 const nock = nockModule.default ?? nockModule;
@@ -53,6 +55,7 @@ function plain(v) {
 function context() {
   return {
     logger,
+    globalDebug: job.debug === true,
     instanceState: {},
     crossFlowState: {},
     executionState: {},
@@ -82,14 +85,18 @@ try {
     const value = { configVarKey: '', key: job.connection.key, fields: job.connection.fields, token: undefined };
     for (const i of item.inputs ?? []) if (i.type === 'connection') params[i.key] = value;
   }
-  if (job.debug !== null && job.debug !== undefined) params.debug = job.debug;
+  if (job.debugInput) params.debug = job.debug === true;
   const res = job.kind === 'trigger' ? await item.perform(context(), job.payload ?? {}, params) : await item.perform(context(), params);
   out.ok = true;
   out.result = plain(res);
 } catch (e) {
   out.ok = false;
   out.error = String(e?.message ?? e);
+  // Stack, enumerable properties (e.g. an HTTP client's request config) and cause; a non-Error value in full.
+  out.errorDetail = inspect(e, { ...FULL, showHidden: false });
 }
+// Let fire-and-forget work (a log in a timer, an unawaited promise) land before the result is taken.
+await new Promise((done) => setTimeout(done, 50));
 out.pending = nock.pendingMocks();
 writeSync(1, `${job.marker}${JSON.stringify(out)}${job.marker}\n`);
 process.exit(0);

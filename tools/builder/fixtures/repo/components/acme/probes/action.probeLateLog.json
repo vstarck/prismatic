@@ -1,0 +1,7 @@
+{
+  "connection": { "key": "acmeApiKey", "values": { "baseUrl": "https://api.example.test" } },
+  "cases": [
+    { "name": "ok", "expect": "success", "inputs": { "id": "ok" } },
+    { "name": "fails", "expect": "error", "inputs": { "id": "missing" } }
+  ]
+}
