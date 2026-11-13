@@ -97,7 +97,7 @@ Flags: `--json` everywhere. `publish` only: `--allow-breaking`.
    component folder (its repo), or uncommitted changes in `components/<key>/` (ours). A component commit that
    isn't pushed is a warning, not a refusal (my call). So a first publish needs a commit in the component's repo,
    which the maintainer makes or asks for. Runs
-   `prism components:publish` from the staging folder with `--profile`, `--comment`, `--commit-hash`,
+   `prism components:publish` from the staging folder with `--profile`, `--comment`, `--commitHash`, `--no-confirm`,
    `--skip-on-signature-match`; never `--include-source`.
 6. **Record**: writes `published/<org>.json`: version, signature, date, **both commits** (the component repo's,
    which is also `--commit-hash`, and ours, which holds the surface list and probes), and the surface with input

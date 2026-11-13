@@ -39,3 +39,9 @@ the checks (that's each component's own arc).
   assets copy into the staged dist, the source tree and its `dist/` stay untouched. Findings: the template's config
   is `tsdown.config.mts`, not `.ts`, so the builder looks for any `tsdown.config.{ts,mts,cts,js,mjs,cjs}`; the full
   bundle also gets a `package.json`, because our repo root is `"type": "module"` and would make the CJS dist ESM.
+- 2026-11-13: Task 9 (status, publish). Read `prism components:list --help` and `components:publish --help` (npx
+  `@prismatic-io/prism@10.6.0`) and the bundled CLI source. Findings: the publish flag is `--commitHash` (camelCase,
+  not `--commit-hash`); there is no `--yes`, the prompt is turned off with `--no-confirm` (default `--confirm`);
+  `components:list` gives JSON with `--output json`, needs `--extended` to include the `key` column, narrows with
+  `--search <key>` (substring on key or label, so the builder filters `key` exactly), and has no signature column.
+  The live signature comes from `components:signature` run in the package folder (prints it only if it matches).

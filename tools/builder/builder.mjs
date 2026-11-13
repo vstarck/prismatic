@@ -11,6 +11,7 @@ import { loadDefinition } from './lib/definition.mjs';
 import { runCheck } from './lib/pipeline.mjs';
 import { renderReport } from './lib/report.mjs';
 import { describeSurface, diffSurface, readRecord } from './lib/surface.mjs';
+import { publish, status } from './lib/publish.mjs';
 
 const HELP = `builder: check and publish a Prismatic custom component
 
@@ -73,6 +74,18 @@ function checkCommand(config, opts, deps, repoRoot) {
   return { text: renderReport(res, { json: !!opts.json }), code: res.ok ? 0 : 1 };
 }
 
+function statusCommand(config, opts, deps) {
+  const r = status(config, { ...deps, spawn: deps.spawn ?? spawnSync });
+  return out(opts.json, { orgs: r.orgs }, r.text, r.code);
+}
+
+function publishCommand(config, opts, deps, repoRoot) {
+  if (opts.org === undefined) return fail('publish needs --org N and --confirm N. Run with --help.');
+  const r = publish(config, { org: opts.org, confirm: opts.confirm, allowBreaking: !!opts['allow-breaking'] }, { ...deps, spawn: deps.spawn ?? spawnSync }, repoRoot);
+  const res = out(opts.json, { code: r.code, message: r.text, record: r.record ?? null }, r.text, r.code);
+  return r.code === 2 ? { ...res, stream: 'stderr' } : res;
+}
+
 const fail = (text) => ({ text: `builder: ${text}`, code: 2, stream: 'stderr' });
 
 /**
@@ -104,11 +117,13 @@ export async function run(argv, deps = {}) {
     const config = loadConfig(repoRoot, key);
     if (command === 'check') return checkCommand(config, opts, deps, repoRoot);
     if (command === 'surface') return await surfaceCommand(config, opts, deps, repoRoot);
+    if (command === 'status') return statusCommand(config, opts, deps);
+    if (command === 'publish') return publishCommand(config, opts, deps, repoRoot);
   } catch (e) {
     if (e instanceof BuilderError) return { text: `builder: ${e.message}`, code: e.code, stream: 'stderr' };
     throw e;
   }
-  return { text: 'not implemented', code: 2, stream: 'stderr' };
+  return fail(`unknown command ${JSON.stringify(command)}`);
 }
 
 const isMain = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];

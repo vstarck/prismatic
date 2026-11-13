@@ -15,7 +15,8 @@ Agents are first-class users of these tools, so every tool must:
    Support `--json` for machine-readable output.
 4. **Use meaningful exit codes.** `0` ok, `1` the check found problems, `2` usage/internal error.
 5. **Be read-only by default.** Anything that writes files needs an explicit flag (`--write`), and
-   tools never call Prismatic in ways that change things.
+   tools never call Prismatic in ways that change things. The one exception is `builder publish`, which
+   publishes a component only with `--confirm <org>` equal to `--org <org>`.
 6. **Be deterministic.** Same input, same output. No timestamps or random ordering in the output.
 7. **Never print secrets.** Report where a credential is (file, line, rule, length), never its value.
    Mask credential-shaped values in output by default, behind an explicit `--reveal`. Never build file
