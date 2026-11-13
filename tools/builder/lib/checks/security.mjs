@@ -47,12 +47,12 @@ export function loadScannerAllow(config) {
 }
 
 /**
- * @param {{ config: import('../types.mjs').BuilderConfig, ship: object, shipDist: string, deps: import('../types.mjs').Deps }} args
+ * @param {{ config: import('../types.mjs').BuilderConfig, ship: object, shipDist: string, deps: import('../types.mjs').Deps, allow?: object }} args
  * @returns {import('../types.mjs').Finding[]}
  */
-export function checkSecurity({ config, ship, shipDist, deps }) {
+export function checkSecurity({ config, ship, shipDist, deps, allow: preloaded }) {
   const out = [];
-  const allow = loadScannerAllow(config);
+  const allow = preloaded ?? loadScannerAllow(config);
 
   const r = deps.spawn('git', ['-C', config.source, 'ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', '.'], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
   if (r.error || r.status !== 0) {

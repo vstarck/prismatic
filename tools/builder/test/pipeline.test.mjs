@@ -114,3 +114,27 @@ test('cli: check exits 1 on failure and 0 on pass, --json is parseable', async (
   assert.equal(good.code, 0);
   assert.match(good.text, /^PASS source \(0\)/);
 });
+
+test('pipeline: a throwing verify check becomes check-crashed and the rest still run', () => {
+  const d = fake({ technical: [F('technical', 'x', 'action:a')] });
+  d.stages.security = () => {
+    throw new TypeError('secret-value-in-message');
+  };
+  const r = runCheck(cfg(), d, '/r');
+  assert.equal(r.ok, false);
+  const sec = r.stages.find((s) => s.name === 'security');
+  assert.equal(sec.findings.length, 1);
+  assert.equal(sec.findings[0].rule, 'check-crashed');
+  assert.ok(sec.findings[0].message.includes('security') && sec.findings[0].message.includes('TypeError'));
+  assert.ok(!sec.findings[0].message.includes('secret-value'));
+  assert.deepEqual(r.stages.map((s) => s.name), ['source', 'build', 'technical', 'security', 'declarations', 'metadata', 'probes']);
+  assert.ok(d.calls.includes('probes'));
+});
+
+test('pipeline: malformed allow.json is a BuilderError code 2 before any verify check', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'builder-pl-'));
+  writeFileSync(join(dir, 'allow.json'), '{ nope');
+  const d = fake();
+  assert.throws(() => runCheck({ ...cfg(), dir }, d, '/r'), (e) => e.name === 'BuilderError' && e.code === 2);
+  for (const n of ['technical', 'security', 'declarations', 'metadata', 'probes']) assert.ok(!d.calls.includes(n));
+});

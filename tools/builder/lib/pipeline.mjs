@@ -46,6 +46,8 @@ export function runCheck(config, deps, repoRoot) {
   const allow = config.allow ?? [];
   const stages = [];
   const result = (extra = {}) => ({ ok: stages.every((s) => s.findings.length === 0), stages, ship: null, surface: null, shipDist: null, ...extra });
+  // A malformed allow.json is a config error: fail (exit 2) before any check runs.
+  const scannerAllow = loadScannerAllow(config);
   const nodePath = st.resolveNode(config.source, deps);
 
   stages.push(partition('source', st.source(config, nodePath, deps, stagingDir(repoRoot, config.key)), allow));
@@ -58,10 +60,19 @@ export function runCheck(config, deps, repoRoot) {
   const full = st.loadDefinition(built.fullDist, nodePath, deps);
   const ship = st.loadDefinition(built.shipDist, nodePath, deps);
   const shipDist = built.shipDist;
-  stages.push(partition('technical', st.technical({ config, full, ship, shipDist }), allow));
-  stages.push(partition('security', st.security({ config, ship, shipDist, deps }), allow));
-  stages.push(partition('declarations', st.declarations(ship), allow));
-  stages.push(partition('metadata', st.metadata(ship, loadScannerAllow(config)), allow));
-  stages.push(partition('probes', st.probes({ config, ship, shipDist, nodePath, deps }), allow));
+  const verify = (name, stage, fn) => {
+    let found;
+    try {
+      found = fn();
+    } catch (e) {
+      found = [{ stage, rule: 'check-crashed', message: `the ${name} check crashed (${e?.constructor?.name ?? 'Error'})` }];
+    }
+    stages.push(partition(name, found, allow));
+  };
+  verify('technical', 'technical', () => st.technical({ config, full, ship, shipDist }));
+  verify('security', 'security', () => st.security({ config, ship, shipDist, deps, allow: scannerAllow }));
+  verify('declarations', 'declarations', () => st.declarations(ship));
+  verify('metadata', 'metadata', () => st.metadata(ship, scannerAllow));
+  verify('probes', 'visibility', () => st.probes({ config, ship, shipDist, nodePath, deps }));
   return result({ ship, surface: st.describeSurface(ship), shipDist });
 }
