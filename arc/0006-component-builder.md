@@ -34,3 +34,8 @@ the checks (that's each component's own arc).
 - 2026-11-13: Designed with the maintainer (brainstorm): approach B (surface list + snapshot + diff) generalised
   into a builder in our repo; data-visibility rules with canary probes; debug counts like everything else; the
   builder is consumer-agnostic. Design reviewed by a fresh agent; its questions answered in the doc.
+- 2026-11-13: Task 3 (staged builds). Wrapping the component's own tsdown config from `.tmp/builder/<key>/` works
+  as designed against a real template component (tsdown 0.22.3, Node 22): both bundles build with `cwd` = source,
+  assets copy into the staged dist, the source tree and its `dist/` stay untouched. Findings: the template's config
+  is `tsdown.config.mts`, not `.ts`, so the builder looks for any `tsdown.config.{ts,mts,cts,js,mjs,cjs}`; the full
+  bundle also gets a `package.json`, because our repo root is `"type": "module"` and would make the CJS dist ESM.
