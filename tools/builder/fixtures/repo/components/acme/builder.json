@@ -1,0 +1,6 @@
+{
+  "source": "../component-acme",
+  "orgs": { "sandbox": { "profile": "acme-sandbox" } },
+  "surface": { "actions": ["ping"], "triggers": [] },
+  "hooks": ["hooks/pre.mjs"]
+}

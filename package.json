@@ -8,6 +8,7 @@
   },
   "scripts": {
     "iview": "node tools/iview/iview.mjs",
+    "builder": "node tools/builder/builder.mjs",
     "viewer": "vite --config tools/viewer/vite.config.ts",
     "viewer:build": "vite build --config tools/viewer/vite.config.ts",
     "typecheck": "tsc -p tools/viewer/tsconfig.json",
