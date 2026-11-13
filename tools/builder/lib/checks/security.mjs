@@ -1,6 +1,8 @@
 // Security checks: secret scan of the component source and of the shipped bundle.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { BuilderError } from '../errors.mjs';
+import { distRelative } from './paths.mjs';
 import { scanText } from '../../../secrets/secrets.mjs';
 
 const isBinary = (buf) => buf.subarray(0, 8000).includes(0);
@@ -10,7 +12,7 @@ function walk(dir) {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
     const p = join(dir, e.name);
     if (e.isDirectory()) out.push(...walk(p));
-    else if (e.isFile()) out.push(p);
+    else out.push({ path: p, regular: e.isFile() });
   }
   return out;
 }
@@ -33,7 +35,15 @@ function toFindings(prefix, hits) {
 export function checkSecurity({ config, ship, shipDist, deps }) {
   const out = [];
   const allowPath = join(config.dir, 'allow.json');
-  const allow = existsSync(allowPath) ? JSON.parse(readFileSync(allowPath, 'utf8')) : {};
+  let allow = {};
+  if (existsSync(allowPath)) {
+    try {
+      allow = JSON.parse(readFileSync(allowPath, 'utf8'));
+    } catch {
+      throw new BuilderError(`${allowPath} is not valid JSON`, 2);
+    }
+    if (!allow || typeof allow !== 'object' || Array.isArray(allow)) throw new BuilderError(`${allowPath} must be a JSON object`, 2);
+  }
 
   const r = deps.spawn('git', ['-C', config.source, 'ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', '.'], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
   if (r.error || r.status !== 0) {
@@ -49,15 +59,22 @@ export function checkSecurity({ config, ship, shipDist, deps }) {
   }
 
   const icons = new Set(['index.js']);
-  const add = (p) => p && icons.add(p.replace(/^\.\//, ''));
+  const add = (p) => {
+    const rel = distRelative(p);
+    if (rel) icons.add(rel);
+  };
   add(ship?.display?.iconPath);
   for (const c of ship?.connections ?? []) {
     add(c.iconPath);
     add(c.avatarIconPath);
   }
   if (existsSync(shipDist)) {
-    for (const p of walk(shipDist).sort()) {
+    for (const { path: p, regular } of walk(shipDist).sort((a, b) => (a.path < b.path ? -1 : 1))) {
       const rel = relative(shipDist, p).split('\\').join('/');
+      if (!regular) {
+        out.push({ stage: 'security', rule: 'dist-extra-file', message: 'non-regular file (symlink or special) in the shipped bundle', file: rel });
+        continue;
+      }
       if (!icons.has(rel)) out.push({ stage: 'security', rule: 'dist-extra-file', message: 'file in the shipped bundle is not index.js or a declared icon', file: rel });
       const buf = readFileSync(p);
       if (isBinary(buf)) continue;

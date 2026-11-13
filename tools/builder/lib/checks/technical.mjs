@@ -1,6 +1,7 @@
 // Technical checks: labels, icons and the surface list against the loaded definitions.
-import { existsSync, readFileSync, statSync } from 'node:fs';
-import { isAbsolute, join } from 'node:path';
+import { lstatSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { distRelative } from './paths.mjs';
 
 const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
 const KINDS = [
@@ -13,13 +14,24 @@ const find = (stage, rule, message, extra = {}) => ({ stage, rule, message, ...e
 
 function checkIcon(out, shipDist, iconPath, item) {
   if (!iconPath) return;
-  const file = isAbsolute(iconPath) ? iconPath : join(shipDist, iconPath);
-  if (!existsSync(file) || !statSync(file).isFile()) {
-    out.push(find('technical', 'icon-missing', `icon file not found: ${iconPath}`, { item, file: iconPath }));
+  const rel = distRelative(iconPath);
+  if (!rel) {
+    out.push(find('technical', 'icon-path-outside-dist', 'icon path is absolute or escapes the bundle folder', { item }));
+    return;
+  }
+  const file = join(shipDist, rel);
+  let st = null;
+  try {
+    st = lstatSync(file);
+  } catch {
+    /* missing */
+  }
+  if (!st?.isFile()) {
+    out.push(find('technical', 'icon-missing', `icon file not found: ${rel}`, { item, file: rel }));
     return;
   }
   if (!readFileSync(file).subarray(0, 4).equals(PNG_MAGIC)) {
-    out.push(find('technical', 'icon-not-png', `icon is not a PNG: ${iconPath}`, { item, file: iconPath }));
+    out.push(find('technical', 'icon-not-png', `icon is not a PNG: ${rel}`, { item, file: rel }));
   }
 }
 

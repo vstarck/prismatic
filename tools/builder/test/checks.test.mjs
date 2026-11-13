@@ -1,11 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checkTechnical } from '../lib/checks/technical.mjs';
 import { checkSecurity } from '../lib/checks/security.mjs';
+import { BuilderError } from '../lib/errors.mjs';
 
 // Fake credentials are assembled at runtime so this file passes the repo secret scan.
 const j = (...p) => p.join('');
@@ -71,4 +72,51 @@ test('security: git failure is a finding', () => {
   const config = { ...cfg({}), source: tmp() };
   const f = checkSecurity({ config, ship: { connections: [] }, shipDist: dist, deps: { spawn: () => ({ status: 1, stdout: '', stderr: '' }) } });
   assert.deepEqual(f.map((x) => x.rule), ['source:scan-failed']);
+});
+
+test('security: symlinks in dist are flagged and never followed', () => {
+  const src = tmp();
+  spawnSync('git', ['-C', src, 'init', '-q']);
+  const dist = tmp();
+  const target = join(tmp(), 'target.txt');
+  writeFileSync(target, `const h = "${BEARER}";\n`);
+  writeFileSync(join(dist, 'index.js'), 'x');
+  symlinkSync(target, join(dist, 'leak'));
+  symlinkSync(target, join(dist, 'icon.png'));
+  const config = { ...cfg({}), dir: tmp(), source: src };
+  const f = checkSecurity({ config, ship: full, shipDist: dist, deps: { spawn: spawnSync } });
+  assert.deepEqual(f.map((x) => `${x.rule} ${x.file}`).sort(), ['dist-extra-file icon.png', 'dist-extra-file leak']);
+});
+
+test('icon paths outside dist are rejected by technical and ignored by security', () => {
+  const d = tmp();
+  for (const bad of ['/etc/passwd', '../x.png', 'a/../../x.png']) {
+    const def = { ...full, display: { ...disp, iconPath: bad } };
+    const f = checkTechnical({ config: cfg({ actions: ['a'] }), full: def, ship: def, shipDist: d });
+    assert.deepEqual(f.map((x) => x.rule), ['icon-path-outside-dist'], bad);
+  }
+  const src = tmp();
+  spawnSync('git', ['-C', src, 'init', '-q']);
+  writeFileSync(join(d, 'index.js'), 'x');
+  writeFileSync(join(d, 'x.png'), PNG);
+  const def = { ...full, display: { ...disp, iconPath: '../x.png' } };
+  const f = checkSecurity({ config: { ...cfg({}), dir: tmp(), source: src }, ship: def, shipDist: d, deps: { spawn: spawnSync } });
+  assert.deepEqual(f.map((x) => x.rule), ['dist-extra-file']);
+});
+
+test('security: allow.json suppresses an allowed hit; malformed allow.json is a BuilderError (2)', () => {
+  const src = tmp();
+  spawnSync('git', ['-C', src, 'init', '-q']);
+  const email = j('jane.doe', '@', 'acme-corp.io');
+  writeFileSync(join(src, 'a.txt'), `contact ${email}\n`);
+  const dir = tmp();
+  const dist = tmp();
+  writeFileSync(join(dist, 'index.js'), 'x');
+  const config = { ...cfg({}), dir, source: src };
+  const run = () => checkSecurity({ config, ship: { connections: [] }, shipDist: dist, deps: { spawn: spawnSync } });
+  assert.equal(run().length, 1);
+  writeFileSync(join(dir, 'allow.json'), JSON.stringify({ emails: [email] }));
+  assert.deepEqual(run(), []);
+  writeFileSync(join(dir, 'allow.json'), '{ nope');
+  assert.throws(run, (e) => e instanceof BuilderError && e.code === 2);
 });
