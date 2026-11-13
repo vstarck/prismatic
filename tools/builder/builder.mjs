@@ -15,16 +15,17 @@ import { publish, status } from './lib/publish.mjs';
 
 const HELP = `builder: check and publish a Prismatic custom component
 
-Usage: node tools/builder/builder.mjs <command> <key> [--org N] [--confirm N] [--allow-breaking] [--json]
+Usage: node tools/builder/builder.mjs <command> <key> [options] [--json]
 
 Commands:
-  check <key>      Build the component and run the checks
-  surface <key>    Show the component's public surface
-  status <key>     Compare the component with what is published
-  publish <key>    Publish to an org (needs --org N and --confirm N, equal)
+  check <key>                  Build the component and run the checks
+  surface <key> [--org N]      Show the shipped surface; with --org, its diff against published/<N>.json
+  status <key> [--org N]       Per org (or only N): the record (version, commit, date, signature) and the live version
+  publish <key> --org N --confirm N [--allow-breaking]
+                               Publish to an org (--org and --confirm must be equal)
 
 Options:
-  --org N            Target org (a name from components/<key>/builder.json)
+  --org N            An org from components/<key>/builder.json (surface, status, publish)
   --confirm N        Must equal --org; the only way to publish
   --allow-breaking   Publish even if the surface has breaking changes
   --json             Machine-readable output
@@ -34,6 +35,8 @@ Exit codes: 0 ok, 1 checks failed, 2 usage or internal error`;
 const COMMANDS = new Set(['check', 'surface', 'status', 'publish']);
 const FLAGS = new Set(['--allow-breaking', '--json']);
 const VALUED = new Set(['--org', '--confirm']);
+/** Options each command accepts (besides --json and --help). */
+const APPLIES = { check: new Set(), surface: new Set(['org']), status: new Set(['org']), publish: new Set(['org', 'confirm', 'allow-breaking']) };
 const DEFAULT_ROOT = fileURLToPath(new URL('../..', import.meta.url));
 
 const out = (json, obj, text, code = 0) => ({ text: json ? JSON.stringify(obj, null, 2) : text, code });
@@ -66,7 +69,8 @@ async function surfaceCommand(config, opts, deps, repoRoot) {
   const surface = describeSurface(loadDefinition(shipDist, nodePath, d));
   if (opts.org === undefined) return out(opts.json, surface, surfaceLines(surface).join('\n'));
   const diff = diffSurface(readRecord(config, opts.org)?.surface ?? null, surface);
-  return out(opts.json, diff, diffLines(diff).join('\n'), diff.breaking.length ? 1 : 0);
+  const lines = diffLines(diff);
+  return out(opts.json, diff, lines.length ? lines.join('\n') : 'no changes', diff.breaking.length ? 1 : 0);
 }
 
 function checkCommand(config, opts, deps, repoRoot) {
@@ -75,7 +79,7 @@ function checkCommand(config, opts, deps, repoRoot) {
 }
 
 function statusCommand(config, opts, deps) {
-  const r = status(config, { ...deps, spawn: deps.spawn ?? spawnSync });
+  const r = status(config, { ...deps, spawn: deps.spawn ?? spawnSync }, { org: opts.org });
   const res = out(opts.json, { orgs: r.orgs }, r.text, r.code);
   return r.code === 2 ? { ...res, stream: 'stderr' } : res;
 }
@@ -111,6 +115,9 @@ export async function run(argv, deps = {}) {
     else if (a.startsWith('-')) return fail(`unknown option ${JSON.stringify(a.slice(0, 40))}. Run with --help.`);
     else if (key === undefined) key = a;
     else return fail('too many arguments. Run with --help.');
+  }
+  for (const o of Object.keys(opts)) {
+    if (o !== 'json' && !APPLIES[command].has(o)) return fail(`--${o} does not apply to ${command}. Run with --help.`);
   }
   if (key === undefined) return fail(`${command} needs a <key>. Run with --help.`);
   const repoRoot = deps.repoRoot ?? DEFAULT_ROOT;

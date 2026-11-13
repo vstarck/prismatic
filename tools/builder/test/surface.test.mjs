@@ -120,3 +120,10 @@ test('surface command: build findings are reported, exit 1', async () => {
   assert.equal(r.code, 1);
   assert.match(r.text, /build-failed/);
 });
+
+test('surface command: --org with nothing changed prints "no changes"', async () => {
+  const record = { version: 1, surface: surf({ actions: { a: item({ x: inp('string', true) }) } }) };
+  const r = await run(['surface', 'acme', '--org', 'one'], { repoRoot: repo({ record }), ...fakeSpawn() });
+  assert.equal(r.code, 0);
+  assert.equal(r.text, 'no changes');
+});

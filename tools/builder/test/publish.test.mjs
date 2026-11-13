@@ -276,3 +276,53 @@ test('cli: status errors go to stderr', async () => {
   assert.equal(r.code, 2);
   assert.equal(r.stream, 'stderr');
 });
+
+test('publish: git cleanliness is checked again after the checks ran, before prism', () => {
+  for (const which of ['source', 'ours']) {
+    const { root, config } = setup();
+    const base = fakeDeps();
+    let checked = false;
+    const spawn = (cmd, args, opts) => {
+      if (checked && cmd === 'git' && args.includes('--porcelain')) {
+        const ours = args.includes('components/acme');
+        if ((which === 'ours') === ours) {
+          base.calls.push({ cmd, args, opts });
+          return { status: 0, stdout: ' M x\n', stderr: '' };
+        }
+      }
+      return base.spawn(cmd, args, opts);
+    };
+    const d = { ...base, spawn, runCheck: (...a) => ((checked = true), base.runCheck(...a)) };
+    const r = publish(config, { org: 'dev', confirm: 'dev' }, d, root);
+    assert.equal(r.code, 1, which);
+    assert.match(r.text, /changed while the checks ran|uncommitted/);
+    assert.equal(prismCalls(base).length, 0, which);
+  }
+});
+
+test('status: shows the record signature; --org filters to one org; unknown org is a code 2 error', () => {
+  const { config } = setup({ record: { version: 7, componentCommit: COMPONENT_HEAD, date: '2026-11-01T00:00:00.000Z', signature: 'sigREC1', surface: surf() } });
+  config.orgs = { dev: { profile: 'acme-dev' }, prod: { profile: 'acme-prod' } };
+  const all = status(config, fakeDeps());
+  assert.deepEqual(all.orgs.map((o) => o.org), ['dev', 'prod']);
+  assert.match(all.text, /sigREC1/);
+  const one = status(config, fakeDeps(), { org: 'dev' });
+  assert.deepEqual(one.orgs.map((o) => o.org), ['dev']);
+  assert.equal(one.code, 0, one.text);
+  assert.doesNotMatch(one.text, /prod/);
+  const d = fakeDeps();
+  const bad = status(config, d, { org: 'nope' });
+  assert.equal(bad.code, 2);
+  assert.match(bad.text, /unknown org/);
+  assert.equal(prismCalls(d).length, 0);
+});
+
+test('cli: status --org passes through; unknown org exits 2 on stderr', async () => {
+  const { run } = await import('../builder.mjs');
+  const root = cliRepo();
+  const r = await run(['status', 'acme', '--org', 'dev', '--json'], { ...fakeDeps(), repoRoot: root });
+  assert.deepEqual(JSON.parse(r.text).orgs.map((o) => o.org), ['dev']);
+  const bad = await run(['status', 'acme', '--org', 'nope'], { ...fakeDeps(), repoRoot: root });
+  assert.equal(bad.code, 2);
+  assert.equal(bad.stream, 'stderr');
+});

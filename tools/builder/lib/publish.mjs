@@ -15,9 +15,25 @@ function git(deps, dir, args) {
   return { ok: !r.error && r.status === 0, out: (r.stdout ?? '').trim() };
 }
 
+/** Both git cleanliness checks (component folder, components/<key>/); a refusal or null when clean. */
+function cleanliness(config, deps, repoRoot) {
+  const src = git(deps, config.source, ['status', '--porcelain', '--', '.']);
+  if (!src.ok) return refuse(2, 'the component folder is not in a git repository (a publish needs a commit there)');
+  if (src.out) return refuse(1, 'uncommitted changes in the component folder; commit them first');
+  // An ignored or untracked folder inside another repo reports a clean status and that repo's HEAD.
+  if (!git(deps, config.source, ['ls-files', '--error-unmatch', '--', 'package.json']).ok) {
+    return refuse(1, "the component's package.json is not tracked by git (ignored or untracked folder); commit the component in its own repository");
+  }
+  const ourPath = `components/${config.key}`;
+  const ours = git(deps, repoRoot, ['status', '--porcelain', '--', ourPath]);
+  if (!ours.ok) return refuse(2, 'could not read git status of this repository');
+  if (ours.out) return refuse(1, `uncommitted changes in ${ourPath}/; commit them first`);
+  return null;
+}
+
 /**
  * Order: org exists, confirm equals org, component folder clean, components/<key>/ clean, checks pass, no breaking
- * surface change (unless allowed), prism publish, live version, record. Any refusal happens before prism runs.
+ * surface change (unless allowed), both git checks again, prism publish, live version, record. Any refusal happens before prism runs.
  * @param {import('./types.mjs').BuilderConfig} config
  * @param {{ org: string, confirm?: string, allowBreaking?: boolean }} opts
  * @param {import('./types.mjs').Deps & { runCheck?: Function, now?: () => string }} deps
@@ -30,21 +46,15 @@ export function publish(config, { org, confirm, allowBreaking = false }, deps, r
   }
   if (confirm !== org) return refuse(2, `--confirm must equal --org (${org})`);
 
-  const src = git(deps, config.source, ['status', '--porcelain', '--', '.']);
-  if (!src.ok) return refuse(2, 'the component folder is not in a git repository (a publish needs a commit there)');
-  if (src.out) return refuse(1, 'uncommitted changes in the component folder; commit them first');
-  // An ignored or untracked folder inside another repo reports a clean status and that repo's HEAD.
-  if (!git(deps, config.source, ['ls-files', '--error-unmatch', '--', 'package.json']).ok) {
-    return refuse(1, "the component's package.json is not tracked by git (ignored or untracked folder); commit the component in its own repository");
-  }
-  const ourPath = `components/${config.key}`;
-  const ours = git(deps, repoRoot, ['status', '--porcelain', '--', ourPath]);
-  if (!ours.ok) return refuse(2, 'could not read git status of this repository');
-  if (ours.out) return refuse(1, `uncommitted changes in ${ourPath}/; commit them first`);
+  const clean = cleanliness(config, deps, repoRoot);
+  if (clean) return clean;
 
   const res = (deps.runCheck ?? defaultRunCheck)(config, deps, repoRoot);
   if (!res.ok) return refuse(1, `checks failed\n${renderReport(res, { json: false })}`);
   if (!res.shipDist || !res.surface) return refuse(2, 'the checks returned no staged package');
+  // The checks take a while: what they checked must still be what is committed.
+  const after = cleanliness(config, deps, repoRoot);
+  if (after) return { ...after, text: `${after.text} (changed while the checks ran)` };
 
   const diff = diffSurface(readRecord(config, org)?.surface ?? null, res.surface);
   if (diff.breaking.length && !allowBreaking) {
@@ -59,6 +69,7 @@ export function publish(config, { org, confirm, allowBreaking = false }, deps, r
   const pushed = git(deps, config.source, ['branch', '-r', '--contains', 'HEAD']);
   if (!pushed.ok || !pushed.out) warnings.push(`warning: component commit ${short(componentHead.out)} is not on any remote branch (not pushed)`);
 
+  const ourPath = `components/${config.key}`;
   const profile = config.orgs[org].profile;
   // Publish exactly the folder the checks ran on.
   const cwd = dirname(res.shipDist);
@@ -95,15 +106,20 @@ export function publish(config, { org, confirm, allowBreaking = false }, deps, r
 }
 
 /**
- * Per org: the record (version, component commit, date) and the live version. Mismatch: they differ, or one is missing.
+ * Per org (every org, or only `org`): the record (version, component commit, date, signature) and the live version.
+ * Mismatch: the versions differ, or one is missing.
  * @param {import('./types.mjs').BuilderConfig} config
  * @param {import('./types.mjs').Deps} deps
+ * @param {{ org?: string }} [opts]
  * @returns {{ code: 0|1|2, text: string, orgs: object[] }}
  */
-export function status(config, deps) {
+export function status(config, deps, { org: only } = {}) {
+  if (only !== undefined && !Object.hasOwn(config.orgs, only)) {
+    return { code: 2, text: `unknown org ${JSON.stringify(String(only).slice(0, 40))} (not in components/${config.key}/builder.json)`, orgs: [] };
+  }
   const orgs = [];
   let code = 0;
-  for (const org of Object.keys(config.orgs).sort()) {
+  for (const org of only !== undefined ? [only] : Object.keys(config.orgs).sort()) {
     const rec = readRecord(config, org);
     const record = rec ? { version: rec.version, componentCommit: rec.componentCommit ?? null, date: rec.date ?? null, signature: rec.signature ?? null } : null;
     let live = null;
@@ -120,7 +136,9 @@ export function status(config, deps) {
     orgs.push({ org, record, live, mismatch, ...(error !== undefined ? { error } : {}) });
   }
   const lines = orgs.map((o) => {
-    const rec = o.record ? `record v${o.record.version} ${o.record.componentCommit ? short(o.record.componentCommit) : '-'} ${o.record.date ?? '-'}` : 'record none';
+    const rec = o.record
+      ? `record v${o.record.version} ${o.record.componentCommit ? short(o.record.componentCommit) : '-'} ${o.record.date ?? '-'} signature ${o.record.signature || '-'}`
+      : 'record none';
     const live = o.error !== undefined ? `live unavailable (${o.error})` : o.live ? `live v${o.live.version}` : 'live none';
     return `${o.org}: ${rec}; ${live}${o.mismatch ? '  MISMATCH' : ''}`;
   });
