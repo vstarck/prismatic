@@ -3,7 +3,7 @@
 /** @typedef {{ profile: string }} OrgConfig */
 /** @typedef {{ actions: string[], dataSources: string[], triggers: string[] }} SurfaceList */
 /** @typedef {{ key: string, dir: string, source: string, orgs: Record<string, OrgConfig>,
- *   surface: SurfaceList, hooks: string[] }} BuilderConfig   // dir, source and hooks are absolute paths */
+ *   surface: SurfaceList, hooks: string[], allow: { rule: string, item: string, reason: string }[] }} BuilderConfig   // dir, source and hooks are absolute paths */
 /** @typedef {{ stage: 'source'|'build'|'technical'|'security'|'visibility'|'publish', rule: string,
  *   message: string, item?: string, file?: string, line?: number }} Finding   // message never holds a value */
 /** @typedef {{ inputs: Record<string, { type: string, required: boolean }> }} ItemSurface */

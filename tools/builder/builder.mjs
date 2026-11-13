@@ -8,6 +8,8 @@ import { loadConfig } from './lib/config.mjs';
 import { resolveComponentNode } from './lib/exec.mjs';
 import { buildStage } from './lib/stages/build.mjs';
 import { loadDefinition } from './lib/definition.mjs';
+import { runCheck } from './lib/pipeline.mjs';
+import { renderReport } from './lib/report.mjs';
 import { describeSurface, diffSurface, readRecord } from './lib/surface.mjs';
 
 const HELP = `builder: check and publish a Prismatic custom component
@@ -66,6 +68,11 @@ async function surfaceCommand(config, opts, deps, repoRoot) {
   return out(opts.json, diff, diffLines(diff).join('\n'), diff.breaking.length ? 1 : 0);
 }
 
+function checkCommand(config, opts, deps, repoRoot) {
+  const res = runCheck(config, { ...deps, spawn: deps.spawn ?? spawnSync }, repoRoot);
+  return { text: renderReport(res, { json: !!opts.json }), code: res.ok ? 0 : 1 };
+}
+
 const fail = (text) => ({ text: `builder: ${text}`, code: 2, stream: 'stderr' });
 
 /**
@@ -95,6 +102,7 @@ export async function run(argv, deps = {}) {
   const repoRoot = deps.repoRoot ?? DEFAULT_ROOT;
   try {
     const config = loadConfig(repoRoot, key);
+    if (command === 'check') return checkCommand(config, opts, deps, repoRoot);
     if (command === 'surface') return await surfaceCommand(config, opts, deps, repoRoot);
   } catch (e) {
     if (e instanceof BuilderError) return { text: `builder: ${e.message}`, code: e.code, stream: 'stderr' };

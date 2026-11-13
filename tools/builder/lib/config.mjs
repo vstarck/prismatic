@@ -46,5 +46,13 @@ export function loadConfig(repoRoot, key) {
     return abs;
   });
 
-  return { key, dir, source, orgs: Object.fromEntries(Object.entries(orgs).map(([n, o]) => [n, { profile: o.profile }])), surface, hooks };
+  const allow = raw.allow ?? [];
+  if (!Array.isArray(allow)) throw new BuilderError('builder.json: "allow" must be an array');
+  for (const [i, a] of allow.entries()) {
+    for (const f of ['rule', 'item', 'reason']) {
+      if (!a || typeof a !== 'object' || typeof a[f] !== 'string' || !a[f].trim()) throw new BuilderError(`builder.json: allow[${i}] needs a non-empty "${f}"`);
+    }
+  }
+
+  return { key, dir, source, orgs: Object.fromEntries(Object.entries(orgs).map(([n, o]) => [n, { profile: o.profile }])), surface, hooks, allow: allow.map((a) => ({ rule: a.rule, item: a.item, reason: a.reason })) };
 }

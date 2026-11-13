@@ -40,3 +40,16 @@ test('config: rejects bad input', () => {
     assert.throws(fn, (e) => e instanceof BuilderError && e.code === 2, name);
   }
 });
+
+test('config: allow entries default to [] and are exposed', () => {
+  assert.deepEqual(loadConfig(tmpRepo({}), 'acme').allow, []);
+  const allow = [{ rule: 'probe-incomplete', item: 'action:ping', reason: 'no example payload' }];
+  assert.deepEqual(loadConfig(tmpRepo({ allow }), 'acme').allow, allow);
+});
+
+test('config: allow entries need rule, item and reason (exit 2)', () => {
+  for (const bad of [{ rule: 'r', item: 'i' }, { rule: 'r', reason: 'x' }, { item: 'i', reason: 'x' }, { rule: 'r', item: 'i', reason: '' }, 'str']) {
+    assert.throws(() => loadConfig(tmpRepo({ allow: [bad] }), 'acme'), (e) => e instanceof BuilderError && e.code === 2);
+  }
+  assert.throws(() => loadConfig(tmpRepo({ allow: {} }), 'acme'), (e) => e instanceof BuilderError && e.code === 2);
+});

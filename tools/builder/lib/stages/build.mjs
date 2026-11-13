@@ -2,7 +2,7 @@
 //   full: the component as written (what the checks compare against);
 //   ship: filtered to the surface list, then passed through the hooks (what would be published).
 // Nothing is written inside the component's source folder: entry, config and dist all live in the staging dir.
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { delimiter, dirname, join, resolve } from 'node:path';
 import { BuilderError } from '../errors.mjs';
 
@@ -100,6 +100,8 @@ export function buildStage(config, nodePath, deps, repoRoot) {
     const variantDir = join(staging, variant);
     const outDir = join(variantDir, 'dist');
     dists[variant] = outDir;
+    // A failed build must never be checked against output left by an earlier run.
+    rmSync(outDir, { recursive: true, force: true });
     const cfg = writeTsdownConfig(config, writeEntry(config, variant, variantDir), outDir);
     // The dist sits under our repo (type: module); this package.json keeps the CJS bundle CommonJS,
     // and prism looks for one next to the bundle it publishes.

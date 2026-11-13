@@ -29,21 +29,30 @@ function toFindings(prefix, hits) {
 }
 
 /**
+ * The scanner allow list (components/<key>/allow.json, tools/secrets/allow.json format); {} if absent.
+ * @param {import('../types.mjs').BuilderConfig} config
+ * @returns {object}
+ */
+export function loadScannerAllow(config) {
+  const allowPath = join(config.dir, 'allow.json');
+  if (!existsSync(allowPath)) return {};
+  let allow;
+  try {
+    allow = JSON.parse(readFileSync(allowPath, 'utf8'));
+  } catch {
+    throw new BuilderError(`${allowPath} is not valid JSON`, 2);
+  }
+  if (!allow || typeof allow !== 'object' || Array.isArray(allow)) throw new BuilderError(`${allowPath} must be a JSON object`, 2);
+  return allow;
+}
+
+/**
  * @param {{ config: import('../types.mjs').BuilderConfig, ship: object, shipDist: string, deps: import('../types.mjs').Deps }} args
  * @returns {import('../types.mjs').Finding[]}
  */
 export function checkSecurity({ config, ship, shipDist, deps }) {
   const out = [];
-  const allowPath = join(config.dir, 'allow.json');
-  let allow = {};
-  if (existsSync(allowPath)) {
-    try {
-      allow = JSON.parse(readFileSync(allowPath, 'utf8'));
-    } catch {
-      throw new BuilderError(`${allowPath} is not valid JSON`, 2);
-    }
-    if (!allow || typeof allow !== 'object' || Array.isArray(allow)) throw new BuilderError(`${allowPath} must be a JSON object`, 2);
-  }
+  const allow = loadScannerAllow(config);
 
   const r = deps.spawn('git', ['-C', config.source, 'ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', '.'], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
   if (r.error || r.status !== 0) {

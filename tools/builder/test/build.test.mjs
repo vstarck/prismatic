@@ -184,3 +184,21 @@ test('buildStage: real component (e2e)', { skip: !(E2E_SOURCE && E2E_ACTION) && 
   assert.equal(gitStatus(), before, 'no writes into the source');
   assert.equal(distStat(), distBefore, 'source dist untouched');
 });
+
+test('buildStage: removes stale output of both variants before building', () => {
+  const { root, config } = repo();
+  const staging = join(root, '.tmp', 'builder', 'acme');
+  for (const v of ['full', 'ship']) {
+    mkdirSync(join(staging, v, 'dist'), { recursive: true });
+    writeFileSync(join(staging, v, 'dist', 'index.js'), 'stale');
+  }
+  const seen = [];
+  const spawn = () => {
+    seen.push(['full', 'ship'].map((v) => existsSync(join(staging, v, 'dist', 'index.js'))));
+    return { status: 1, stdout: '', stderr: '' };
+  };
+  buildStage(config, '/n/bin/node', { spawn }, root);
+  assert.deepEqual(seen[0], [false, true], 'full removed before its build');
+  assert.equal(seen[1][1], false, 'ship removed before its build');
+  assert.ok(!existsSync(join(staging, 'ship', 'dist', 'index.js')));
+});
