@@ -1,0 +1,74 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { checkTechnical } from '../lib/checks/technical.mjs';
+import { checkSecurity } from '../lib/checks/security.mjs';
+
+// Fake credentials are assembled at runtime so this file passes the repo secret scan.
+const j = (...p) => p.join('');
+const BEARER = j('Bear', 'er ', 'k7Q2v9XwLm3Np8Rt5Yz1');
+
+const disp = { label: 'L', description: 'D' };
+const full = { key: 'acme', display: { ...disp, iconPath: 'icon.png' }, connections: [], actions: { a: { key: 'a', display: disp, inputs: [] } }, dataSources: {}, triggers: {} };
+const cfg = (surface) => ({ key: 'acme', dir: tmpdir(), source: tmpdir(), orgs: {}, surface: { actions: [], dataSources: [], triggers: [], ...surface }, hooks: [] });
+const tmp = () => mkdtempSync(join(tmpdir(), 'chk-'));
+const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47]), Buffer.from('rest')]);
+
+test('technical: unknown, duplicate and empty surface keys', () => {
+  const d = tmp();
+  writeFileSync(join(d, 'icon.png'), PNG);
+  const f = checkTechnical({ config: cfg({ actions: ['a', 'a', 'zzz'] }), full, ship: full, shipDist: d });
+  assert.deepEqual(f.filter((x) => x.rule === 'duplicate-surface-key').map((x) => x.item), ['action:a']);
+  assert.deepEqual(f.filter((x) => x.rule === 'unknown-surface-key').map((x) => x.item), ['action:zzz']);
+  assert.equal(f.some((x) => x.rule === 'empty-surface'), false);
+  const e = checkTechnical({ config: cfg({}), full, ship: { ...full, actions: {} }, shipDist: d });
+  assert.deepEqual(e.map((x) => x.rule), ['empty-surface']);
+});
+
+test('technical: unlisted item shipped, missing label and description', () => {
+  const d = tmp();
+  writeFileSync(join(d, 'icon.png'), PNG);
+  const ship = { ...full, display: { iconPath: 'icon.png' }, actions: { a: { key: 'a', display: disp, inputs: [] }, b: { key: 'b', display: {}, inputs: [] } } };
+  const f = checkTechnical({ config: cfg({ actions: ['a'] }), full: ship, ship, shipDist: d });
+  assert.deepEqual(f.map((x) => `${x.rule}@${x.item}`).sort(), ['missing-description@action:b', 'missing-description@component', 'missing-label@action:b', 'missing-label@component', 'unlisted-item-shipped@action:b']);
+});
+
+test('technical: icon checks', () => {
+  const d = tmp();
+  const c = cfg({ actions: ['a'] });
+  assert.deepEqual(checkTechnical({ config: c, full, ship: full, shipDist: d }).map((x) => x.rule), ['icon-missing']);
+  writeFileSync(join(d, 'icon.png'), 'not a png');
+  assert.deepEqual(checkTechnical({ config: c, full, ship: full, shipDist: d }).map((x) => x.rule), ['icon-not-png']);
+});
+
+test('security: dist extra file and secret in bundle', () => {
+  const src = tmp();
+  spawnSync('git', ['-C', src, 'init', '-q']);
+  writeFileSync(join(src, 'clean.js'), 'export const x = 1;\n');
+  const dist = tmp();
+  mkdirSync(join(dist, 'sub'));
+  writeFileSync(join(dist, 'index.js'), 'x');
+  writeFileSync(join(dist, 'icon.png'), PNG);
+  writeFileSync(join(dist, 'notes.md'), 'hello');
+  const config = { ...cfg({}), dir: tmp(), source: src };
+  const run = () => checkSecurity({ config, ship: full, shipDist: dist, deps: { spawn: spawnSync } });
+  let f = run();
+  assert.deepEqual(f.map((x) => x.rule), ['dist-extra-file']);
+  assert.equal(f[0].file, 'notes.md');
+  writeFileSync(join(dist, 'index.js'), `const h = "${BEARER}";\n`);
+  writeFileSync(join(src, 'leak.js'), `const h = "${BEARER}";\n`);
+  f = run();
+  assert.deepEqual(f.map((x) => x.rule).sort(), ['dist-extra-file', 'dist:auth-header', 'source:auth-header']);
+  assert.ok(!JSON.stringify(f).includes('k7Q2v9XwLm3Np8Rt5Yz1'));
+});
+
+test('security: git failure is a finding', () => {
+  const dist = tmp();
+  writeFileSync(join(dist, 'index.js'), 'x');
+  const config = { ...cfg({}), source: tmp() };
+  const f = checkSecurity({ config, ship: { connections: [] }, shipDist: dist, deps: { spawn: () => ({ status: 1, stdout: '', stderr: '' }) } });
+  assert.deepEqual(f.map((x) => x.rule), ['source:scan-failed']);
+});
