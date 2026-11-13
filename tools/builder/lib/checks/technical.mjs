@@ -1,6 +1,6 @@
 // Technical checks: labels, icons and the surface list against the loaded definitions.
-import { lstatSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { lstatSync, readFileSync, realpathSync } from 'node:fs';
+import { join, sep } from 'node:path';
 import { distRelative } from './paths.mjs';
 
 const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
@@ -22,6 +22,12 @@ function checkIcon(out, shipDist, iconPath, item) {
   const file = join(shipDist, rel);
   let st = null;
   try {
+    const root = realpathSync(shipDist);
+    const real = realpathSync(file);
+    if (real !== root && !real.startsWith(root + sep)) {
+      out.push(find('technical', 'icon-path-outside-dist', 'icon path resolves outside the bundle folder', { item }));
+      return;
+    }
     st = lstatSync(file);
   } catch {
     /* missing */

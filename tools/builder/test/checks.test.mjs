@@ -120,3 +120,17 @@ test('security: allow.json suppresses an allowed hit; malformed allow.json is a 
   writeFileSync(join(dir, 'allow.json'), '{ nope');
   assert.throws(run, (e) => e instanceof BuilderError && e.code === 2);
 });
+
+test('technical: icon through a symlinked directory is outside dist; "sub/.." is missing', () => {
+  const d = tmp();
+  const outside = tmp();
+  writeFileSync(join(outside, 'icon.png'), PNG);
+  symlinkSync(outside, join(d, 'sub'));
+  mkdirSync(join(d, 'real'));
+  const rules = (iconPath) => {
+    const def = { ...full, display: { ...disp, iconPath } };
+    return checkTechnical({ config: cfg({ actions: ['a'] }), full: def, ship: def, shipDist: d }).map((x) => x.rule);
+  };
+  assert.deepEqual(rules('sub/icon.png'), ['icon-path-outside-dist']);
+  assert.deepEqual(rules('real/..'), ['icon-missing']);
+});

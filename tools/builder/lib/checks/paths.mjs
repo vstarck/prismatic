@@ -5,5 +5,5 @@ import { isAbsolute, posix, win32 } from 'node:path';
 export function distRelative(p) {
   if (typeof p !== 'string' || !p || isAbsolute(p) || win32.isAbsolute(p)) return null;
   const n = posix.normalize(p.split('\\').join('/'));
-  return n === '.' || n === '..' || n.startsWith('../') || n.startsWith('/') ? null : n;
+  return n === '..' || n.startsWith('../') || n.startsWith('/') ? null : n;
 }
