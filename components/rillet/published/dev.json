@@ -1,11 +1,27 @@
 {
-  "version": 1,
-  "signature": "af35656b90df36481862d360264e8f27441cf095",
-  "date": "2026-11-16T12:44:55.942Z",
-  "componentCommit": "24e6e9b0658d453d9971ba605a5974bc5650692f",
-  "repoCommit": "bf02207f8edb788cfd3fe6c8bb73529c5f418561",
+  "version": 2,
+  "signature": "11e7eda0309b607e540cd3c5678d3a7d72929ad4",
+  "date": "2026-11-16T15:35:45.038Z",
+  "componentCommit": "45a1f9b9f91a602c2133110c441676afae9b1130",
+  "repoCommit": "55d79d49664a370bae536898a3af65bb53a0034d",
   "surface": {
     "actions": {
+      "findInvoiceByExternalReference": {
+        "inputs": {
+          "connection": {
+            "type": "connection",
+            "required": true
+          },
+          "externalReferenceId": {
+            "type": "string",
+            "required": true
+          },
+          "externalReferenceType": {
+            "type": "string",
+            "required": true
+          }
+        }
+      },
       "healthCheck": {
         "inputs": {
           "connection": {
