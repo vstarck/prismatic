@@ -255,7 +255,8 @@ Source: <https://prismatic.io/docs/configure-prismatic/integrations-multiple-reg
 6. **Agent mode (prism 11.4.0, verified 2026-11-16).** prism switches it on by itself when it sees an AI tool's env
    var (`CLAUDECODE`, `CLAUDE_CODE`, `CODEX`, `CURSOR_AGENT`, `AIDER`, `CLINE`, `GITHUB_COPILOT`, …; list in the CLI
    source). It then prints "TOON" (`items[1]{key,…}:` rows) and **ignores `--output json`**. `PRISM_AGENT=0` or
-   `PRISM_AGENT_MODE=0` don't turn it off; **`--no-agent`** does. **`--format json`** gives the same JSON in both
+   `PRISM_AGENT_MODE=0` don't turn it off (they are detection vars); **`--no-agent`**, or `PRISM_NO_AGENT=1` /
+   `FORCE_HUMAN_MODE=1`, does. Agent mode also lists only the first page unless `--all`, and rejects `--no-confirm`. **`--format json`** gives the same JSON in both
    modes: lists as `{ items: [...], pageInfo: { hasNextPage, endCursor } }`, typed values (`versionNumber: 1`,
    `public: false`; `--output json` gave strings). Scripts that parse prism output: pass `--no-agent --format json`.
    prism 11 also maps old flag names (`--commitHash` → `--commit-hash`, `--no-confirm` → `--yes`) and needs

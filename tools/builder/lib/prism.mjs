@@ -1,7 +1,7 @@
 // The Prismatic CLI, pinned as an exact devDependency of this repo (package.json) and run on this Node.
 // Flags verified against `prism <cmd> --help` and the CLI source (11.4.0, 2026-11-16):
 //   every call     --no-agent: prism 11 detects AI tools (CLAUDECODE, CODEX, CURSOR_AGENT, …) and switches to an agent
-//                  output that ignores --output; env vars can't turn it off. --format json: one JSON shape in both modes.
+//                  output that ignores --output (only --no-agent or PRISM_NO_AGENT=1 turn it off). --format json: one JSON shape in both modes.
 //   components list       --profile, --search (server-side substring on key/label), --extended (adds `key`),
 //                         --read-only. JSON: { items: [{ key, public, versionNumber, customerId, … }], pageInfo }.
 //                         No signature column.
