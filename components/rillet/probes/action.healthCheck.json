@@ -1,0 +1,21 @@
+{
+  "connection": { "key": "rilletApiKey", "values": { "environment": "sandbox" } },
+  "cases": [
+    {
+      "name": "key accepted",
+      "expect": "success",
+      "inputs": {},
+      "http": [
+        { "method": "GET", "url": "https://sandbox.api.rillet.com/api-key", "status": 200, "body": { "organization": "{{PII}}" } }
+      ]
+    },
+    {
+      "name": "key refused, detail echoes data",
+      "expect": "error",
+      "inputs": {},
+      "http": [
+        { "method": "GET", "url": "https://sandbox.api.rillet.com/api-key", "status": 401, "body": { "detail": "Unknown key for {{PII}}" } }
+      ]
+    }
+  ]
+}
