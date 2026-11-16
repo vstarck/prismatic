@@ -28,6 +28,27 @@ test('resolveComponentNode: reads .nvmrc and asks nvm', () => {
   assert.ok(calls[0].args.includes('22'));
 });
 
+// Under `npm run`, npm exports npm_config_prefix (the running Node's install). nvm.sh refuses to run when it points
+// outside NVM_DIR, e.g. when the builder runs on a Node from another manager (nvm.fish).
+test('resolveComponentNode: hides npm_config_prefix from nvm', () => {
+  const dir = tmp();
+  writeFileSync(join(dir, '.nvmrc'), '22\n');
+  const saved = { lower: process.env.npm_config_prefix, upper: process.env.NPM_CONFIG_PREFIX };
+  process.env.npm_config_prefix = '/elsewhere/v26';
+  process.env.NPM_CONFIG_PREFIX = '/elsewhere/v26';
+  try {
+    const { spawn, calls } = fakeSpawn(() => ({ stdout: '/nvm/v22.1.0/bin/node\n' }));
+    resolveComponentNode(dir, { spawn });
+    assert.equal(calls[0].opts.env.npm_config_prefix, undefined);
+    assert.equal(calls[0].opts.env.NPM_CONFIG_PREFIX, undefined);
+  } finally {
+    for (const [k, v] of [['npm_config_prefix', saved.lower], ['NPM_CONFIG_PREFIX', saved.upper]]) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  }
+});
+
 test('resolveComponentNode: missing version', () => {
   const dir = tmp();
   writeFileSync(join(dir, '.nvmrc'), '22\n');

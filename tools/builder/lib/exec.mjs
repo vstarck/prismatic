@@ -15,9 +15,11 @@ export function resolveComponentNode(dir, deps) {
   const version = readFileSync(file, 'utf8').trim();
   if (!version) throw new BuilderError(`${file} is empty`);
   const nvmDir = process.env.NVM_DIR || join(homedir(), '.nvm');
+  // `npm run` exports npm_config_prefix; nvm.sh refuses to run when it points outside NVM_DIR (another Node manager).
+  const { npm_config_prefix, NPM_CONFIG_PREFIX, ...env } = process.env;
   const r = deps.spawn('bash', ['-c', 'source "$NVM_DIR/nvm.sh" && nvm which "$1"', '_', version], {
     encoding: 'utf8',
-    env: { ...process.env, NVM_DIR: nvmDir },
+    env: { ...env, NVM_DIR: nvmDir },
   });
   const out = (r.stdout ?? '').trim();
   if (r.error || r.status !== 0 || !out) {

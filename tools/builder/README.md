@@ -39,6 +39,8 @@ the component's source folder. The component's own toolchain, run by `check` (`n
 may write its usual caches under the component's `node_modules/`; that is the component's doing, not the builder's.
 
 Requirement: probes run on the component's Node (its `.nvmrc`) with nock 15, so that Node must be **22.20 or later**.
+The component's Node is resolved with bash nvm (`$NVM_DIR`, default `~/.nvm`), whatever Node runs the builder itself
+(e.g. nvm.fish): install the component's version there.
 
 ## Files per component
 
