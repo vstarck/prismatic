@@ -252,8 +252,14 @@ Source: <https://prismatic.io/docs/configure-prismatic/integrations-multiple-reg
    or an integration version. UNVERIFIED.
 5. **Prompts.** `--yes` "Approve[s] non-interactive confirmation prompts", but the docs don't say which
    commands prompt. Don't assume `delete` asks first. UNVERIFIED.
-6. **`--agent` output format** is undocumented beyond "structured output optimized for AI agents".
-   UNVERIFIED whether it's JSON.
+6. **Agent mode (prism 11.4.0, verified 2026-11-16).** prism switches it on by itself when it sees an AI tool's env
+   var (`CLAUDECODE`, `CLAUDE_CODE`, `CODEX`, `CURSOR_AGENT`, `AIDER`, `CLINE`, `GITHUB_COPILOT`, …; list in the CLI
+   source). It then prints "TOON" (`items[1]{key,…}:` rows) and **ignores `--output json`**. `PRISM_AGENT=0` or
+   `PRISM_AGENT_MODE=0` don't turn it off; **`--no-agent`** does. **`--format json`** gives the same JSON in both
+   modes: lists as `{ items: [...], pageInfo: { hasNextPage, endCursor } }`, typed values (`versionNumber: 1`,
+   `public: false`; `--output json` gave strings). Scripts that parse prism output: pass `--no-agent --format json`.
+   prism 11 also maps old flag names (`--commitHash` → `--commit-hash`, `--no-confirm` → `--yes`) and needs
+   Node ≥ 22.19. Source: `prism … --help` and `lib/run.js` of 11.4.0; live `components list` against a DEV org.
 7. **`validate-yaml`**: UNVERIFIED whether it validates locally or calls the API. It is read-only either way.
 8. The `prism --help` output on the overview page shows version 7.6.4, but the install command pins
    `@11`. The help sample is outdated: it lacks `profiles`, `graphql` and `workflows`.

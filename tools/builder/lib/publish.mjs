@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { runCheck as defaultRunCheck } from './pipeline.mjs';
 import { renderReport } from './report.mjs';
 import { diffSurface, readRecord } from './surface.mjs';
-import { brief, liveVersion, prism } from './prism.mjs';
+import { brief, liveVersion, parseJson, prism } from './prism.mjs';
 
 const refuse = (code, text) => ({ code, text: `publish refused: ${text}` });
 const short = (sha) => sha.slice(0, 7);
@@ -74,8 +74,8 @@ export function publish(config, { org, confirm, allowBreaking = false }, deps, r
   // Publish exactly the folder the checks ran on.
   const cwd = dirname(res.shipDist);
   const comment = `component ${short(componentHead.out)}, builder repo ${short(repoHead.out)}`;
-  const r = prism(['components:publish', '--profile', profile, '--comment', comment, '--commitHash', componentHead.out, '--skip-on-signature-match', '--no-confirm'], { cwd }, deps);
-  if (!r.ok) return { code: 2, text: [...warnings, `publish failed: prism components:publish exited with an error: ${brief(r.stderr)}`, 'no record written'].join('\n') };
+  const r = prism(['components', 'publish', '--profile', profile, '--comment', comment, '--commit-hash', componentHead.out, '--skip-on-signature-match', '--yes'], { cwd }, deps);
+  if (!r.ok) return { code: 2, text: [...warnings, `publish failed: prism components publish exited with an error: ${brief(r.stderr)}`, 'no record written'].join('\n') };
 
   let live;
   try {
@@ -84,9 +84,9 @@ export function publish(config, { org, confirm, allowBreaking = false }, deps, r
     return { code: 2, text: [...warnings, `published, but reading the live version failed: ${e.message}`, `no record written; run: builder status ${config.key}`].join('\n') };
   }
   if (!live) return { code: 2, text: [...warnings, `published, but ${config.key} is not listed in org ${org}`, `no record written; run: builder status ${config.key}`].join('\n') };
-  // prism prints "Successfully submitted <label> (vN)!"; on a signature-match skip it prints no version.
-  const submitted = /Successfully submitted .*\(v(\d+)\)/.exec(r.stdout);
-  const version = submitted ? Number(submitted[1]) : live.version;
+  // prism returns { versionNumber, … }; a signature-match skip returns no version: take the live one.
+  const published = Number(parseJson(r.stdout)?.versionNumber);
+  const version = Number.isInteger(published) ? published : live.version;
   if (!live.signature) warnings.push('warning: the live signature does not match the staged package yet (still processing?)');
 
   const record = {

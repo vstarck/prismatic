@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFil
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { publish } from '../lib/publish.mjs';
-import { PRISM, liveVersion, prism } from '../lib/prism.mjs';
+import { PRISM_BIN, liveVersion, prism } from '../lib/prism.mjs';
 import { status } from '../lib/publish.mjs';
 
 // Built at runtime so the repo's secret scanner never sees a credential-shaped literal.
@@ -41,11 +41,11 @@ function fakeDeps({ dirtySource = '', dirtyOurs = '', tracked = true, pushed = '
       if (sub.startsWith('branch -r --contains')) return { status: 0, stdout: pushed, stderr: '' };
       return { status: 1, stdout: '', stderr: 'unexpected git call' };
     }
-    if (cmd === 'npx') {
-      const sub = args[2];
-      if (sub === 'components:publish') return publishResult ?? { status: 0, stdout: 'Successfully submitted Acme (v7)!', stderr: '' };
-      if (sub === 'components:list') return list ?? { status: 0, stdout: JSON.stringify([{ key: 'acme', public: false, versionNumber: 7, customerId: '' }, { key: 'acme-other', public: false, versionNumber: 99, customerId: '' }]), stderr: '' };
-      if (sub === 'components:signature') return { status: 0, stdout: 'sig123\n', stderr: '' };
+    if (cmd === process.execPath && args[0] === PRISM_BIN) {
+      const sub = args.slice(1, 3).join(' ');
+      if (sub === 'components publish') return publishResult ?? { status: 0, stdout: JSON.stringify({ componentId: 'c1', label: 'Acme', versionNumber: 7, available: true }), stderr: '' };
+      if (sub === 'components list') return list ?? { status: 0, stdout: JSON.stringify({ items: [{ key: 'acme', public: false, versionNumber: 7, customerId: '' }, { key: 'acme-other', public: false, versionNumber: 99, customerId: '' }], pageInfo: { hasNextPage: false } }), stderr: '' };
+      if (sub === 'components signature') return { status: 0, stdout: JSON.stringify({ signature: 'sig123' }), stderr: '' };
     }
     return { status: 1, stdout: '', stderr: 'unexpected call' };
   };
@@ -53,7 +53,7 @@ function fakeDeps({ dirtySource = '', dirtyOurs = '', tracked = true, pushed = '
   return { calls, spawn, runCheck, now: () => '2026-11-13T00:00:00.000Z' };
 }
 
-const prismCalls = (d, sub) => d.calls.filter((c) => c.cmd === 'npx' && (sub === undefined || c.args[2] === sub));
+const prismCalls = (d, sub) => d.calls.filter((c) => c.cmd === process.execPath && c.args[0] === PRISM_BIN && (sub === undefined || c.args.slice(1, 3).join(' ') === sub));
 
 test('publish: refuses without matching --confirm', () => {
   const { root, config } = setup();
@@ -115,7 +115,7 @@ test('publish: refuses breaking changes unless allowed', () => {
   const ok = fakeDeps({ surface: breaking });
   const r2 = publish(config, { org: 'dev', confirm: 'dev', allowBreaking: true }, ok, root);
   assert.equal(r2.code, 0, r2.text);
-  assert.equal(prismCalls(ok, 'components:publish').length, 1);
+  assert.equal(prismCalls(ok, 'components publish').length, 1);
   assert.equal(JSON.parse(readFileSync(join(dir, 'published', 'dev.json'), 'utf8')).version, 7);
 });
 
@@ -124,13 +124,15 @@ test('publish: prism args', () => {
   const d = fakeDeps();
   const r = publish(config, { org: 'dev', confirm: 'dev' }, d, root);
   assert.equal(r.code, 0, r.text);
-  const [call] = prismCalls(d, 'components:publish');
-  assert.deepEqual(call.args.slice(0, 3), ['-y', PRISM, 'components:publish']);
+  const [call] = prismCalls(d, 'components publish');
+  assert.deepEqual(call.args.slice(0, 3), [PRISM_BIN, 'components', 'publish']);
   const a = call.args;
   assert.equal(a[a.indexOf('--profile') + 1], 'acme-dev');
-  assert.equal(a[a.indexOf('--commitHash') + 1], COMPONENT_HEAD);
+  assert.equal(a[a.indexOf('--commit-hash') + 1], COMPONENT_HEAD);
   assert.ok(a.includes('--skip-on-signature-match'));
-  assert.ok(a.includes('--no-confirm'), 'publish must not prompt');
+  assert.ok(a.includes('--yes'), 'publish must not prompt');
+  assert.ok(!a.includes('--commitHash') && !a.includes('--no-confirm'), 'prism 10 flag names');
+  assert.ok(!a.includes('--read-only'), 'publish writes');
   const comment = a[a.indexOf('--comment') + 1];
   assert.ok(comment.includes(COMPONENT_HEAD.slice(0, 7)) && comment.includes(REPO_HEAD.slice(0, 7)));
   assert.ok(!comment.includes('\n'));
@@ -141,7 +143,7 @@ test('publish: prism args', () => {
 
 test('prism: refuses --include-source', () => {
   const d = fakeDeps();
-  assert.throws(() => prism(['components:publish', '--include-source'], { cwd: '/x' }, d), /include-source/);
+  assert.throws(() => prism(['components publish', '--include-source'], { cwd: '/x' }, d), /include-source/);
   assert.equal(prismCalls(d).length, 0);
 });
 
@@ -153,7 +155,7 @@ test('publish: prism failure writes no record', () => {
   assert.ok(!existsSync(join(dir, 'published', 'dev.json')));
   assert.ok(!r.text.includes(FAKE_TOKEN), 'token leaked into output');
   assert.match(r.text, /masked/);
-  assert.equal(prismCalls(d, 'components:list').length, 0);
+  assert.equal(prismCalls(d, 'components list').length, 0);
 });
 
 test('publish: success writes the record', () => {
@@ -178,12 +180,13 @@ test('liveVersion: components:list for the org profile, filtered to the key', ()
   const { config } = setup();
   const d = fakeDeps();
   assert.deepEqual(liveVersion(config, 'dev', d), { version: 7, signature: '' });
-  const [call] = prismCalls(d, 'components:list');
+  const [call] = prismCalls(d, 'components list');
   const a = call.args;
   assert.equal(a[a.indexOf('--profile') + 1], 'acme-dev');
-  assert.equal(a[a.indexOf('--output') + 1], 'json');
   assert.ok(a.includes('--extended'));
-  const none = fakeDeps({ list: { status: 0, stdout: '[]', stderr: '' } });
+  assert.ok(a.includes('--read-only'));
+  assert.ok(!a.includes('--output'), 'prism 11: --output is ignored in agent mode; --format json is set by prism()');
+  const none = fakeDeps({ list: { status: 0, stdout: JSON.stringify({ items: [], pageInfo: { hasNextPage: false } }), stderr: '' } });
   assert.equal(liveVersion(config, 'dev', none), null);
   const bad = fakeDeps({ list: { status: 1, stdout: '', stderr: `Bearer ${FAKE_TOKEN}` } });
   assert.throws(() => liveVersion(config, 'dev', bad), (e) => !e.message.includes(FAKE_TOKEN));
@@ -244,13 +247,16 @@ test('publish: refuses a component folder whose package.json git does not track 
 
 test('publish: version comes from prism publish output, components:list is the fallback', () => {
   const a = setup();
-  const d = fakeDeps({ publishResult: { status: 0, stdout: 'Successfully submitted Acme (v8)! The publish should finish processing shortly.\n', stderr: '' } });
+  const d = fakeDeps({ publishResult: { status: 0, stdout: JSON.stringify({ componentId: 'c1', label: 'Acme', versionNumber: 8, available: true }), stderr: '' } });
   assert.equal(publish(a.config, { org: 'dev', confirm: 'dev' }, d, a.root).code, 0);
   assert.equal(JSON.parse(readFileSync(join(a.dir, 'published', 'dev.json'), 'utf8')).version, 8);
-  const b = setup();
-  const skipped = fakeDeps({ publishResult: { status: 0, stdout: 'Package signatures match, skipping publish.\n', stderr: '' } });
-  assert.equal(publish(b.config, { org: 'dev', confirm: 'dev' }, skipped, b.root).code, 0);
-  assert.equal(JSON.parse(readFileSync(join(b.dir, 'published', 'dev.json'), 'utf8')).version, 7);
+  // A signature-match skip, or output that isn't the expected JSON: the version comes from components list.
+  for (const stdout of [JSON.stringify({ success: true, messages: ['Package signatures match, skipping publish.'] }), 'Package signatures match, skipping publish.\n']) {
+    const b = setup();
+    const skipped = fakeDeps({ publishResult: { status: 0, stdout, stderr: '' } });
+    assert.equal(publish(b.config, { org: 'dev', confirm: 'dev' }, skipped, b.root).code, 0);
+    assert.equal(JSON.parse(readFileSync(join(b.dir, 'published', 'dev.json'), 'utf8')).version, 7);
+  }
 });
 
 test('prism: personal values in stderr are masked', () => {
@@ -325,4 +331,39 @@ test('cli: status --org passes through; unknown org exits 2 on stderr', async ()
   const bad = await run(['status', 'acme', '--org', 'nope'], { ...fakeDeps(), repoRoot: root });
   assert.equal(bad.code, 2);
   assert.equal(bad.stream, 'stderr');
+});
+
+test('prism: runs the pinned local CLI on this Node, agent mode off, JSON output', () => {
+  const d = fakeDeps();
+  prism(['components', 'list'], { cwd: '/x' }, d);
+  const [call] = prismCalls(d);
+  assert.equal(call.cmd, process.execPath);
+  assert.ok(PRISM_BIN.endsWith(join('node_modules', '@prismatic-io', 'prism', 'lib', 'run.js')), PRISM_BIN);
+  const a = call.args;
+  assert.ok(a.includes('--no-agent'), 'prism 11 switches to agent output inside AI tools');
+  assert.equal(a[a.indexOf('--format') + 1], 'json');
+  assert.equal(call.opts.env.NO_COLOR, '1');
+});
+
+test('prism: the installed CLI is the exact version pinned in package.json', () => {
+  const root = join(import.meta.dirname, '..', '..', '..');
+  const pin = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).devDependencies['@prismatic-io/prism'];
+  assert.match(pin, /^\d+\.\d+\.\d+$/, 'pin an exact version: flags and output format change between releases');
+  const installed = JSON.parse(readFileSync(join(root, 'node_modules', '@prismatic-io', 'prism', 'package.json'), 'utf8')).version;
+  assert.equal(installed, pin);
+});
+
+test('liveVersion: refuses a list with more pages (a version could be missed)', () => {
+  const { config } = setup();
+  const d = fakeDeps({ list: { status: 0, stdout: JSON.stringify({ items: [{ key: 'acme', public: false, versionNumber: 7, customerId: '' }], pageInfo: { hasNextPage: true } }), stderr: '' } });
+  assert.throws(() => liveVersion(config, 'dev', d), /more than one page/);
+});
+
+test('liveVersion: signature is read-only and parsed from JSON', () => {
+  const { config } = setup();
+  const d = fakeDeps();
+  assert.deepEqual(liveVersion(config, 'dev', d, { cwd: '/x/ship' }), { version: 7, signature: 'sig123' });
+  const [call] = prismCalls(d, 'components signature');
+  assert.ok(call.args.includes('--read-only'));
+  assert.equal(call.opts.cwd, '/x/ship');
 });

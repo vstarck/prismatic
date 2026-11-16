@@ -22,17 +22,22 @@ npm run builder -- publish acme --org dev --confirm dev
 |---|---|---|
 | `check <key>` | Source scripts, staged build, every check. No Prismatic call | `.tmp/builder/<key>/` only |
 | `surface <key> [--org N]` | The shipped actions, data sources, triggers and connections, with input keys, types and required flags. With `--org N`: the diff against `published/<N>.json` (`+` added, `-` removed, `~` changed, `!` breaking; `no changes` when equal), exit 1 on a breaking change | `.tmp/builder/<key>/` only |
-| `status <key> [--org N]` | Per org (every org in `builder.json`, or only `N`): the record (version, component commit, date, signature) and the live version (`prism components:list`), flagged `MISMATCH` when the versions differ. No surface diff (use `surface --org`) and no live signature | nothing |
-| `publish <key> --org N --confirm N` | Runs `check`, then the surface diff, then `prism components:publish` | `components/<key>/published/<org>.json` |
+| `status <key> [--org N]` | Per org (every org in `builder.json`, or only `N`): the record (version, component commit, date, signature) and the live version (`prism components list`), flagged `MISMATCH` when the versions differ. No surface diff (use `surface --org`) and no live signature | nothing |
+| `publish <key> --org N --confirm N` | Runs `check`, then the surface diff, then `prism components publish` | `components/<key>/published/<org>.json` |
 
 Options: `--org N` (surface, status, publish), `--confirm N` and `--allow-breaking` (publish only; `--confirm` must
 equal `--org` and is the only way to publish), `--json` (all). An option a command does not take is a usage error (exit 2).
 Exit codes: `0` ok, `1` a check failed, `2` usage or internal error. Output is deterministic and never holds a
 secret or personal value: findings carry stage, rule, item, file and line only.
 
-`publish` is the only command that writes to Prismatic. It calls `npx -y @prismatic-io/prism@10.6.0 components:publish`
-with `--profile`, `--comment`, `--commitHash`, `--no-confirm` and `--skip-on-signature-match`. It never passes
-`--include-source`. Breaking surface changes stop it unless `--allow-breaking` is given.
+`publish` is the only command that writes to Prismatic. It calls `prism components publish` with `--profile`,
+`--comment`, `--commit-hash`, `--yes` and `--skip-on-signature-match`. It never passes `--include-source`. Breaking
+surface changes stop it unless `--allow-breaking` is given.
+
+prism is this repo's devDependency, pinned to an exact version (`package.json`; a test checks the installed copy
+matches), and runs on this repo's Node. Every call adds `--no-agent --format json`: prism 11 switches to an agent
+output format inside AI tools (it detects `CLAUDECODE`, `CODEX`, …) that ignores `--output`, so the builder would
+otherwise parse different output in a terminal and in an agent. Read commands add `--read-only`.
 
 Everything the builder generates goes to `.tmp/builder/<key>/` (git-ignored). The builder itself never writes into
 the component's source folder. The component's own toolchain, run by `check` (`npm run lint`, `typecheck`, `test`),

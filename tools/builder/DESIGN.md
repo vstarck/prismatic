@@ -45,7 +45,7 @@ path, orgs, surface, probes, hooks) lives in `components/<key>/`, next to the co
 - Agent rules (AGENTS.md): explicit human approval per org for any write. `--confirm` is that approval in tool form.
 - Component code may live in another repo (path set in `builder.json`) and pins its own Node version, which can
   differ from ours (26). The builder runs the component's scripts with the component's `.nvmrc`.
-- `prism` isn't installed globally: use `npx @prismatic-io/prism@<pinned>`. How publish works (read in the CLI source):
+- `prism` isn't installed globally: it's an exact-pinned devDependency of this repo (was `npx @prismatic-io/prism@10.6.0` until 2026-11-16; see README). How publish works (read in the CLI source):
   `docs/prismatic/low-code/connectors.md` → "What publish uploads". The upload is all of `dist/` plus metadata read
   from `dist/index.js`.
 - Prismatic: an org keeps every version, integrations stay pinned until someone changes them, and a component key is
@@ -97,7 +97,7 @@ Flags: `--json` everywhere. `publish` only: `--allow-breaking`.
    component folder (its repo), or uncommitted changes in `components/<key>/` (ours). A component commit that
    isn't pushed is a warning, not a refusal (my call). So a first publish needs a commit in the component's repo,
    which the maintainer makes or asks for. Runs
-   `prism components:publish` from the staging folder with `--profile`, `--comment`, `--commitHash`, `--no-confirm`,
+   `prism components publish` from the staging folder with `--profile`, `--comment`, `--commit-hash`, `--yes`,
    `--skip-on-signature-match`; never `--include-source`.
 6. **Record**: writes `published/<org>.json`: version, signature, date, **both commits** (the component repo's,
    which is also `--commitHash`, and ours, which holds the surface list and probes), and the surface with input
