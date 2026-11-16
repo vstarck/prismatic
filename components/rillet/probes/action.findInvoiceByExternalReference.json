@@ -1,0 +1,31 @@
+{
+  "connection": { "key": "rilletApiKey", "values": { "environment": "sandbox" } },
+  "cases": [
+    {
+      "name": "one invoice",
+      "expect": "success",
+      "inputs": { "externalReferenceType": "INVOICE_CUSTOM", "externalReferenceId": "INV-1001" },
+      "http": [
+        {
+          "method": "GET",
+          "url": "https://sandbox.api.rillet.com/invoices?external_reference_type=INVOICE_CUSTOM&external_reference_id=INV-1001&limit=2",
+          "status": 200,
+          "body": { "invoices": [{ "id": "inv_1", "invoice_number": "1001", "customer_name": "{{PII}}", "bill_to": { "email": "{{PII}}@example.test" } }] }
+        }
+      ]
+    },
+    {
+      "name": "api error echoes the request",
+      "expect": "error",
+      "inputs": { "externalReferenceType": "INVOICE_CUSTOM", "externalReferenceId": "INV-1001" },
+      "http": [
+        {
+          "method": "GET",
+          "url": "https://sandbox.api.rillet.com/invoices?external_reference_type=INVOICE_CUSTOM&external_reference_id=INV-1001&limit=2",
+          "status": 422,
+          "body": { "detail": "Unprocessable invoice for {{PII}}" }
+        }
+      ]
+    }
+  ]
+}
