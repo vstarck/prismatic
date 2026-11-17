@@ -1,11 +1,23 @@
 {
-  "version": 3,
-  "signature": "67f8b09fd71c2826b9386db6d8f17cd19b3ae47c",
-  "date": "2026-11-17T12:41:28.731Z",
-  "componentCommit": "ccd6549826d2a715c4ca7fb16aa8149996a3400e",
-  "repoCommit": "fd9a128b69761b0329fa1add1b296a11a6460693",
+  "version": 4,
+  "signature": "81bd308c7f849eb1c5c0fc62fb8026cabefa946c",
+  "date": "2026-11-17T12:56:38.322Z",
+  "componentCommit": "23034735995c1fbd556e932e4ce321816345d030",
+  "repoCommit": "2589deb5513dca5ee87166690bf502968cd3e487",
   "surface": {
     "actions": {
+      "createCustomer": {
+        "inputs": {
+          "connection": {
+            "type": "connection",
+            "required": true
+          },
+          "customer": {
+            "type": "code",
+            "required": true
+          }
+        }
+      },
       "findCustomerByExternalReference": {
         "inputs": {
           "connection": {
