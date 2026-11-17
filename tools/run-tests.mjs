@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Portable test runner for `npm test`: finds tools/**/*.test.mjs and passes the files to `node --test`.
+// Portable test runner for `npm test`: finds tools/**/*.test.mjs and integrations/**/*.test.mjs and passes the files to `node --test`.
 // Why not a glob: Node 20 doesn't expand globs in `node --test` ("Could not find '…/**/*.test.mjs'"),
 // and Node 22 rejects a directory argument. An explicit file list works on every supported version.
 // Extra args are forwarded, e.g. `npm test -- --test-name-pattern=secret`.
@@ -22,6 +22,7 @@ const walk = (dir) => {
   }
 };
 walk(toolsDir);
+walk(join(repo, 'integrations')); // code-step tests live next to their steps
 files.sort();
 
 if (!files.length) {

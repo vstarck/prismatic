@@ -1,7 +1,7 @@
 // Code step "Check Rillet Connection" (flow "Rillet Health Check", integration "DEV – Rillet").
 // Paste this whole file into the code step. Source of truth is this file; keep the designer copy in sync.
 //
-// Settings: from the "Validate Rillet Settings" step (../rillet/steps/validate-rillet-settings.cjs), which runs
+// Settings: from the "Validate Rillet Settings" step (steps/validate-rillet-settings.cjs), which runs
 // first and checks the three config vars. The key is read from configVars (RILLET_API_KEY); that step never
 // returns it.
 //

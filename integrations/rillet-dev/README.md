@@ -1,14 +1,15 @@
 # DEV – Rillet
 
 Dev-only integration where the Rillet flows are built and tried in the designer. Arc 0005.
+Scratchpad since the MVP (2026-11-17): the real integration is "Rillet" (`../rillet/`). Its DEV-only step files live in `steps/` here.
 Renamed from "DEV – Rillet Smoke Test" on 2026-11-09, when it grew past the connection check.
 
 | Flow | Steps (source of truth) |
 |---|---|
-| Rillet Health Check | `../rillet/steps/validate-rillet-settings.cjs`, then `check-rillet-connection.cjs` (this folder) |
-| Invoice (mock-driven) | `../rillet/steps/`: validate-rillet-settings, get-dummy-payload, get-payload, create-invoice |
-| Sync Account Rillet (mock-driven) | `../rillet/steps/`: validate-rillet-settings, get-dummy-account-input, build-customer, find-customer, create-customer, build-account-response |
-| Report Error (cross-flow) | `../rillet/steps/`: get-dummy-error, get-recipients, build-error-email, check-recipients; then SendGrid Send Email and Stop Execution "Return Report Error Response". **Sending is deliberately off for now** (decided 2026-11-10): the Stop step sits *before* Send Email, so no email goes out until it is moved after it |
+| Rillet Health Check | `steps/validate-rillet-settings.cjs`, then `check-rillet-connection.cjs` (this folder) |
+| Invoice (mock-driven) | `steps/`: validate-rillet-settings, get-dummy-payload, get-payload, create-invoice |
+| Sync Account Rillet (mock-driven) | `steps/`: validate-rillet-settings, get-dummy-account-input, build-customer, find-customer, create-customer, build-account-response |
+| Report Error (cross-flow) | `steps/get-dummy-error.cjs`, then `../rillet/steps/`: get-recipients, build-error-email, check-recipients; then SendGrid Send Email and Stop Execution "Return Report Error Response". **Sending is deliberately off for now** (decided 2026-11-10): the Stop step sits *before* Send Email, so no email goes out until it is moved after it |
 
 **Never deploy it to a real customer or the marketplace.** The rest of this page covers the health check.
 
@@ -20,7 +21,7 @@ Renamed from "DEV – Rillet Smoke Test" on 2026-11-09, when it grew past the co
 ```
 Flow "Rillet Health Check"   (Response type: Synchronous · Security type: Secured by Organization)
   ⚡ Universal Webhook trigger (response inputs left empty)
-  </> Code "Validate Rillet Settings"  → ../rillet/steps/validate-rillet-settings.cjs
+  </> Code "Validate Rillet Settings"  → steps/validate-rillet-settings.cjs
         checks the three config vars (https, Rillet host, key shape, sandbox key vs production, version 4)
         returns { baseUrl, apiVersion, environment }, never the key
   </> Code "Check Rillet Connection"  → check-rillet-connection.cjs
@@ -44,7 +45,7 @@ Config vars (page "Rillet", visibility **Organization**):
 ## Setup checklist
 
 1. Create a **separate Rillet sandbox key** for Prismatic (Rillet limits requests per key; it can be revoked on its own).
-2. Paste `../rillet/steps/validate-rillet-settings.cjs` and `check-rillet-connection.cjs` into their code steps,
+2. Paste `steps/validate-rillet-settings.cjs` and `check-rillet-connection.cjs` into their code steps,
    unchanged. These files are the source of truth.
 3. Set the flow to **Synchronous** and the security type to **Secured by Organization**; generate the org endpoint key.
 4. Test in the designer with the key entered in the test configuration, not as a default.
@@ -83,7 +84,7 @@ const cv = { RILLET_ENVIRONMENT: "Sandbox", RILLET_API_KEY: process.env.RILLET_A
   RILLET_API_VERSION: process.env.RILLET_API_VERSION };
 const run = (f, sr) => require(f)({ logger: console, configVars: cv }, sr).then((r) => r.data);
 (async () => {
-  const sr = { validateRilletSettings: { results: await run("./integrations/rillet/steps/validate-rillet-settings.cjs", {}) } };
+  const sr = { validateRilletSettings: { results: await run("./integrations/rillet-dev/steps/validate-rillet-settings.cjs", {}) } };
   console.log(await run("./integrations/rillet-dev/check-rillet-connection.cjs", sr));
 })()'
 ```
