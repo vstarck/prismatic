@@ -10,9 +10,15 @@ The DealHub Subskribe → Rillet integration. Arc 0005. What and why: `TARGET.md
 | Component | `rillet` v5 (private, `external/prismatic/components/rillet`) |
 | Endpoint configuration | **Instance and Flow Specific** (`flow_specific`): the router looks up each flow's own URL |
 | Flow security | **Secured by Customer (optional)** on every flow, as in Xero: the router posts with no `Api-Key` header and ignores errors, so a secured flow would fail silently (TARGET Q14) |
-| Status | MVP being built in the designer (happy paths, fixed mapping). Export: _not yet_ |
+| Status | MVP (happy paths, fixed mapping). Importable YAML: `rillet.yml`. Export: _not yet_ |
 
-**Build sheet:** the integration is built by hand in the designer from this page. Code steps: paste the whole file
+**Import:** `rillet.yml` is generated from this page and `steps/` by `node integrations/rillet/build-yaml.mjs --write`
+(never edit it by hand; `npm test` fails when it is stale). `prism integrations validate-yaml` passes on it (DEV,
+2026-11-17). Import it in the UI (YAML importer, as a **new** integration) or with `prism integrations import --path`.
+It pins `rillet` v5, `dealhub-billy` v5 and the org's scoped Billy connection (id copied from the Xero export), so it
+imports into DealHub DEV only.
+
+**Build sheet:** the tables below are what `rillet.yml` contains, and the manual fallback. Code steps: paste the whole file
 from `steps/`, unchanged (the files are the source of truth, tested with `npm test`). Step **names** must be exactly as
 written: they set the step ids the code reads (`Get Account Input` → `getAccountInput`).
 
