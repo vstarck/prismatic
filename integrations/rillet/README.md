@@ -1,0 +1,105 @@
+# Rillet (DealHub ⇄ Rillet)
+
+The DealHub Subskribe → Rillet integration. Arc 0005. What and why: `TARGET.md`, MVP spec
+`docs/superpowers/specs/2026-11-17-rillet-mvp-design.md`, reference types ADR 0009.
+
+| | |
+|---|---|
+| Name / category | "Rillet" / "Accounting & Finance" |
+| Org / stack | "DealHub - EU - Dev", `https://app.eu-west-2.prismatic.io` |
+| Component | `rillet` v5 (private, `external/prismatic/components/rillet`) |
+| Status | MVP being built in the designer (happy paths, fixed mapping). Export: _not yet_ |
+
+**Build sheet:** the integration is built by hand in the designer from this page. Code steps: paste the whole file
+from `steps/`, unchanged (the files are the source of truth, tested with `npm test`). Step **names** must be exactly as
+written: they set the step ids the code reads (`Get Account Input` → `getAccountInput`).
+
+## Config vars (page "Configuration")
+
+| Var | Type | Visibility | Default | Notes |
+|---|---|---|---|---|
+| Rillet Connection | connection, `rillet` → "Rillet API Key" (`rilletApiKey`) | customer | — | environment + API key |
+| External Reference Type | string | org | `dealhub` | customers only; must exist in the customer's Rillet org |
+| Rillet Subsidiary Id | string | customer | — | every invoice goes to this subsidiary |
+| Rillet Product Id | string | customer | — | every line uses this product |
+| Dealhub Billy Connection | connection, `dealhub-billy` | hidden, scoped, on no page | — | select the existing scoped var, as in Xero |
+
+## Flow "Create Account Rillet"
+
+Webhook trigger, **Response type: Synchronous** (Invoice Posted reads its result through Invoke Flow).
+
+| # | Step name | Component → action | Inputs |
+|---|---|---|---|
+| 1 | Create Account Rillet Trigger | webhook-triggers → Universal Webhook | defaults |
+| 2 | Get Account Input | code | `steps/get-account-input.cjs` |
+| 3 | Find Customer | rillet → Find Customer by External Reference | `connection` = cv Rillet Connection · `externalReferenceType` = cv External Reference Type · `externalReferenceId` = ref `getAccountInput.results.accountId` |
+| 4 | Customer Exists | branch → If Condition is Met | branch "Yes": `isTrue(ref findCustomer.results.found)`; else branch "Else" |
+| 4.Else.1 | Build Customer | code | `steps/build-customer.cjs` |
+| 4.Else.2 | Create Customer | rillet → Create Customer | `connection` = cv Rillet Connection · `customer` = ref `buildCustomer.results` |
+| 5 | Build Account Response | code | `steps/build-account-response.cjs` |
+| 6 | Send Account Callback | dealhub-billy → Dealhub Callback | `connectionInput` = cv Dealhub Billy Connection · `customerExternalId` = ref `getAccountInput.results.customerExternalId` · `entity` = `ACCOUNT` · `entityId` = ref `getAccountInput.results.accountId` · `entityData` = ref `buildAccountResponse.results.callback` · `debugInput` = `false`. **Step error handling: ignore** |
+| 7 | Return Account Response | stop-execution → Stop Execution | `statusCode` `200` · `contentType` `application/json` · `jsonBody` = ref `buildAccountResponse.results.response` |
+
+## Flow "Invoice Posted"
+
+Webhook trigger, asynchronous (the router reads the last step's result itself). Name must stay "Invoice Posted" (= `EventType`).
+
+| # | Step name | Component → action | Inputs |
+|---|---|---|---|
+| 1 | Invoice Posted Trigger | webhook-triggers → Universal Webhook | defaults |
+| 2 | Get Invoice Payload | code | `steps/get-invoice-payload.cjs` |
+| 3 | Sync Account | cross-flow → Invoke Flow | `flowName` = `Create Account Rillet` · `data` = ref `getInvoicePayload.results.accountFlowInput` |
+| 4 | Find Invoice | rillet → Find Invoice by External Reference | `connection` = cv Rillet Connection · `externalReferenceType` = `CUSTOMER_CUSTOM` · `externalReferenceId` = ref `getInvoicePayload.results.invoiceId` |
+| 5 | Invoice Exists | branch → If Condition is Met | branch "Yes": `isTrue(ref findInvoice.results.found)`; else branch "Else" |
+| 5.Else.1 | Build Invoice | code | `steps/build-invoice.cjs` |
+| 5.Else.2 | Create Invoice | rillet → Create Invoice | `connection` = cv Rillet Connection · `invoice` = ref `buildInvoice.results` · `idempotencyKey` empty |
+| 6 | Build Invoice Response | code | `steps/build-invoice-response.cjs` |
+| 7 | Return Invoice Response | stop-execution → Stop Execution | `statusCode` `200` · `contentType` `application/json` · `jsonBody` = ref `buildInvoiceResponse.results` |
+
+## Flow "Dealhub Callback"
+
+Cross-flow trigger. The router posts to this flow's webhook URL after every routed flow; the name is fixed by the router.
+
+| # | Step name | Component → action | Inputs |
+|---|---|---|---|
+| 1 | Dealhub Callback Trigger | cross-flow → Cross Flow Trigger | defaults |
+| 2 | Parse Callback | code | `steps/parse-callback.cjs` |
+| 3 | Dealhub Callback | dealhub-billy → Dealhub Callback | `connectionInput` = cv Dealhub Billy Connection · `customerExternalId` = ref `parseCallback.results.customerExternalId` · `entity` = ref `parseCallback.results.entity` · `entityId` = ref `parseCallback.results.id` · `entityData` = ref `parseCallback.results.payload` · `debugInput` = `false`. **Step error handling: ignore** |
+| 4 | Return Callback Response | stop-execution → Stop Execution | `statusCode` `200` · `contentType` `application/json` · `jsonBody` = ref `parseCallback.results.id` |
+
+## Mocked runs (designer test config)
+
+Test config: Rillet sandbox connection, `Rillet Subsidiary Id` `01a10f22-87ae-77a6-b339-e91fe501ab05`, `Rillet Product Id`
+`01a10f29-39f9-72e8-92b1-75b34d7338fc`. The Billy connection may stay empty: the callback steps fail and are ignored.
+
+Payloads, from `fixtures/invoice-posted.json` (invented data) with a run tag `N` so every run creates fresh records
+(Rillet keeps everything; re-use a tag to test "found, not created again"):
+
+```bash
+N=1   # change per run
+# Invoice Posted: the body the router posts
+jq --arg n "$N" '.entityId = "INV-ID-\($n)" | .account.id = "ACCT-\($n)" | .dataPayload.account.id = "ACCT-\($n)"
+  | .dataPayload.invoice.invoiceNumber = "INV-TEST-\($n)"
+  | .dataPayload.invoice.invoiceItems |= map(.id = "\(.id)-\($n)")' integrations/rillet/fixtures/invoice-posted.json
+# Create Account Rillet: the body Invoice Posted sends through Invoke Flow
+jq --arg n "$N" '.dataPayload as $p | {id: "ACCT-\($n)", encodedId: "ACCT-\($n)", account: ($p.account | .id = "ACCT-\($n)"),
+  billingContact: $p.invoice.billingContact, shippingContact: $p.invoice.shippingContact,
+  customerExternalId}' integrations/rillet/fixtures/invoice-posted.json
+```
+
+Dealhub Callback: the body the router posts:
+`{"payload": {"customerExternalId": "TENANT-0001", "status": "SUCCESS", "internalId": "<Rillet invoice id>", "externalId": "INV-TEST-1"}, "entityId": "INV-ID-1", "entity": "INVOICE", "flowName": "Invoice Posted", "status": "SUCCESS", "entityType": "invoice"}`
+
+To check after each run: Create Account returns `{ id, tranId: "ACCT-N" }`; Invoice Posted returns `{ id, tranId: "INV-TEST-N" }`,
+and **note the shape of `syncAccount.results`** (plain `{ id, tranId }` or wrapped in `data`: plan Review Focus 4).
+
+## Hand-off to DealHub (end-to-end test)
+
+DealHub publishes the integration in its marketplace and runs the end-to-end test. Before it:
+- **Only the Rillet instance live on the test customer.** The router sends each event to every live instance of the customer
+  whose `externalId` = `CustomerExternalId`, and each instance's callback overwrites DealHub's sync status.
+- The scoped **"Dealhub Billy Connection"** set for that customer (or every callback fails, silently: the steps ignore errors).
+- The **Rillet connection** (environment + key), **Rillet Subsidiary Id** and **Rillet Product Id** filled in.
+- The **`dealhub`** external reference type created in their Rillet org (Settings; slug `dealhub`). `CUSTOMER_CUSTOM` needs nothing.
+- Success = the invoice in Rillet, and DealHub shows SUCCESS with ERP ids on the invoice and on the account.
+- Their real Invoice Posted payload, sanitized, becomes our next fixture.

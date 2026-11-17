@@ -187,3 +187,4 @@ RFC 9457 `type`/`detail` in `erpSyncMessage`.
 - 2026-11-10: Open question 14 (flow endpoint security; the router sends no API key).
 - 2026-11-10: Open questions 10-13 added (product resolution, DealHub value lists, DealHub connection, dimensions) after reviewing the mapping config of NetSuite, Sage and Xero.
 - 2026-11-16: §4 idempotency corrected (query param on invoice proposals only, no header); find-before-create gap for held invoices (`DECISION NEEDED`).
+- 2026-11-17: MVP scoped (spec `docs/superpowers/specs/2026-11-17-rillet-mvp-design.md`): new integration "Rillet" with Invoice Posted, Create Account Rillet, Dealhub Callback; fixed mapping. Invoices/lines reference `CUSTOMER_CUSTOM`, customers `dealhub` (ADR 0009). Build sheet: `README.md`.
