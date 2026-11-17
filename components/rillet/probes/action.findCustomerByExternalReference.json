@@ -4,24 +4,24 @@
     {
       "name": "one customer",
       "expect": "success",
-      "inputs": { "externalReferenceType": "CUSTOMER_CUSTOM", "externalReferenceId": "ACME-1001" },
+      "inputs": { "externalReferenceType": "dealhub", "externalReferenceId": "ACME-1001" },
       "http": [
         {
           "method": "GET",
-          "url": "https://sandbox.api.rillet.com/customers?external_reference_type=CUSTOMER_CUSTOM&external_reference_id=ACME-1001&limit=2",
+          "url": "https://sandbox.api.rillet.com/customers?external_reference_type=dealhub&external_reference_id=ACME-1001&limit=2",
           "status": 200,
-          "body": { "customers": [{ "id": "cus_1", "name": "{{PII}}", "email": "{{PII}}@example.test" }] }
+          "body": { "customers": [{ "id": "0199e21a-14c2-7abc-9d3e-112233445566", "name": "{{PII}}", "email": "{{PII}}@example.test" }] }
         }
       ]
     },
     {
       "name": "api error echoes the request",
       "expect": "error",
-      "inputs": { "externalReferenceType": "CUSTOMER_CUSTOM", "externalReferenceId": "ACME-1001" },
+      "inputs": { "externalReferenceType": "dealhub", "externalReferenceId": "ACME-1001" },
       "http": [
         {
           "method": "GET",
-          "url": "https://sandbox.api.rillet.com/customers?external_reference_type=CUSTOMER_CUSTOM&external_reference_id=ACME-1001&limit=2",
+          "url": "https://sandbox.api.rillet.com/customers?external_reference_type=dealhub&external_reference_id=ACME-1001&limit=2",
           "status": 422,
           "body": { "detail": "Unprocessable customer {{PII}}" }
         }
