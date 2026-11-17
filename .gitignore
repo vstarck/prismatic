@@ -25,3 +25,9 @@ Thumbs.db
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Stuff
+stuff
+
+# External repos
+external
