@@ -261,7 +261,7 @@ Source: <https://prismatic.io/docs/configure-prismatic/integrations-multiple-reg
    `public: false`; `--output json` gave strings). Scripts that parse prism output: pass `--no-agent --format json`.
    prism 11 also maps old flag names (`--commitHash` → `--commit-hash`, `--no-confirm` → `--yes`) and needs
    Node ≥ 22.19. Source: `prism … --help` and `lib/run.js` of 11.4.0; live `components list` against a DEV org.
-7. **`validate-yaml`**: UNVERIFIED whether it validates locally or calls the API. It is read-only either way.
+7. **`validate-yaml`** calls the API: one GraphQL mutation `validateIntegrationSchema` that returns `isValid` and `errors`, and imports nothing. It needs `prism login` (or `--profile`) and passes `--read-only`. It checks the schema; whether it also checks component versions, action keys or scoped config var ids is UNVERIFIED. Source: `--print-requests` run against DealHub DEV, 2026-11-17.
 8. The `prism --help` output on the overview page shows version 7.6.4, but the install command pins
    `@11`. The help sample is outdated: it lacks `profiles`, `graphql` and `workflows`.
 9. Updating instances after publish: the multi-region page points to the `updateInstance` GraphQL

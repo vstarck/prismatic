@@ -133,6 +133,12 @@ Consequence: **renaming a step breaks every reference to it** unless the referen
 Behavior, limits and UI concepts (not YAML keys) are condensed in [`low-code/`](low-code/README.md).
 The docs give UI **labels**, never YAML keys, so this file stays the authority for keys.
 
+### YAML version (verified)
+Prismatic parses **YAML 1.1**: an unquoted `Yes`, `No`, `On` or `Off` becomes a boolean. A branch named `Yes` written bare
+failed `validate-yaml` with `name: 'True' is not a str`. Exports quote such names (`name: "True"`). Generators using the
+`yaml` package must pass `version: '1.1'` (its default 1.2 leaves `Yes` bare). Source: `integrations/rillet/build-yaml.mjs`,
+`validate-yaml` against DealHub DEV, 2026-11-17.
+
 ## Unknown / open questions
 
 - Config var placeholders inside `template` inputs.
