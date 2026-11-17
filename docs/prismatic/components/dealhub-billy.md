@@ -66,5 +66,5 @@ _Hand-written. Add behavior, gotchas and decisions here, with sources._
   (`docs/apps/dealhub-billy.md`). Signs every request with HMAC.
 - `entity`: `ACCOUNT`, `INVOICE`, `ACCOUNT_CONTACT` seen. `entityData`: `{ customerExternalId, status, internalId, externalId, message }`
   (Xero "Create Account Xero" `buildCallbackPayload`, 2026-11-17).
-- Xero sets `debugInput: "true"`. The Rillet integration sets `"false"`: debug output would log callback bodies with
-  customer data (MVP plan, 2026-11-17). Whether `debugInput` logs bodies is UNVERIFIED (check the component source).
+- Xero sets `debugInput: "true"`. The Rillet integration sets `"false"`: `debugInput` becomes Spectral's `createClient({ debug })`
+  (`dealhub-billing/src/client.ts`), which logs request and response bodies, i.e. callback data, into Prismatic's logs.
