@@ -42,7 +42,7 @@ drive the rest of the PRD (mapping wizard, resync, payments, errors).
 | Subskribe dates are **Unix timestamps** (seconds), not date strings. The sample's period ends at the same time of day as it starts (looks exclusive) | `stuff/invoice-event.json` |
 | Tax looked counted twice on a sandbox invoice that had both invoice- and item-level `tax_amount` | log 2026-11-16 |
 | No idempotency on customer/invoice create (only approval proposals): find by external reference first | TARGET §4 |
-| One org-wide external reference type, slug `dealhub`, for accounts, invoices and lines. It must exist before use (an unknown type makes a find return "not found") | facts; `docs/apps/rillet.md` |
+| Customers: org-wide type `dealhub` (must exist before use; an unknown type makes a find return "not found"). **Invoices and lines: exactly one reference of type `CUSTOMER_CUSTOM`** (Rillet rejects other types and a second reference on `REVENUE_RECOGNITION_ONLY` invoices; amended 2026-11-17) | ADR 0009 |
 | The `rillet` component lives only in DealHub's DEV org, so the integration is built there | `components/rillet/published/dev.json` |
 | Sandbox writes are approved per action. Create Customer: approved. **Create Invoice: needs approval** | facts |
 
@@ -64,7 +64,7 @@ Account flow wiring (my call, from the constraints above):
 1. Get Payload: `body.data` → `{ dataPayload, account, entityId, entity, customerExternalId }`. Returns the invoice, the account, the DealHub ids.
 2. Invoke Flow → account flow, with `{ id: account.id, encodedId: account.id, account, billingContact, shippingContact, customerExternalId }`
    (the shape Xero's `buildCreateAccountPayload` sends). Takes the Rillet customer id from its result.
-3. Find Invoice by External Reference (`dealhub`, DealHub invoice id). Found → skip to 6 with that invoice.
+3. Find Invoice by External Reference (`CUSTOMER_CUSTOM`, DealHub invoice id; ADR 0009). Found → skip to 6 with that invoice.
 4. Build Invoice (code): the request body below.
 5. Create Invoice (component, new).
 6. Build Invoice Response (code) → Stop Execution **"Return Invoice Response"**: `{ id: <Rillet invoice id>, tranId: <DealHub invoice number> }`.
@@ -105,7 +105,7 @@ Invoice (`POST /invoices`, `scope: REVENUE_RECOGNITION_ONLY`):
 | `subsidiary_id` | config var (one subsidiary for every invoice) |
 | `invoice_number` | `invoice.invoiceNumber` |
 | `invoice_date` / `due_date` | `invoice.invoiceDate` / `invoice.dueDate`: Unix seconds → UTC date (my call; timezone UNVERIFIED) |
-| `external_references` | `[{ type: <ref type>, id: entityId }]` |
+| `external_references` | `[{ type: "CUSTOMER_CUSTOM", id: entityId }]` (ADR 0009) |
 | `tax_amount` | **not sent** (line level only; avoids the suspected double count) |
 | item `product_id` | config var (one product for every line) |
 | item `description` | the charge's `displayName`/`name` from `dataPayload.plans`, else the line number |
@@ -113,7 +113,7 @@ Invoice (`POST /invoices`, `scope: REVENUE_RECOGNITION_ONLY`):
 | item `total_amount` | `{ amount: String(amount), currency: invoice.currency }`; `amount` is the post-discount line amount, ex tax (UNVERIFIED: check against `listAmount`/`discountAmount` on a real payload) |
 | item `tax_amount` | `{ amount: String(taxAmount), currency: invoice.currency }` |
 | item `revenue.period` | `periodStartDate` → `periodEndDate` − 1 day, as UTC dates (my call: treat DealHub's end as exclusive, Rillet's as inclusive; check on the end-to-end run) |
-| item `external_references` | `[{ type: <ref type>, id: invoiceItems[].id }]` |
+| item `external_references` | `[{ type: "CUSTOMER_CUSTOM", id: invoiceItems[].id }]` (ADR 0009) |
 
 Date formats Rillet expects are taken from the OpenAPI schemas during planning.
 
@@ -122,7 +122,7 @@ Date formats Rillet expects are taken from the OpenAPI schemas during planning.
 |---|---|---|---|
 | Rillet Connection | connection (`rillet` component) | customer | TARGET §7 decision still open; customer-level for the MVP |
 | Dealhub Billy Connection | connection (`dealhub-billy`) | hidden, scoped | as in Xero |
-| External Reference Type | string, default `dealhub` | org | fixed default; types are created in Rillet by hand for the MVP |
+| External Reference Type | string, default `dealhub` | org | customers only; created in Rillet by hand for the MVP. Invoices use the constant `CUSTOMER_CUSTOM` (ADR 0009) |
 | Rillet Subsidiary Id | string | customer | one subsidiary for all invoices |
 | Rillet Product Id | string | customer | one product for all lines |
 

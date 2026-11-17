@@ -66,6 +66,11 @@ All from the spec. Lists take `limit` and `cursor`. `sort_by` sorts **descending
   them, and there is no list endpoint.
 - Once created, a type **can't be edited or deleted** by a regular user in the UI (maintainer, sandbox, 2026-11-16), nor through
   the API. Whether an admin can delete one is UNVERIFIED (asked). Sandbox types: `dealhub` ("DealHub"), `external_id` ("External ID").
+- **`REVENUE_RECOGNITION_ONLY` invoices restrict the type (observed, sandbox, 2026-11-17; not in the spec):** the invoice
+  and every item need **exactly one** reference of a type Rillet accepts for integrations: TABS, SPHERE, TRABA, SEQUENCE,
+  MAXIO, HYPERLINE, SOLVIMON, NEXTCLERK, ORB, CIN7, HOTGLUE, CUSTOMER_HISTORICAL, CUSTOMER_CUSTOM. Any other type: 400
+  `ExternalReferenceRequired`; a second reference next to it: 400 `MultipleExternalReferencesOfRestrictedTypeNotAllowed`.
+  `CUSTOMER_CUSTOM` is stored as `Customer_Custom` and found with either case. We use `CUSTOMER_CUSTOM` (ADR 0009).
 - **Search matching (observed, sandbox, 2026-11-16, customer tagged `dealhub` = `TEST-1` in the UI):** the record returns
   `external_references: [{ type: "dealhub", id: "TEST-1" }]` (the slug, not the label). `external_reference_type` matches
   **case-insensitively** (`DealHub`, `DEALHUB` found it, despite the spec's "case-sensitive" slug); `external_reference_id`

@@ -23,8 +23,8 @@ builder on prism 11.4.0 (our repo, Node 26); Prismatic low-code designer.
 - Rillet invoice: `scope: "REVENUE_RECOGNITION_ONLY"`; **no invoice-level `tax_amount`**; amounts are
   `{ amount: "<string rounded to the currency's decimals>", currency: invoice.currency }`; dates `YYYY-MM-DD` from Unix
   seconds **in UTC**; service period end = `periodEndDate − 86400 s`.
-- One external reference type for account, invoice and lines: config var `External Reference Type`, default `dealhub`.
-  Ids: account → `account.id`, invoice → `entityId`, line → `invoiceItems[].id`.
+- External references (ADR 0009, amended 2026-11-17): customers → config var `External Reference Type` (default `dealhub`),
+  id `account.id`; invoice and each line → exactly one `{ type: "CUSTOMER_CUSTOM", id }` (constant), ids `entityId` / `invoiceItems[].id`.
 - ACCOUNT callback: `entity: "ACCOUNT"`, `entityId: account.id`,
   `{ customerExternalId, status: "SUCCESS", internalId: <Rillet customer id>, externalId: account.id, message }`.
 - Code steps: one self-contained file each (pasted whole into the designer, no `require` of our files),
@@ -189,7 +189,7 @@ builder on prism 11.4.0 (our repo, Node 26); Prismatic low-code designer.
 - [ ] **Step 1: Failing tests** (`invoice.test.mjs`):
   - `getInvoicePayload builds the account flow input` → `accountFlowInput.id === "ACCT-0001"`, `charges["CHRG-1"] === "Enterprise Plan"`
   - `buildInvoice maps the fixture` → `scope: "REVENUE_RECOGNITION_ONLY"`, `customer_id: "CUS-1"`, `subsidiary_id: "SUB-1"`,
-    `invoice_date: "2026-11-06"`, `external_references: [{ type: "dealhub", id: "INV-ID-0001" }]`, no top-level `tax_amount`,
+    `invoice_date: "2026-11-06"`, `external_references: [{ type: "CUSTOMER_CUSTOM", id: "INV-ID-0001" }]`, no top-level `tax_amount`, item 1 `external_references: [{ type: "CUSTOMER_CUSTOM", id: "LINE-1" }]`,
     item 1 `{ product_id: "PROD-1", description: "Enterprise Plan", total_amount: { amount: "1200.00", currency: "USD" }, tax_amount: { amount: "103.95", currency: "USD" }, revenue: { period: { start: "2026-11-06", end: "2027-11-05" } } }`,
     item 2 `description: "Line 2"`, `total_amount.amount === "0.30"`, no `revenue`
   - `buildInvoice rounds per currency` (JPY, amount 1234.6 → `"1235"`)
