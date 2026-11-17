@@ -1,0 +1,119 @@
+# DealHub Billy (Subskribe) ⇄ ERP contract
+
+> **Source:** DealHub's own Prismatic repo, cloned read-only into `external/prismatic` (git-ignored; branch
+> `DealHub`, `a3be880`, read 2026-11-12). Reverse-engineered from the `dealhub-billing/` component source and the
+> exports `integrations/subskribe generic router/…` and `integrations/netsuite subskribe/ns-billy-export.yml`
+> (Version 40, last changed 2026-10-21). This is the platform new integrations use (Rillet included, TARGET Q12).
+> `dealhub.md` describes the **old** platform (Generic Router + `dealhub-billing`).
+
+## Repo layout (`external/prismatic`)
+
+| Path | What it is |
+|---|---|
+| `dealhub-billing/` | Source of the private component **`dealhub-billy`** (folder name is historical). Spectral 9.0.4, TypeScript, `package.json` version 0.0.1 |
+| `integrations/<name>/*.yml` | One export per integration, committed per ticket (`DEV-xxxxx: …`). NetSuite has 5 variants: `netsuite subskribe` (Billy, current), `netsuite` (Billy, older), `netsuite v1` (old platform, current), `netsuite old`, `netsuite_obsolete` |
+| `integrations/*/source/flows/…` | Loose JS copies of some code steps (QuickBooks, Stripe, HubSpot, NetSuite obsolete). Not used by the exports |
+
+Other integrations there: Xero (+ webhooks), QuickBooks (+ native, webhooks), Sage, Stripe, HubSpot (+ native),
+Infraspeak, custom events (+ router), Generic Router (old platform), Subskribe Generic Router.
+
+## Component `dealhub-billy`
+
+- **Connection** `billingToken` ("DealHub Billy Connection."): `baseUrl`, `secretKey`, `tenantId`. `tenantId` is
+  declared but no action or data source reads it.
+- **Auth to DealHub = HMAC, not a bearer token.** Every request carries
+  `X-Prismatic-Timestamp` (Unix seconds) and `X-Prismatic-Signature` = hex HMAC-SHA256(`secretKey`,
+  `timestamp + "." + JSON.stringify(body)`); an empty body signs `timestamp + "."`. Source: `src/client.ts`,
+  `src/util/hmac.ts` (commits DEV-45914, DEV-46564).
+- **Actions**
+
+  | Action | Request | Notes |
+  |---|---|---|
+  | `dealhubCallback` | `PATCH /prismatic/callback/{entity}/{entityId}`, body = `entityData` | `customerExternalId` input is required but unused. It signs twice (client wrapper + explicit headers, same values) |
+  | `getAccount` | `GET /account?extId={extId}` | Returns the old-style `ResultObjects[]` envelope (`src/types/models/account.ts`) |
+  | `createPayment` | `POST /createPaymentErp`, body = `paymentData` | Example fields: `AccountId`, `PaymentToken`, `Amount`, `DueDate`, `Currency`, `bi_InvoiceID`, `Status` |
+
+- **Data sources** (all `GET /prismatic/schema?entity=…`, HMAC-signed):
+  `entitySchemaJsonFormDataSource` (Entity = INVOICE | ACCOUNT | PAYMENT → array of `{billingField, externalField}`),
+  `entitySchemaPicklistDataSource` (same fields as a picklist), `invoiceLinesSchemaDataSource`
+  (`InvoiceLines.items.properties` → `{billingField, netsuiteField}`). On a fetch error they log and return an
+  empty enum, so a misconfigured connection shows an empty dropdown, not an error.
+  Xero does not use them: it calls `/prismatic/schema?object=…&tenantId=…` from its own code, unsigned.
+
+## Two components, one folder (history)
+
+The `dealhub-billing/` folder has published two different components over time (`src/index.ts` key):
+
+| Key | Auth | Where it lives | Used by (DEV org) |
+|---|---|---|---|
+| `dealhub-billing` (old platform) | `AppKey` + `AccessToken` headers | branch `dealhub-billing-component` (forked at `76f475e`, 2026-02-04; adds unmerged allowance, tenant-hierarchy and flat-price actions) | NetSuite v1, Sage, one Xero step (v15/16/21) |
+| `dealhub-billy` (Subskribe) | HMAC | branch `DealHub` (renamed via `dealhub-billing-v2`, 2026-03/04) | Xero, NetSuite Subskribe (v5) |
+
+`DealHub` is the main line (`master` stopped at 2025-04-16). The Jest tests on `DealHub` still build the old
+connection (`userName`/`appKey`/`accessToken`) and are live HTTP tests, so they fail on `validateConnection` (no
+`secretKey`). Nothing links a published version to a commit.
+
+## Subskribe Generic Router (`subskribe-generic-router-export.yml`, 1 flow, 33 steps)
+
+```
+Subskribe ──POST (HMAC)──▶ Subskribe Generic Router
+   1. hash/hmacWebhookTrigger: sha256, header X-Prismatic-Signature, secret typed into the trigger
+   2. listCustomers(externalId = CustomerExternalId) → live instances of that customer
+   3. if an instance is named "Webhooks": POST {payload, event} to its "Notify Event" flow
+   4. for EACH live instance:
+        EventType set → find the flow whose name == EventType
+            found:  POST getPayload → that flow (no auth header, onError: ignore)
+                    sleep 100 s → GraphQL executionResult → last step (latest endedAt) → download results (msgpack)
+                    POST callback payload → the instance's "Dealhub Callback" flow
+            not found: POST the raw body to the instance's FIRST flow   (⚠ any flow)
+        EventType missing: POST the raw body to the instance's FIRST flow  (⚠ any flow)
+```
+
+⚠ **DEV differs:** the router exported from DealHub DEV (`examples/dealhub-dev/subskribe-generic-router-export.yml`) uses a plain `webhook-triggers` trigger, not the HMAC one, so the repo and DEV are out of sync on auth.
+
+**Raw event** (`body.data`): `EventType` (= target **flow name**), `Payload` (object, must contain `account`),
+`Id` (DealHub entity id), `Object` (entity type), `CustomerExternalId`.
+
+**What the integration flow receives** (`body.data`): `{ dataPayload, account, entityId, entity, customerExternalId }`
+- `dataPayload` = Subskribe's `Payload`. In NetSuite Subskribe's Invoice Posted it holds `invoice`, `account`,
+  `entity` (the selling entity, used for the subsidiary) and **`accountSyncData`** (`erpInternalId`, `erpExtId`, …:
+  what DealHub stored from earlier callbacks).
+- ⚠ `entity` at the top level is the **object type** (`Object`), not the selling entity.
+
+**What the router reads back:** the results of the flow's last-finishing step. If the execution has an `error`
+→ FAILURE with that message. Otherwise SUCCESS with `internalId: results.id`, `externalId: results.tranId`
+(NetSuite names). `entityType` = `"account"` if the last step's **name** contains "account", else `"invoice"`.
+
+**Callback payload** posted to the "Dealhub Callback" flow:
+`{ payload: { customerExternalId, status, message | internalId, externalId }, entityId, entity, flowName, status, entityType }`.
+That flow (cross-flow trigger, reached through its webhook URL) cleans the error message (NetSuite
+`o:errorDetails`), sets `erpSyncMessage = "<flow> execution FAILED, message: …"` on failure, and calls
+`dealhubCallback(entity, entityId, payload)`.
+
+Compared with the old platform (`dealhub.md`): same "EventType = flow name" coupling, but no "Integration Router"
+middle flow (the router calls entity flows directly), a 100 s sleep instead of 40 s, and callback fields renamed
+(`status/internalId/externalId/message` instead of `erpSyncStatus/erpInternalId/erpExtId/erpSyncMessage`).
+
+## Account flow (NetSuite Subskribe "Create Customer Account NS", synchronous)
+
+- Called two ways:
+  1. Directly (it's a webhook flow). Body: `customerExternalId`, `account`, `billingContact`, `shippingContact`,
+     `entity`, `encodedId`, `id`.
+  2. From Invoice Posted via Invoke Flow, when the account isn't in NetSuite yet. Body:
+     `{ id, encodedId, account, customerExternalId }` (no contacts, no entity).
+  UNVERIFIED: whether Subskribe ever sends an account event through the router.
+- Maps `account` fields with the "Account Field Mapping" JSON form. `customFields.<Name>` resolves against
+  `account.customFields`, an object of `{name, value}`. `subsidiary` takes its value from `entity`.
+- It calls `dealhubCallback` itself (`entity: "ACCOUNT"`, `entityId: encodedId`,
+  `{customerExternalId, status: "SUCCESS", internalId, externalId, message}`), then returns the NetSuite id
+  from a Stop Execution step.
+- Invoice Posted finds the account by `accountSyncData.erpInternalId` first, then by the configured validation
+  field ("Account Validation Field Billing/NetSuite"; `crmId` is read from `account`). It sends an ACCOUNT callback
+  when NetSuite has the account but DealHub lacks `erpInternalId`/`erpExtId`.
+
+## Error emails (DEV-51250, NetSuite Subskribe and Xero)
+
+- "Report Error" = Get Recipients → Build Email → SendGrid. Subject: `[<Tenant Name>] <object> <id> failed to sync to <ERP> - <code>`.
+- NetSuite Subskribe declares a **"Tenant Name"** string var (Error Reporting page). Xero reads it but doesn't declare it.
+- ⚠ Get Recipients is `support.concat(client)`: no separator. With the shipped defaults (5 support addresses,
+  client `"[]"`), the last support address becomes `…[]`. Same code in both.

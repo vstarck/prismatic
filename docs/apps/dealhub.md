@@ -1,5 +1,8 @@
 # DealHub ⇄ ERP contract (as implemented in our integrations)
 
+> **Old platform.** New integrations (Rillet) use Subskribe / Billy: see `dealhub-billy.md`, which is read from
+> DealHub's own repo.
+
 > **Reverse-engineered** from the sandbox exports `examples/dacodes-stm/netsuite-v1.yaml` and
 > `examples/dacodes-stm/generic-router-export.yml` (2026-10-30, via `tools/iview`). It describes what our existing DealHub ↔ NetSuite integration **does**, not DealHub's
 > official API. Confirm against DealHub docs, and against real payload samples, before relying on details.

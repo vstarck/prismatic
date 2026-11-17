@@ -15,7 +15,8 @@ Session notes go in `memory/`, and planned work goes in `arc/`.
 - [sources.md](prismatic/sources.md): links to the official docs, including the agent-friendly versions
 
 ### Third-party systems
-- [apps/rillet.md](apps/rillet.md): Rillet ERP API (auth, limits, webhooks, entities), with sources
+- [apps/rillet.md](apps/rillet.md): Rillet ERP API (auth, limits, idempotency, endpoints, invoices, payments, webhooks), with sources
+- [apps/rillet/](apps/rillet/README.md): Rillet's OpenAPI spec (v4.0). Query it with `jq`, never read it whole
 - [apps/dealhub.md](apps/dealhub.md): the DealHub ⇄ ERP contract as implemented in our NetSuite integration
 
 ### Templates

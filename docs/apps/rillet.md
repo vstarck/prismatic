@@ -1,8 +1,10 @@
 # Rillet API notes
 
-> Researched 2026-10-30 from Rillet's official API docs (sources inline). Third-party summaries disagreed
-> on some numbers (see *Discrepancies*). **Official docs win.** Agent-friendly docs:
-> <https://docs.api.rillet.com/llms.txt> (append `.md` to any docs URL).
+> Sources: Rillet's official docs (<https://docs.api.rillet.com/llms.txt>; append `.md` to any docs URL) and the
+> **OpenAPI spec committed in [`rillet/openapi.json`](rillet/openapi.json)** (v4.0, fetched 2026-11-02; how to query
+> it: [`rillet/README.md`](rillet/README.md)). "Spec" below means that file. Where the guides and the spec disagree,
+> see *Discrepancies*: neither wins until a sandbox call settles it.
+> Researched 2026-10-30, re-checked against the spec 2026-11-02.
 
 Rillet is an AI-native ERP / accounting system with revenue recognition, contracts, invoicing and AR.
 **No built-in Prismatic connector exists** (checked the October 2026 Prismatic connector catalog), so we use
@@ -13,37 +15,132 @@ HTTP component steps or code steps (`fetch` is built in), or build a custom conn
 | Topic | Fact | Source |
 |---|---|---|
 | Auth | API key as `Authorization: Bearer <key>`. **API access must be enabled by the Rillet team**, then keys are created in Organization Settings → API Access | [Getting started](https://docs.api.rillet.com/docs/getting-started) |
-| Base URLs | Production `https://api.rillet.com`, sandbox `https://sandbox.api.rillet.com` | Getting started |
-| Versioning | `X-Rillet-API-Version: <n>` header (example `3`). The default without a header **was announced to switch from v1 to "latest" on 2026-08-01**. **Always send the header explicitly.** | Getting started |
-| Rate limits | Per API key, rolling 1 min: **600 req/min in production, 100 req/min in sandbox**. HTTP 429 above that | Getting started |
+| Key check | `GET /api-key` confirms the key and returns organization context. Rillet suggests it "to distinguish invalid keys from broader connectivity failures": use it for *Test connection*. **Observed (sandbox, 2026-11-04): `200` with an empty body, `401` for a bad key.** So test the status code, not the body. `GET /organizations/self` also exists | Spec; sandbox call |
+| Base URLs | Production `https://api.rillet.com`, sandbox `https://sandbox.api.rillet.com` | Getting started; spec `servers` |
+| Versioning | Header `X-Rillet-API-Version`, integer. **Current: `4`** (spec `info.version: v4.0`, `x-readme` header value `"4"`). **Always send `4` explicitly**: the default without a header is unclear (see *Discrepancies*) | Spec; Getting started |
+| Rate limits | Per API key, rolling 1 min: **600 req/min in production, 100 req/min in sandbox**. HTTP 429 above that. No `Retry-After` behaviour documented, and a normal `200` carries **no rate-limit headers** (observed 2026-11-04), so a client can't see how close it is | Getting started; sandbox call |
 | Pagination | Keyset, for every list endpoint: `cursor` + `limit` (default 25, max 100). Cursors are valid for **2 h** | Getting started |
-| Idempotency | `Idempotency-Key` header on **POST** (ignored on other methods). Responses are kept 24 h. A concurrent duplicate gets `409 Conflict` | Getting started |
+| Idempotency | **Weaker than the guide says.** See [Idempotency](#idempotency) | Spec; Getting started |
 | Errors | RFC 9457 problem details (`type`, `title`, `status`, `detail`) for some 4xx | Getting started |
 | MCP | Rillet runs a remote MCP server (useful for exploring sandbox data with an agent) | [MCP](https://docs.api.rillet.com/docs/mcp) |
 
-## Entities (API groups relevant to CRM/ERP sync)
+## Idempotency
 
-Customers (+ metadata, customer families), **Contracts** (create/amend/end, invoice-schedule preview,
-milestones; draft contracts), Contract item usage records, **Invoices** (create/update/delete, sent status,
-taxes, documents, metadata), **Invoice payments**, **Credit memos** (create/update, apply/unapply),
-Products (bundles), Subsidiaries, Tax rates, Fields (custom fields), Metadata definitions, External reference
-types, Journal entries, Reports. Full list: [llms.txt](https://docs.api.rillet.com/llms.txt).
+- **Guide:** an `Idempotency-Key` header on every POST, responses kept 24 h, a concurrent duplicate gets `409`
+  ([Getting started](https://docs.api.rillet.com/docs/getting-started)).
+- **Spec:** no `Idempotency-Key` header is defined anywhere. Only `POST /invoices` and `POST /contracts` take an
+  `idempotency_key` **query** parameter (uuid). On invoices it is described as: *"Stable key for retries of an approval
+  proposal. Ignored when approvals are disabled or the invoice belongs to a contract. Use a new key for a distinct
+  proposal."*
+- `POST /customers` and `POST /invoices/{invoice_id}/payments` have no idempotency parameter in the spec.
+- **Until a sandbox test shows the header works, treat every create as non-idempotent.** For customers and invoices,
+  search by external reference before creating. Payments have no external reference (see below), so nothing on
+  Rillet's side dedups them.
 
-- **Metadata** on customers, invoices, contracts and more (get/update/patch/bulk). This is the likely place to store the
-  DealHub ids (UNVERIFIED until we read the endpoint schema).
-- **External Reference Types** (create endpoint exists). This may be the intended mechanism for foreign ids (UNVERIFIED).
+## Endpoints for a billing → Rillet sync
+
+All from the spec. Lists take `limit` and `cursor`. `sort_by` sorts **descending**.
+
+| Object | Endpoints | Notes |
+|---|---|---|
+| External reference types | `POST /external-reference-types` | Create-or-get: returns `200` unchanged if the `slug` exists, `201` if created. Body `slug` (1–100 chars, no whitespace, case-sensitive) and `name` (3–100 chars). Reserved names are rejected. **No list endpoint** |
+| Subsidiaries | `GET /subsidiaries` | |
+| Products | `GET /products` (`status`, `currency`, `type`), `POST /products` | No SKU filter |
+| Customers | `GET /customers` (`search` = by name, `external_reference_type` + `external_reference_id` (both or neither), `updated.gt`, `sort_by` created\|updated); `POST /customers`; `GET`/`PUT`/`DELETE /customers/{customer_id}`; `GET`/`PUT`/`PATCH /customers/{customer_id}/metadata`; `POST /customers/metadata/bulk` | **No `PATCH` on the customer itself** |
+| Invoices | `GET /invoices` (`customer_id`, `subsidiary_id`, `status`, `overdue`, `updated.gt`, `external_reference_type` + `external_reference_id`); `POST /invoices`; `GET`/`PUT`/`DELETE /invoices/{invoice_id}`; `GET`/`PUT`/`PATCH /invoices/{invoice_id}/metadata` | |
+| Invoice creation proposals | `GET /invoices/creation-proposals/{invoice_id}` | See [Approval workflow](#approval-workflow) |
+| Payments on one invoice | `GET`/`POST /invoices/{invoice_id}/payments`; `PUT`/`DELETE /invoices/{invoice_id}/payments/{payment_id}` | |
+| Payments, whole org | `GET /invoice-payments` (`updated.gt`, `sort_by` created\|updated) | |
+
+## External references
+
+- Schema `ExternalReference`: `type` (an external reference type `slug`) and `id` required, `url` optional.
+- Carried by customers (`CustomerRequest.external_references`), invoices and invoice items. **Required** on
+  `REVENUE_RECOGNITION_ONLY` invoices and on their items. **Payments have none.**
+- This is where the DealHub ids go. It replaces the 2026-10-30 idea of using metadata.
+- Types are **organization-wide**, not tied to an entity: `ExternalReferenceType` has only `id`, `slug`, `name`, and any
+  type can go on any object that carries `external_references` (customers, invoices and items, contracts, credit memos,
+  bills, vendors, products, bank transactions, …). Search by reference exists only on `GET /customers` and `GET /invoices`.
+- Types can also be created in the Rillet UI (maintainer, sandbox, 2026-11-16: the UI asks for a name and a slug and
+  no entity). They are not readable from the API: `GET /fields` (dimensions) and `GET /metadata-definitions` don't list
+  them, and there is no list endpoint.
+- Once created, a type **can't be edited or deleted** by a regular user in the UI (maintainer, sandbox, 2026-11-16), nor through
+  the API. Whether an admin can delete one is UNVERIFIED (asked). Sandbox types: `dealhub` ("DealHub"), `external_id` ("External ID").
+- **Search matching (observed, sandbox, 2026-11-16, customer tagged `dealhub` = `TEST-1` in the UI):** the record returns
+  `external_references: [{ type: "dealhub", id: "TEST-1" }]` (the slug, not the label). `external_reference_type` matches
+  **case-insensitively** (`DealHub`, `DEALHUB` found it, despite the spec's "case-sensitive" slug); `external_reference_id`
+  matches **exactly** (`test-1`, `TEST-` and a trailing space found nothing). A type set in the UI is found by the API search.
+- The invoice UI shows no external reference field (maintainer, sandbox, 2026-11-16), so invoice references can only be set
+  through the API. The sandbox already has invoices created through the API with type `Customer_Custom` (11 of the first 100,
+  on the invoice and its items, ids like `INV-TEST-<timestamp>`): `GET /invoices` by that type and id finds them (type
+  case-insensitive here too). Known positive for Find Invoice: type `Customer_Custom`, id `INV-TEST-1794081727182`.
+
+## Customers
+
+- `CustomerRequest`: only `name` is required. Other fields: `address`, `billing_addresses`, `shipping_address`,
+  `shipping_addresses`, `emails`, `payment_terms`, `tax_ids`, `fields`, `external_references`, `name_on_invoice`,
+  `send_invoices_automatically`, `send_payment_reminders`, `allow_online_payments`. No currency and no subsidiary.
+- **`PUT /customers/{customer_id}` is a full replace:** *"omitting any field will set it to null, wiping existing data.
+  Always call retrieve-a-customer first."* Exceptions: omitting `metadata` keeps it, and omitting the address fields
+  keeps the stored addresses. So an update is always GET, modify, PUT, which loses changes when two run at once.
+- **Search by external reference (observed, sandbox, 2026-11-09):** `GET /customers?external_reference_type=…&external_reference_id=…`
+  answers `200` with an empty list for an unknown id **and for a type that doesn't exist**. So the search can't detect
+  `EXTERNAL_REFERENCE_TYPE_MISSING`; only a create would. None of the 50 sandbox customers listed has an external
+  reference yet, so whether `CUSTOMER_CUSTOM` is accepted on create is still unknown.
+
+## Invoices
+
+- **`scope` selects the request shape** (`CreateInvoiceRequest` is a `oneOf` with discriminator `scope`):
+  - `FULL`: Rillet issues the invoice and numbers it.
+  - `REVENUE_RECOGNITION_ONLY`: *"invoicing is handled outside Rillet"* (`InvoiceScope`). You supply `invoice_number`.
+  - `AR_ONLY`: a `CreateArOnlyInvoiceRequest` exists, but **it has no description anywhere**, and `InvoiceScope` (the
+    documented enum) lists only `FULL` and `REVENUE_RECOGNITION_ONLY`. Treat it as undocumented.
+- `CreateRevenueRecognitionOnlyInvoiceRequest`: required `customer_id`, `invoice_date`, `invoice_number`, `items`,
+  `external_references`; optional `due_date`, `exchange_rate`, `subsidiary_id`, `tax_amount`. **No purchase order
+  number, memo or metadata at create** (metadata goes through `PATCH /invoices/{id}/metadata` afterwards). The AR_ONLY
+  request has the same fields minus `exchange_rate`.
+- Revenue-recognition-only item: required `product_id`, `description`, `quantity`, `total_amount`,
+  `external_references`; optional `tax_amount`, `fields` (dimensions), `revenue` (`account_code`, `pattern`, `period`).
+  No unit price and no discount. `pattern` is `DAILY`, `EVEN_PERIOD` or `PROGRESS`; it defaults to the product's.
+- The `Invoice` read model has `status` (`UNPAID`, `PAID`, `PARTIALLY_PAID`, `UNBILLED`, `CREDITED`,
+  `PARTIALLY_CREDITED`) and `amount_due`, but **no `scope` field**: you can't tell from a read how an invoice was created.
+- **Not documented:** whether payments can be recorded on a `REVENUE_RECOGNITION_ONLY` invoice, and whether its status
+  and `amount_due` move. The payment endpoint only says "against an open invoice".
+
+### Approval workflow
+- When the organization's approval rules match, `POST /invoices` returns **`202`**: *"Creation is held for approval.
+  No invoice, accounting, or sending has occurred."* The body is `InvoiceCreationProposal`: `invoice_id`,
+  `approval_request_id`, `status` (`PENDING`, `REJECTED`, `CANCELLED`, `REPLACED`), `proposal`.
+- `GET /invoices/creation-proposals/{invoice_id}` returns only a **pending** proposal (404 otherwise). *"Pending
+  proposals are excluded from invoice lists"*, so **a search by external reference can't see a held invoice**.
+  Keep the `invoice_id` from the 202 and check the proposal before creating again.
+- `409`: *"The proposal is closed, requires explicit replacement, or changed concurrently."* `POST /invoices` also
+  takes `replaces_request_id`.
+- Not documented: any notification when a proposal is approved or rejected.
+
+## Invoice payments
+
+- `InvoicePaymentRequest`: `amount`, `date`, `account_code`, all required, **and nothing else** (no reference, memo or method).
+- `InvoicePayment`: `id`, `status` (`SUCCESSFUL`, `FAILED`, `UNCLEARED`), `invoice_id`, `amount`, `updated_at`, plus `date`, `account_code`.
+- `PUT` (full replace) and `DELETE` work **only on uncleared payments**: *"cleared or reconciled payments are
+  rejected."* The status enum has no "cleared" value, and how a payment leaves `UNCLEARED` is not documented.
+- `GET /invoice-payments`: *"Use updated.gt and sort_by when syncing integrations; follow the pagination cursor until no
+  next page remains."* Results are sorted **descending**, so a sync must page through everything newer than its
+  watermark in one run, and move the watermark only at the end. Cursors expire after 2 h.
+- A deleted payment can't be listed, so polling can't detect deletions (inference: there is no deleted filter or tombstone in the spec).
 
 ## Webhooks
 
 | Topic | Fact |
 |---|---|
-| Events | `invoice-created/updated/deleted`, `invoice-payment-updated`, `credit-memo-created/updated/deleted`, `credit-memo-payment-updated`, `customer-created/updated/deleted`, `contract-created/updated/deleted`, plus bills, vendors and journal entries |
+| Events (spec `webhooks`, 23) | `invoice-created/updated/deleted`, `invoice-payment-updated`, `credit-memo-created/updated/deleted`, `credit-memo-payment-updated`, `customer-created/updated/deleted`, `contract-created/updated/deleted`, plus bills, vendors and journal entries |
+| Payloads | Created/updated events send the full object. **`invoice-payment-updated` sends the `Invoice`, not the payment** (its description is copied from invoice-updated). Deleted events send only the uuid |
 | Headers | `X-Rillet-Entity` (e.g. `INVOICE`), `X-Rillet-Event` (e.g. `CREATED`), `X-Rillet-Id` (**use it for dedup**), `X-Rillet-Timestamp`, `X-Rillet-Signature` |
-| Signature | Base64 HMAC-SHA256 over **`$timestamp.$id.$entity.$event.$body`** (raw body), keyed by the webhook token. The header can hold up to 10 comma-separated signatures (token rotation). Compare in constant time |
+| Signature | Base64 HMAC-SHA256 over **`$timestamp.$id.$entity.$event.$body`** (raw body), keyed by the webhook token. The header can hold up to 10 comma-separated signatures (token rotation). Compare in constant time. See *Discrepancies* |
 | Delivery | Respond 2xx within **30 s**. Retries come in groups of 3 with exponential backoff, up to 5 groups, then the webhook is marked failed |
-| Setup | Dashboard only (Organization Settings → Webhooks). **Max 5 webhooks per organization.** Each has a token (regenerating it invalidates the old one) |
+| Setup | Dashboard only (Organization Settings → Webhooks); the spec has no webhook-management endpoint. **Max 5 webhooks per organization.** Rillet generates the token (regenerating it invalidates the old one) |
 
-Source: [Webhooks](https://docs.api.rillet.com/docs/webhooks); event list: [llms.txt](https://docs.api.rillet.com/llms.txt)
+Source: [Webhooks](https://docs.api.rillet.com/docs/webhooks); spec `webhooks` and `components.parameters`.
 
 ### Prismatic implications
 - Prismatic's built-in **HMAC Webhook trigger hashes only the body**, so it **can't** verify Rillet's signature.
@@ -52,15 +149,29 @@ Source: [Webhooks](https://docs.api.rillet.com/docs/webhooks); event list: [llms
 - Rillet's 30 s timeout vs Prismatic: use **asynchronous** flows for Rillet webhooks. Prismatic acks immediately.
 - **5 webhooks per org** while Prismatic gives one URL per flow per instance: plan one router flow per Rillet org
   (route on `X-Rillet-Entity`/`X-Rillet-Event`), not one webhook per entity flow.
+- `invoice-payment-updated` doesn't say which payment changed: the flow must re-read `GET /invoices/{id}/payments`.
 - Prismatic webhook payload limit is 6 MB (fine for single-entity events).
 
 ## Discrepancies
-- A third-party guide (Apideck, March 2026) says **60 req/min** and v3 as "current". Rillet's own Getting Started
-  page says **600/min (prod) and 100/min (sandbox)**. We go with the official numbers.
-- `updated.gt`-style incremental filters: the third-party guide says support varies by entity. Verify per endpoint.
+- **Rate limit:** a third-party guide (Apideck, March 2026) says **60 req/min** and calls v3 "current". Rillet's own
+  Getting Started page says **600/min (prod) and 100/min (sandbox)**. We go with the official numbers.
+- **API version:** Getting Started shows `X-Rillet-API-Version: 3` and says the default without a header is 1, "changing
+  to the latest version on August 1st, 2026". On 2026-11-02 that text was still in the future tense. The spec is v4.0.
+  Send `4`.
+- **Idempotency:** the guide's `Idempotency-Key` header vs the spec's invoice/contract-only `idempotency_key` query
+  parameter (see [Idempotency](#idempotency)).
+- **Webhook signature:** the spec's `X-Rillet-Signature` description says *"Computed using HMAC-SHA256 and AES encrypted
+  with the configured webhook token"*. The guide describes plain HMAC-SHA256. The guide's code examples reportedly
+  Base64-decode the token before using it as the key, which its prose doesn't mention (UNVERIFIED: read via an agent,
+  not re-checked). Settle both against a real delivery.
 
 ## To verify with sandbox access
-- Exact request and response schemas (OpenAPI) for customer, invoice, credit memo, contract and metadata.
-- Whether invoices can be created standalone for our use case, or must come from contracts (accounting decision, see the target doc).
+- **Payments on `REVENUE_RECOGNITION_ONLY` invoices:** accepted? Do `status` and `amount_due` move? (Decides whether
+  outbound and inbound payment sync can work with this scope at all.)
+- What `AR_ONLY` does, and whether Rillet supports it.
+- Whether the `Idempotency-Key` header is honoured on `POST /customers` and `POST /invoices/{id}/payments`.
+- Approval workflow: does the approved invoice keep its `external_references`? Does `invoice-created` fire on approval?
+- How a payment goes from `UNCLEARED` to cleared, and whether a deleted payment fires `invoice-payment-updated`.
+- Webhook signature key handling (see *Discrepancies*).
+- The default API version when no header is sent. (A request without the header still gets `200` on `/api-key`, observed 2026-11-04; that doesn't tell which version answered.)
 - Tax handling (tax rates are list-only; invoice tax update endpoint).
-- Which `X-Rillet-API-Version` to pin.
