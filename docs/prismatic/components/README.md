@@ -11,23 +11,27 @@ Behavior docs: `../low-code/`. Evidence data for `iview check`: `_observed.json`
 
 | Card | Versions | Actions used | Status |
 |---|---|---|---|
-| [Branch (`branch`)](branch.md) | v37 | `branchOnExpression` | used |
-| [Code (`code`)](code.md) | v87 | `runCode` | used |
-| [Cross Flow (`cross-flow`)](cross-flow.md) | v2 | `crossFlow`, `invokeFlow` | used |
-| [dealhub-billing (`dealhub-billing`)](dealhub-billing.md) | v1 | `dealhubCallback`, `getAccount` | used (private) |
-| [HTTP (`http`)](http.md) | v108 | `httpPost` | used |
-| [Log (`log`)](log.md) | v24 | `writeLog` | used |
-| [Loop (`loop`)](loop.md) | v21 | `loopOverItems` | used |
-| [Management Trigger (`management-triggers`)](management-triggers.md) | — | — | planned (docs only) |
-| [Oracle NetSuite (`netsuite`)](netsuite.md) | v19 | `createRecord`, `getRecord`, `rawRequest`, `suiteQLQuery` | used |
-| [Persist Data (`persist-data`)](persist-data.md) | v33 | `appendInstanceValueToList`, `getInstanceValue`, `saveInstanceValue` | used |
-| [Prismatic (`prismatic`)](prismatic.md) | v19 | `getInstance`, `listCustomers`, `rawRequest` | used |
+| [Branch (`branch`)](branch.md) | v3, v5, v7, v37 | `branchOnExpression` | used |
+| [Code (`code`)](code.md) | v8, v10, v87 | `runCode` | used |
+| [Collection Tools (`collection-tools`)](collection-tools.md) | v10 | `flatten` | used |
+| [Cross Flow (`cross-flow`)](cross-flow.md) | v2, v3 | `crossFlow`, `invokeFlow` | used |
+| [dealhub-billing (`dealhub-billing`)](dealhub-billing.md) | v1, v15, v16, v21 | `createPayment`, `dealhubCallback`, `getAccount` | used (private) |
+| [dealhub-billy (`dealhub-billy`)](dealhub-billy.md) | v5 | `dealhubCallback` | used (private) |
+| [HTTP (`http`)](http.md) | v10, v108 | `httpPost` | used |
+| [Log (`log`)](log.md) | v3, v5, v24 | `writeLog` | used |
+| [Loop (`loop`)](loop.md) | v3, v4, v6, v21 | `breakLoop`, `loopNTimes`, `loopOverItems` | used |
+| [Management Trigger (`management-triggers`)](management-triggers.md) | v5 | `instanceDeploy` | used |
+| [Oracle NetSuite (`netsuite`)](netsuite.md) | v19, v23 | `createRecord`, `deleteRecord`, `getRecord`, `rawRequest`, `suiteQLQuery`, `updateRecord` | used |
+| [Persist Data (`persist-data`)](persist-data.md) | v9, v11, v33 | `appendInstanceValueToList`, `getInstanceValue`, `saveInstanceValue` | used |
+| [Prismatic (`prismatic`)](prismatic.md) | v4, v5, v19 | `getInstance`, `listCustomers`, `rawRequest` | used |
 | [Recursive Flow (`recursive-flow`)](recursive-flow.md) | — | — | planned (docs only) |
-| [Schedule Trigger (`schedule-triggers`)](schedule-triggers.md) | — | — | planned (docs only) |
-| [SendGrid (`sendgrid`)](sendgrid.md) | v82 | `sendEmail` | used |
-| [Sleep (`sleep`)](sleep.md) | v7 | `sleep` | used |
-| [Stop Execution (`stop-execution`)](stop-execution.md) | v23 | `stopExecution` | used |
-| [Universal Webhook (`webhook-triggers`)](webhook-triggers.md) | v13 | `webhook` | used |
+| [Sage Intacct (`sage-intacct`)](sage-intacct.md) | v15 | `createCustomer`, `getARAdjustment`, `getCustomer`, `getInvoice`, `queryAndList`, `rawRequest` | used |
+| [Schedule Trigger (`schedule-triggers`)](schedule-triggers.md) | v6 | `schedule` | used |
+| [SendGrid (`sendgrid`)](sendgrid.md) | v7, v15, v19, v82 | `sendEmail` | used |
+| [Sleep (`sleep`)](sleep.md) | v2, v7 | `sleep` | used |
+| [Stop Execution (`stop-execution`)](stop-execution.md) | v3, v5, v23 | `stopExecution` | used |
+| [Universal Webhook (`webhook-triggers`)](webhook-triggers.md) | v6, v8, v13 | `webhook` | used |
+| [Xero (`xero`)](xero.md) | v10 | `getContact`, `getInvoice`, `getPayment`, `listAccounts`, `listConnections`, `rawRequest` | used |
 
 **Not used as evidence** (their keys don't count as observed):
 

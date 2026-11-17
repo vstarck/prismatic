@@ -4,14 +4,14 @@
 | | |
 |---|---|
 | Component key | `prismatic` |
-| Versions in our exports | v19 (7 steps) |
-| Used in | dacodes-stm/generic-router-export.yml, dacodes-stm/netsuite-v1.yaml |
+| Versions in our exports | v4 (17 steps), v5 (3 steps), v19 (7 steps) |
+| Used in | dacodes-stm/generic-router-export.yml, dacodes-stm/netsuite-v1.yaml, dealhub-dev/generic-router-export.yml, dealhub-dev/subskribe-generic-router-export.yml, dealhub-dev/xero-export.yml |
 | Docs | https://prismatic.io/docs/components/prismatic · `pdocs show '#409'` |
 | Connections seen | apiKey (config var "Prismatic Connection") |
 
 **Legend:** ✅ YAML key seen in a real export (safe to write) · ❓ docs label with no observed key (UNVERIFIED: get it from an export, never guess) · ⚠️ key seen in an export (safe to write) but not matched to a docs label · ≈ label matched to the key by name similarity (inference).
 
-## `rawRequest` ("Raw GraphQL Request"): used in 5 steps
+## `rawRequest` ("Raw GraphQL Request"): used in 21 steps
 
 > Send raw GraphQL request to Prismatic
 
@@ -21,7 +21,7 @@
 | ✅ | `query` | ≈ Query or Mutation | reference, template, value | `<text 36 lines, 653 chars>` |
 | ✅ | `variables` | ≈ GraphQL Variables | complex | `[customer: ref:listCustomers.results.data.data.customers.nodes.0.id, enabled: "true"]` |
 
-**Results read by other steps as:** `<step>.results.data.data.instance.flowConfigs.nodes`, `<step>.results.data.data.instance.flowConfigs.nodes.0.webhookUrl`, `<step>.results.data.data.instance.flowConfigs.nodes.0.webhookUrl}}`, `<step>.results.data.data.instances.nodes`
+**Results read by other steps as:** `<step>.results.data.data.instance.flowConfigs.nodes`, `<step>.results.data.data.instance.flowConfigs.nodes.0.webhookUrl`, `<step>.results.data.data.instance.flowConfigs.nodes.0.webhookUrl}}`, `<step>.results.data.data.instances.nodes`, `<step>.results.data.data.integrations.nodes.0.id`
 
 <details><summary>Example from <code>examples/dacodes-stm/generic-router-export.yml</code> L472–489</summary>
 
@@ -48,7 +48,7 @@
 
 </details>
 
-## `getInstance` ("Get Instance"): used in 1 step
+## `getInstance` ("Get Instance"): used in 3 steps
 
 > Get the information and metadata of an existing instance
 
@@ -81,7 +81,7 @@
 
 </details>
 
-## `listCustomers` ("List Customers"): used in 1 step
+## `listCustomers` ("List Customers"): used in 3 steps
 
 > List all customers in an organization
 
@@ -99,7 +99,7 @@
 | ✅ | `nameStartsWith` | Name Starts With | value | — |
 | ✅ | `offset` | Offset | value | — |
 
-**Results read by other steps as:** `<step>.results.data.data.customers.nodes.0.id`
+**Results read by other steps as:** `<step>.results.data.data.customers.nodes`, `<step>.results.data.data.customers.nodes.0.id`
 
 <details><summary>Example from <code>examples/dacodes-stm/generic-router-export.yml</code> L41–82</summary>
 

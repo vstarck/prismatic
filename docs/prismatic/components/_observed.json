@@ -1,7 +1,14 @@
 {
   "sources": [
     "examples/dacodes-stm/generic-router-export.yml",
-    "examples/dacodes-stm/netsuite-v1.yaml"
+    "examples/dacodes-stm/netsuite-v1.yaml",
+    "examples/dealhub-dev/dev-rillet-export.yml",
+    "examples/dealhub-dev/dev-rillet-smoke-test-export.yml",
+    "examples/dealhub-dev/generic-router-export.yml",
+    "examples/dealhub-dev/netsuite-v-1-export.yml",
+    "examples/dealhub-dev/sage-native-export.yml",
+    "examples/dealhub-dev/subskribe-generic-router-export.yml",
+    "examples/dealhub-dev/xero-export.yml"
   ],
   "excluded": [
     "integrations/fizzbuzz/integration.yaml"
@@ -10,285 +17,520 @@
     "branch/branchOnExpression": {
       "files": [
         "examples/dacodes-stm/generic-router-export.yml",
-        "examples/dacodes-stm/netsuite-v1.yaml"
+        "examples/dacodes-stm/netsuite-v1.yaml",
+        "examples/dealhub-dev/dev-rillet-export.yml",
+        "examples/dealhub-dev/dev-rillet-smoke-test-export.yml",
+        "examples/dealhub-dev/generic-router-export.yml",
+        "examples/dealhub-dev/netsuite-v-1-export.yml",
+        "examples/dealhub-dev/sage-native-export.yml",
+        "examples/dealhub-dev/subskribe-generic-router-export.yml",
+        "examples/dealhub-dev/xero-export.yml"
       ],
       "inputs": {
         "conditions": [
           "examples/dacodes-stm/generic-router-export.yml",
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/dev-rillet-export.yml",
+          "examples/dealhub-dev/dev-rillet-smoke-test-export.yml",
+          "examples/dealhub-dev/generic-router-export.yml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml",
+          "examples/dealhub-dev/sage-native-export.yml",
+          "examples/dealhub-dev/subskribe-generic-router-export.yml",
+          "examples/dealhub-dev/xero-export.yml"
         ]
       }
     },
     "code/runCode": {
       "files": [
         "examples/dacodes-stm/generic-router-export.yml",
-        "examples/dacodes-stm/netsuite-v1.yaml"
+        "examples/dacodes-stm/netsuite-v1.yaml",
+        "examples/dealhub-dev/dev-rillet-export.yml",
+        "examples/dealhub-dev/dev-rillet-smoke-test-export.yml",
+        "examples/dealhub-dev/generic-router-export.yml",
+        "examples/dealhub-dev/netsuite-v-1-export.yml",
+        "examples/dealhub-dev/sage-native-export.yml",
+        "examples/dealhub-dev/subskribe-generic-router-export.yml",
+        "examples/dealhub-dev/xero-export.yml"
       ],
       "inputs": {
         "code": [
           "examples/dacodes-stm/generic-router-export.yml",
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/dev-rillet-export.yml",
+          "examples/dealhub-dev/dev-rillet-smoke-test-export.yml",
+          "examples/dealhub-dev/generic-router-export.yml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml",
+          "examples/dealhub-dev/sage-native-export.yml",
+          "examples/dealhub-dev/subskribe-generic-router-export.yml",
+          "examples/dealhub-dev/xero-export.yml"
+        ]
+      }
+    },
+    "collection-tools/flatten": {
+      "files": [
+        "examples/dealhub-dev/sage-native-export.yml"
+      ],
+      "inputs": {
+        "listInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
         ]
       }
     },
     "cross-flow/crossFlow": {
       "files": [
-        "examples/dacodes-stm/netsuite-v1.yaml"
+        "examples/dacodes-stm/netsuite-v1.yaml",
+        "examples/dealhub-dev/dev-rillet-export.yml",
+        "examples/dealhub-dev/netsuite-v-1-export.yml",
+        "examples/dealhub-dev/sage-native-export.yml",
+        "examples/dealhub-dev/xero-export.yml"
       ],
       "inputs": {}
     },
     "cross-flow/invokeFlow": {
       "files": [
-        "examples/dacodes-stm/netsuite-v1.yaml"
+        "examples/dacodes-stm/netsuite-v1.yaml",
+        "examples/dealhub-dev/netsuite-v-1-export.yml",
+        "examples/dealhub-dev/sage-native-export.yml",
+        "examples/dealhub-dev/xero-export.yml"
       ],
       "inputs": {
         "data": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml",
+          "examples/dealhub-dev/sage-native-export.yml",
+          "examples/dealhub-dev/xero-export.yml"
         ],
         "flowName": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml",
+          "examples/dealhub-dev/sage-native-export.yml",
+          "examples/dealhub-dev/xero-export.yml"
+        ]
+      }
+    },
+    "dealhub-billing/createPayment": {
+      "files": [
+        "examples/dealhub-dev/netsuite-v-1-export.yml"
+      ],
+      "inputs": {
+        "connectionInput": [
+          "examples/dealhub-dev/netsuite-v-1-export.yml"
+        ],
+        "debugInput": [
+          "examples/dealhub-dev/netsuite-v-1-export.yml"
+        ],
+        "paymentData": [
+          "examples/dealhub-dev/netsuite-v-1-export.yml"
         ]
       }
     },
     "dealhub-billing/dealhubCallback": {
       "files": [
-        "examples/dacodes-stm/netsuite-v1.yaml"
+        "examples/dacodes-stm/netsuite-v1.yaml",
+        "examples/dealhub-dev/netsuite-v-1-export.yml",
+        "examples/dealhub-dev/sage-native-export.yml",
+        "examples/dealhub-dev/xero-export.yml"
       ],
       "inputs": {
         "connectionInput": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml",
+          "examples/dealhub-dev/sage-native-export.yml",
+          "examples/dealhub-dev/xero-export.yml"
         ],
         "debugInput": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml",
+          "examples/dealhub-dev/sage-native-export.yml",
+          "examples/dealhub-dev/xero-export.yml"
         ],
         "entity": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml",
+          "examples/dealhub-dev/sage-native-export.yml",
+          "examples/dealhub-dev/xero-export.yml"
         ],
         "entityData": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml",
+          "examples/dealhub-dev/sage-native-export.yml",
+          "examples/dealhub-dev/xero-export.yml"
         ],
         "entityId": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml",
+          "examples/dealhub-dev/sage-native-export.yml",
+          "examples/dealhub-dev/xero-export.yml"
         ]
       }
     },
     "dealhub-billing/getAccount": {
       "files": [
-        "examples/dacodes-stm/netsuite-v1.yaml"
+        "examples/dacodes-stm/netsuite-v1.yaml",
+        "examples/dealhub-dev/netsuite-v-1-export.yml",
+        "examples/dealhub-dev/sage-native-export.yml"
       ],
       "inputs": {
         "accountExtIdInput": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml",
+          "examples/dealhub-dev/sage-native-export.yml"
         ],
         "connectionInput": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml",
+          "examples/dealhub-dev/sage-native-export.yml"
         ],
         "debugInput": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml",
+          "examples/dealhub-dev/sage-native-export.yml"
+        ]
+      }
+    },
+    "dealhub-billy/dealhubCallback": {
+      "files": [
+        "examples/dealhub-dev/xero-export.yml"
+      ],
+      "inputs": {
+        "connectionInput": [
+          "examples/dealhub-dev/xero-export.yml"
+        ],
+        "customerExternalId": [
+          "examples/dealhub-dev/xero-export.yml"
+        ],
+        "debugInput": [
+          "examples/dealhub-dev/xero-export.yml"
+        ],
+        "entity": [
+          "examples/dealhub-dev/xero-export.yml"
+        ],
+        "entityData": [
+          "examples/dealhub-dev/xero-export.yml"
+        ],
+        "entityId": [
+          "examples/dealhub-dev/xero-export.yml"
         ]
       }
     },
     "http/httpPost": {
       "files": [
         "examples/dacodes-stm/generic-router-export.yml",
-        "examples/dacodes-stm/netsuite-v1.yaml"
+        "examples/dacodes-stm/netsuite-v1.yaml",
+        "examples/dealhub-dev/generic-router-export.yml",
+        "examples/dealhub-dev/subskribe-generic-router-export.yml"
       ],
       "inputs": {
         "connection": [
           "examples/dacodes-stm/generic-router-export.yml",
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/generic-router-export.yml",
+          "examples/dealhub-dev/subskribe-generic-router-export.yml"
         ],
         "data": [
           "examples/dacodes-stm/generic-router-export.yml",
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/generic-router-export.yml",
+          "examples/dealhub-dev/subskribe-generic-router-export.yml"
         ],
         "debugRequest": [
           "examples/dacodes-stm/generic-router-export.yml",
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/generic-router-export.yml",
+          "examples/dealhub-dev/subskribe-generic-router-export.yml"
         ],
         "headers": [
           "examples/dacodes-stm/generic-router-export.yml",
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/generic-router-export.yml",
+          "examples/dealhub-dev/subskribe-generic-router-export.yml"
         ],
         "ignoreSslErrors": [
           "examples/dacodes-stm/generic-router-export.yml",
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/generic-router-export.yml",
+          "examples/dealhub-dev/subskribe-generic-router-export.yml"
         ],
         "includeFullResponse": [
           "examples/dacodes-stm/generic-router-export.yml",
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/generic-router-export.yml",
+          "examples/dealhub-dev/subskribe-generic-router-export.yml"
         ],
         "maxRetries": [
           "examples/dacodes-stm/generic-router-export.yml",
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/generic-router-export.yml",
+          "examples/dealhub-dev/subskribe-generic-router-export.yml"
         ],
         "queryParams": [
           "examples/dacodes-stm/generic-router-export.yml",
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/generic-router-export.yml",
+          "examples/dealhub-dev/subskribe-generic-router-export.yml"
         ],
         "responseType": [
           "examples/dacodes-stm/generic-router-export.yml",
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/generic-router-export.yml",
+          "examples/dealhub-dev/subskribe-generic-router-export.yml"
         ],
         "retryDelayMS": [
           "examples/dacodes-stm/generic-router-export.yml",
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/generic-router-export.yml",
+          "examples/dealhub-dev/subskribe-generic-router-export.yml"
         ],
         "retryOnAllErrors": [
           "examples/dacodes-stm/generic-router-export.yml",
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/generic-router-export.yml",
+          "examples/dealhub-dev/subskribe-generic-router-export.yml"
         ],
         "timeout": [
           "examples/dacodes-stm/generic-router-export.yml",
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/generic-router-export.yml",
+          "examples/dealhub-dev/subskribe-generic-router-export.yml"
         ],
         "url": [
           "examples/dacodes-stm/generic-router-export.yml",
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/generic-router-export.yml",
+          "examples/dealhub-dev/subskribe-generic-router-export.yml"
         ],
         "useExponentialBackoff": [
           "examples/dacodes-stm/generic-router-export.yml",
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/generic-router-export.yml",
+          "examples/dealhub-dev/subskribe-generic-router-export.yml"
         ]
       }
     },
     "log/writeLog": {
       "files": [
-        "examples/dacodes-stm/generic-router-export.yml"
+        "examples/dacodes-stm/generic-router-export.yml",
+        "examples/dealhub-dev/generic-router-export.yml",
+        "examples/dealhub-dev/subskribe-generic-router-export.yml",
+        "examples/dealhub-dev/xero-export.yml"
       ],
       "inputs": {
         "level": [
-          "examples/dacodes-stm/generic-router-export.yml"
+          "examples/dacodes-stm/generic-router-export.yml",
+          "examples/dealhub-dev/generic-router-export.yml",
+          "examples/dealhub-dev/subskribe-generic-router-export.yml",
+          "examples/dealhub-dev/xero-export.yml"
         ],
         "message": [
-          "examples/dacodes-stm/generic-router-export.yml"
+          "examples/dacodes-stm/generic-router-export.yml",
+          "examples/dealhub-dev/generic-router-export.yml",
+          "examples/dealhub-dev/subskribe-generic-router-export.yml",
+          "examples/dealhub-dev/xero-export.yml"
+        ]
+      }
+    },
+    "loop/breakLoop": {
+      "files": [
+        "examples/dealhub-dev/generic-router-export.yml"
+      ],
+      "inputs": {}
+    },
+    "loop/loopNTimes": {
+      "files": [
+        "examples/dealhub-dev/generic-router-export.yml"
+      ],
+      "inputs": {
+        "iterationCount": [
+          "examples/dealhub-dev/generic-router-export.yml"
         ]
       }
     },
     "loop/loopOverItems": {
       "files": [
         "examples/dacodes-stm/generic-router-export.yml",
-        "examples/dacodes-stm/netsuite-v1.yaml"
+        "examples/dacodes-stm/netsuite-v1.yaml",
+        "examples/dealhub-dev/generic-router-export.yml",
+        "examples/dealhub-dev/netsuite-v-1-export.yml",
+        "examples/dealhub-dev/sage-native-export.yml",
+        "examples/dealhub-dev/subskribe-generic-router-export.yml",
+        "examples/dealhub-dev/xero-export.yml"
       ],
       "inputs": {
         "items": [
           "examples/dacodes-stm/generic-router-export.yml",
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/generic-router-export.yml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml",
+          "examples/dealhub-dev/sage-native-export.yml",
+          "examples/dealhub-dev/subskribe-generic-router-export.yml",
+          "examples/dealhub-dev/xero-export.yml"
         ]
       }
     },
+    "management-triggers/instanceDeploy": {
+      "files": [
+        "examples/dealhub-dev/xero-export.yml"
+      ],
+      "inputs": {}
+    },
     "netsuite/createRecord": {
       "files": [
-        "examples/dacodes-stm/netsuite-v1.yaml"
+        "examples/dacodes-stm/netsuite-v1.yaml",
+        "examples/dealhub-dev/netsuite-v-1-export.yml"
       ],
       "inputs": {
         "connection": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml"
         ],
         "debugInput": [
           "examples/dacodes-stm/netsuite-v1.yaml"
         ],
         "payload": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml"
         ],
         "recordType": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml"
+        ]
+      }
+    },
+    "netsuite/deleteRecord": {
+      "files": [
+        "examples/dealhub-dev/netsuite-v-1-export.yml"
+      ],
+      "inputs": {
+        "connection": [
+          "examples/dealhub-dev/netsuite-v-1-export.yml"
+        ],
+        "id": [
+          "examples/dealhub-dev/netsuite-v-1-export.yml"
+        ],
+        "recordType": [
+          "examples/dealhub-dev/netsuite-v-1-export.yml"
         ]
       }
     },
     "netsuite/getRecord": {
       "files": [
-        "examples/dacodes-stm/netsuite-v1.yaml"
+        "examples/dacodes-stm/netsuite-v1.yaml",
+        "examples/dealhub-dev/netsuite-v-1-export.yml"
       ],
       "inputs": {
         "connection": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml"
         ],
         "debugInput": [
           "examples/dacodes-stm/netsuite-v1.yaml"
         ],
         "expandSubResources": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml"
         ],
         "fields": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml"
         ],
         "id": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml"
         ],
         "recordType": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml"
         ],
         "simpleEnumFormat": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml"
         ]
       }
     },
     "netsuite/rawRequest": {
       "files": [
-        "examples/dacodes-stm/netsuite-v1.yaml"
+        "examples/dacodes-stm/netsuite-v1.yaml",
+        "examples/dealhub-dev/netsuite-v-1-export.yml"
       ],
       "inputs": {
         "connection": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml"
         ],
         "data": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml"
         ],
         "debugRequest": [
           "examples/dacodes-stm/netsuite-v1.yaml"
         ],
         "fileData": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml"
         ],
         "fileDataFileNames": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml"
         ],
         "formData": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml"
         ],
         "headers": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml"
         ],
         "maxRetries": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml"
         ],
         "method": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml"
         ],
         "queryParams": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml"
         ],
         "responseType": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml"
         ],
         "retryAllErrors": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml"
         ],
         "retryDelayMS": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml"
         ],
         "serviceType": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml"
         ],
         "timeout": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml"
         ],
         "url": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml"
         ],
         "useExponentialBackoff": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml"
         ]
       }
     },
     "netsuite/suiteQLQuery": {
       "files": [
-        "examples/dacodes-stm/netsuite-v1.yaml"
+        "examples/dacodes-stm/netsuite-v1.yaml",
+        "examples/dealhub-dev/netsuite-v-1-export.yml"
       ],
       "inputs": {
         "connection": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml"
         ],
         "debugInput": [
           "examples/dacodes-stm/netsuite-v1.yaml"
@@ -299,245 +541,892 @@
         "offsetInput": [
           "examples/dacodes-stm/netsuite-v1.yaml"
         ],
+        "pagination": [
+          "examples/dealhub-dev/netsuite-v-1-export.yml"
+        ],
         "suiteQLInput": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml"
+        ]
+      }
+    },
+    "netsuite/updateRecord": {
+      "files": [
+        "examples/dealhub-dev/netsuite-v-1-export.yml"
+      ],
+      "inputs": {
+        "connection": [
+          "examples/dealhub-dev/netsuite-v-1-export.yml"
+        ],
+        "id": [
+          "examples/dealhub-dev/netsuite-v-1-export.yml"
+        ],
+        "payload": [
+          "examples/dealhub-dev/netsuite-v-1-export.yml"
+        ],
+        "recordType": [
+          "examples/dealhub-dev/netsuite-v-1-export.yml"
+        ],
+        "replace": [
+          "examples/dealhub-dev/netsuite-v-1-export.yml"
+        ],
+        "replaceSelectedFields": [
+          "examples/dealhub-dev/netsuite-v-1-export.yml"
         ]
       }
     },
     "persist-data/appendInstanceValueToList": {
       "files": [
-        "examples/dacodes-stm/netsuite-v1.yaml"
+        "examples/dacodes-stm/netsuite-v1.yaml",
+        "examples/dealhub-dev/netsuite-v-1-export.yml",
+        "examples/dealhub-dev/sage-native-export.yml",
+        "examples/dealhub-dev/xero-export.yml"
       ],
       "inputs": {
         "keyInput": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml",
+          "examples/dealhub-dev/sage-native-export.yml",
+          "examples/dealhub-dev/xero-export.yml"
         ],
         "valueInput": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml",
+          "examples/dealhub-dev/sage-native-export.yml",
+          "examples/dealhub-dev/xero-export.yml"
         ]
       }
     },
     "persist-data/getInstanceValue": {
       "files": [
-        "examples/dacodes-stm/netsuite-v1.yaml"
+        "examples/dacodes-stm/netsuite-v1.yaml",
+        "examples/dealhub-dev/netsuite-v-1-export.yml",
+        "examples/dealhub-dev/sage-native-export.yml",
+        "examples/dealhub-dev/xero-export.yml"
       ],
       "inputs": {
         "defaultValueInput": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml",
+          "examples/dealhub-dev/sage-native-export.yml",
+          "examples/dealhub-dev/xero-export.yml"
         ],
         "keyInput": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml",
+          "examples/dealhub-dev/sage-native-export.yml",
+          "examples/dealhub-dev/xero-export.yml"
         ]
       }
     },
     "persist-data/saveInstanceValue": {
       "files": [
-        "examples/dacodes-stm/netsuite-v1.yaml"
+        "examples/dacodes-stm/netsuite-v1.yaml",
+        "examples/dealhub-dev/netsuite-v-1-export.yml",
+        "examples/dealhub-dev/sage-native-export.yml",
+        "examples/dealhub-dev/xero-export.yml"
       ],
       "inputs": {
         "dynamicValues": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml",
+          "examples/dealhub-dev/sage-native-export.yml",
+          "examples/dealhub-dev/xero-export.yml"
         ],
         "keyInput": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml",
+          "examples/dealhub-dev/sage-native-export.yml",
+          "examples/dealhub-dev/xero-export.yml"
         ],
         "valueInput": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml",
+          "examples/dealhub-dev/sage-native-export.yml",
+          "examples/dealhub-dev/xero-export.yml"
         ]
       }
     },
     "prismatic/getInstance": {
       "files": [
-        "examples/dacodes-stm/generic-router-export.yml"
+        "examples/dacodes-stm/generic-router-export.yml",
+        "examples/dealhub-dev/generic-router-export.yml",
+        "examples/dealhub-dev/subskribe-generic-router-export.yml"
       ],
       "inputs": {
         "connection": [
-          "examples/dacodes-stm/generic-router-export.yml"
+          "examples/dacodes-stm/generic-router-export.yml",
+          "examples/dealhub-dev/generic-router-export.yml",
+          "examples/dealhub-dev/subskribe-generic-router-export.yml"
         ],
         "instanceId": [
-          "examples/dacodes-stm/generic-router-export.yml"
+          "examples/dacodes-stm/generic-router-export.yml",
+          "examples/dealhub-dev/generic-router-export.yml",
+          "examples/dealhub-dev/subskribe-generic-router-export.yml"
         ]
       }
     },
     "prismatic/listCustomers": {
       "files": [
-        "examples/dacodes-stm/generic-router-export.yml"
+        "examples/dacodes-stm/generic-router-export.yml",
+        "examples/dealhub-dev/generic-router-export.yml",
+        "examples/dealhub-dev/subskribe-generic-router-export.yml"
       ],
       "inputs": {
         "after": [
-          "examples/dacodes-stm/generic-router-export.yml"
+          "examples/dacodes-stm/generic-router-export.yml",
+          "examples/dealhub-dev/generic-router-export.yml",
+          "examples/dealhub-dev/subskribe-generic-router-export.yml"
         ],
         "before": [
-          "examples/dacodes-stm/generic-router-export.yml"
+          "examples/dacodes-stm/generic-router-export.yml",
+          "examples/dealhub-dev/generic-router-export.yml",
+          "examples/dealhub-dev/subskribe-generic-router-export.yml"
         ],
         "connection": [
-          "examples/dacodes-stm/generic-router-export.yml"
+          "examples/dacodes-stm/generic-router-export.yml",
+          "examples/dealhub-dev/generic-router-export.yml",
+          "examples/dealhub-dev/subskribe-generic-router-export.yml"
         ],
         "descriptionContains": [
-          "examples/dacodes-stm/generic-router-export.yml"
+          "examples/dacodes-stm/generic-router-export.yml",
+          "examples/dealhub-dev/generic-router-export.yml",
+          "examples/dealhub-dev/subskribe-generic-router-export.yml"
         ],
         "externalId": [
-          "examples/dacodes-stm/generic-router-export.yml"
+          "examples/dacodes-stm/generic-router-export.yml",
+          "examples/dealhub-dev/generic-router-export.yml",
+          "examples/dealhub-dev/subskribe-generic-router-export.yml"
         ],
         "labelContains": [
-          "examples/dacodes-stm/generic-router-export.yml"
+          "examples/dacodes-stm/generic-router-export.yml",
+          "examples/dealhub-dev/generic-router-export.yml",
+          "examples/dealhub-dev/subskribe-generic-router-export.yml"
         ],
         "last": [
-          "examples/dacodes-stm/generic-router-export.yml"
+          "examples/dacodes-stm/generic-router-export.yml",
+          "examples/dealhub-dev/generic-router-export.yml",
+          "examples/dealhub-dev/subskribe-generic-router-export.yml"
         ],
         "name": [
-          "examples/dacodes-stm/generic-router-export.yml"
+          "examples/dacodes-stm/generic-router-export.yml",
+          "examples/dealhub-dev/generic-router-export.yml",
+          "examples/dealhub-dev/subskribe-generic-router-export.yml"
         ],
         "nameContains": [
-          "examples/dacodes-stm/generic-router-export.yml"
+          "examples/dacodes-stm/generic-router-export.yml",
+          "examples/dealhub-dev/generic-router-export.yml",
+          "examples/dealhub-dev/subskribe-generic-router-export.yml"
         ],
         "nameStartsWith": [
-          "examples/dacodes-stm/generic-router-export.yml"
+          "examples/dacodes-stm/generic-router-export.yml",
+          "examples/dealhub-dev/generic-router-export.yml",
+          "examples/dealhub-dev/subskribe-generic-router-export.yml"
         ],
         "offset": [
-          "examples/dacodes-stm/generic-router-export.yml"
+          "examples/dacodes-stm/generic-router-export.yml",
+          "examples/dealhub-dev/generic-router-export.yml",
+          "examples/dealhub-dev/subskribe-generic-router-export.yml"
         ]
       }
     },
     "prismatic/rawRequest": {
       "files": [
         "examples/dacodes-stm/generic-router-export.yml",
-        "examples/dacodes-stm/netsuite-v1.yaml"
+        "examples/dacodes-stm/netsuite-v1.yaml",
+        "examples/dealhub-dev/generic-router-export.yml",
+        "examples/dealhub-dev/subskribe-generic-router-export.yml",
+        "examples/dealhub-dev/xero-export.yml"
       ],
       "inputs": {
         "connection": [
           "examples/dacodes-stm/generic-router-export.yml",
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/generic-router-export.yml",
+          "examples/dealhub-dev/subskribe-generic-router-export.yml",
+          "examples/dealhub-dev/xero-export.yml"
         ],
         "query": [
           "examples/dacodes-stm/generic-router-export.yml",
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/generic-router-export.yml",
+          "examples/dealhub-dev/subskribe-generic-router-export.yml",
+          "examples/dealhub-dev/xero-export.yml"
         ],
         "variables": [
           "examples/dacodes-stm/generic-router-export.yml",
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/generic-router-export.yml",
+          "examples/dealhub-dev/subskribe-generic-router-export.yml",
+          "examples/dealhub-dev/xero-export.yml"
         ]
       }
     },
-    "sendgrid/sendEmail": {
+    "sage-intacct/createCustomer": {
       "files": [
-        "examples/dacodes-stm/netsuite-v1.yaml"
+        "examples/dealhub-dev/sage-native-export.yml"
       ],
       "inputs": {
+        "activeInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "addressLine1Input": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "addressLine2Input": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "attachmentsIdInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "billToContactNameInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "cellularPhoneNoInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "cityInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "commentsInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "companyNameInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "connection": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "contactTaxGroupNameInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "countryInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "creditLimitInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "customerIdInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "customerNameInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "customerTypeIdInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "customFieldsInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "defaultCurrencyInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "defaultInvoiceMessageInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "defaultRevenueGlAccountNoInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "deliveryMethodInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "excludedFromContactListInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "faxNoInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "firstNameInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "glGroupNameInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "isoCountryCodeInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "lastNameInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "middleNameInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "offsetArGlAccountNoInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "oneTimeInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "onHoldInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "pagerNoInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "parentCustomerIdInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "paymentTermInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "prefixInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "primaryContactNameInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "primaryEmailAddressInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "primaryPhoneNoInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "primaryUrlInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "printAsInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "printOptionArInvoiceTemplateNameInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "printOptionOeAdjustmentTemplateNameInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "printOptionOeInvoiceTemplateNameInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "printOptionOeListTemplateNameInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "printOptionOeOrderTemplateNameInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "printOptionOeOtherTemplateNameInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "printOptionOeQuoteTemplateNameInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "resaleNumberInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "restrictedDepartmentsInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "restrictedLocationsInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "restrictionTypeInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "salesRepEmployeeIdInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "secondaryEmailAddressInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "secondaryPhoneNoInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "secondaryUrlInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "shippingMethodInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "shipToContactNameInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "stateProvinceInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "taxableInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "taxIdInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "territoryIdInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "zipPostalCodeInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ]
+      }
+    },
+    "sage-intacct/getARAdjustment": {
+      "files": [
+        "examples/dealhub-dev/sage-native-export.yml"
+      ],
+      "inputs": {
+        "connection": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "fieldsInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "recordNoInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ]
+      }
+    },
+    "sage-intacct/getCustomer": {
+      "files": [
+        "examples/dealhub-dev/sage-native-export.yml"
+      ],
+      "inputs": {
+        "connection": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "fieldsInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "recordNoInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ]
+      }
+    },
+    "sage-intacct/getInvoice": {
+      "files": [
+        "examples/dealhub-dev/sage-native-export.yml"
+      ],
+      "inputs": {
+        "connection": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "fieldsInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "recordNoInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ]
+      }
+    },
+    "sage-intacct/queryAndList": {
+      "files": [
+        "examples/dealhub-dev/sage-native-export.yml"
+      ],
+      "inputs": {
+        "connection": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "fieldsInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "objectNameInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "queryInput": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ]
+      }
+    },
+    "sage-intacct/rawRequest": {
+      "files": [
+        "examples/dealhub-dev/sage-native-export.yml"
+      ],
+      "inputs": {
+        "connection": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "data": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "explicitArray": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "headers": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "maxRetries": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "responseType": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "retryAllErrors": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "retryDelayMS": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "timeout": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ],
+        "useExponentialBackoff": [
+          "examples/dealhub-dev/sage-native-export.yml"
+        ]
+      }
+    },
+    "schedule-triggers/schedule": {
+      "files": [
+        "examples/dealhub-dev/netsuite-v-1-export.yml"
+      ],
+      "inputs": {}
+    },
+    "sendgrid/sendEmail": {
+      "files": [
+        "examples/dacodes-stm/netsuite-v1.yaml",
+        "examples/dealhub-dev/dev-rillet-export.yml",
+        "examples/dealhub-dev/netsuite-v-1-export.yml",
+        "examples/dealhub-dev/xero-export.yml"
+      ],
+      "inputs": {
+        "attachmentDetails": [
+          "examples/dealhub-dev/dev-rillet-export.yml"
+        ],
         "bcc": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/dev-rillet-export.yml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml",
+          "examples/dealhub-dev/xero-export.yml"
         ],
         "cc": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/dev-rillet-export.yml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml",
+          "examples/dealhub-dev/xero-export.yml"
         ],
         "content": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/dev-rillet-export.yml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml",
+          "examples/dealhub-dev/xero-export.yml"
         ],
         "contentId": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/xero-export.yml"
         ],
         "disposition": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/xero-export.yml"
         ],
         "fileName": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/dev-rillet-export.yml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml",
+          "examples/dealhub-dev/xero-export.yml"
         ],
         "fileType": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/xero-export.yml"
         ],
         "fromEmail": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/dev-rillet-export.yml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml",
+          "examples/dealhub-dev/xero-export.yml"
         ],
         "fromName": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/dev-rillet-export.yml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml",
+          "examples/dealhub-dev/xero-export.yml"
         ],
         "html": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/dev-rillet-export.yml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml",
+          "examples/dealhub-dev/xero-export.yml"
         ],
         "multipleAttachments": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/dev-rillet-export.yml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml",
+          "examples/dealhub-dev/xero-export.yml"
         ],
         "personalizations": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/dev-rillet-export.yml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml",
+          "examples/dealhub-dev/xero-export.yml"
         ],
         "replyToEmail": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/dev-rillet-export.yml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml",
+          "examples/dealhub-dev/xero-export.yml"
         ],
         "replyToName": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/dev-rillet-export.yml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml",
+          "examples/dealhub-dev/xero-export.yml"
         ],
         "sendGridConnection": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/dev-rillet-export.yml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml",
+          "examples/dealhub-dev/xero-export.yml"
         ],
         "subject": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/dev-rillet-export.yml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml",
+          "examples/dealhub-dev/xero-export.yml"
         ],
         "subscriptionTracking": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/dev-rillet-export.yml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml",
+          "examples/dealhub-dev/xero-export.yml"
         ],
         "text": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/dev-rillet-export.yml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml",
+          "examples/dealhub-dev/xero-export.yml"
         ],
         "to": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/dev-rillet-export.yml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml",
+          "examples/dealhub-dev/xero-export.yml"
         ]
       }
     },
     "sleep/sleep": {
       "files": [
-        "examples/dacodes-stm/netsuite-v1.yaml"
+        "examples/dacodes-stm/netsuite-v1.yaml",
+        "examples/dealhub-dev/generic-router-export.yml",
+        "examples/dealhub-dev/subskribe-generic-router-export.yml"
       ],
       "inputs": {
         "ms": [
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/generic-router-export.yml",
+          "examples/dealhub-dev/subskribe-generic-router-export.yml"
         ]
       }
     },
     "stop-execution/stopExecution": {
       "files": [
         "examples/dacodes-stm/generic-router-export.yml",
-        "examples/dacodes-stm/netsuite-v1.yaml"
+        "examples/dacodes-stm/netsuite-v1.yaml",
+        "examples/dealhub-dev/dev-rillet-export.yml",
+        "examples/dealhub-dev/generic-router-export.yml",
+        "examples/dealhub-dev/netsuite-v-1-export.yml",
+        "examples/dealhub-dev/sage-native-export.yml",
+        "examples/dealhub-dev/subskribe-generic-router-export.yml",
+        "examples/dealhub-dev/xero-export.yml"
       ],
       "inputs": {
         "contentType": [
           "examples/dacodes-stm/generic-router-export.yml",
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/dev-rillet-export.yml",
+          "examples/dealhub-dev/generic-router-export.yml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml",
+          "examples/dealhub-dev/sage-native-export.yml",
+          "examples/dealhub-dev/subskribe-generic-router-export.yml",
+          "examples/dealhub-dev/xero-export.yml"
         ],
         "headers": [
           "examples/dacodes-stm/generic-router-export.yml",
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/dev-rillet-export.yml",
+          "examples/dealhub-dev/generic-router-export.yml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml",
+          "examples/dealhub-dev/sage-native-export.yml",
+          "examples/dealhub-dev/subskribe-generic-router-export.yml",
+          "examples/dealhub-dev/xero-export.yml"
         ],
         "jsonBody": [
           "examples/dacodes-stm/generic-router-export.yml",
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/dev-rillet-export.yml",
+          "examples/dealhub-dev/generic-router-export.yml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml",
+          "examples/dealhub-dev/sage-native-export.yml",
+          "examples/dealhub-dev/subskribe-generic-router-export.yml",
+          "examples/dealhub-dev/xero-export.yml"
         ],
         "statusCode": [
           "examples/dacodes-stm/generic-router-export.yml",
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/dev-rillet-export.yml",
+          "examples/dealhub-dev/generic-router-export.yml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml",
+          "examples/dealhub-dev/sage-native-export.yml",
+          "examples/dealhub-dev/subskribe-generic-router-export.yml",
+          "examples/dealhub-dev/xero-export.yml"
         ]
       }
     },
     "webhook-triggers/webhook": {
       "files": [
         "examples/dacodes-stm/generic-router-export.yml",
-        "examples/dacodes-stm/netsuite-v1.yaml"
+        "examples/dacodes-stm/netsuite-v1.yaml",
+        "examples/dealhub-dev/dev-rillet-export.yml",
+        "examples/dealhub-dev/dev-rillet-smoke-test-export.yml",
+        "examples/dealhub-dev/generic-router-export.yml",
+        "examples/dealhub-dev/netsuite-v-1-export.yml",
+        "examples/dealhub-dev/sage-native-export.yml",
+        "examples/dealhub-dev/subskribe-generic-router-export.yml",
+        "examples/dealhub-dev/xero-export.yml"
       ],
       "inputs": {
         "body": [
           "examples/dacodes-stm/generic-router-export.yml",
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/dev-rillet-export.yml",
+          "examples/dealhub-dev/dev-rillet-smoke-test-export.yml",
+          "examples/dealhub-dev/generic-router-export.yml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml",
+          "examples/dealhub-dev/sage-native-export.yml",
+          "examples/dealhub-dev/subskribe-generic-router-export.yml",
+          "examples/dealhub-dev/xero-export.yml"
         ],
         "contentType": [
           "examples/dacodes-stm/generic-router-export.yml",
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/dev-rillet-export.yml",
+          "examples/dealhub-dev/dev-rillet-smoke-test-export.yml",
+          "examples/dealhub-dev/generic-router-export.yml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml",
+          "examples/dealhub-dev/sage-native-export.yml",
+          "examples/dealhub-dev/subskribe-generic-router-export.yml",
+          "examples/dealhub-dev/xero-export.yml"
         ],
         "headers": [
           "examples/dacodes-stm/generic-router-export.yml",
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/dev-rillet-export.yml",
+          "examples/dealhub-dev/dev-rillet-smoke-test-export.yml",
+          "examples/dealhub-dev/generic-router-export.yml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml",
+          "examples/dealhub-dev/sage-native-export.yml",
+          "examples/dealhub-dev/subskribe-generic-router-export.yml",
+          "examples/dealhub-dev/xero-export.yml"
         ],
         "statusCode": [
           "examples/dacodes-stm/generic-router-export.yml",
-          "examples/dacodes-stm/netsuite-v1.yaml"
+          "examples/dacodes-stm/netsuite-v1.yaml",
+          "examples/dealhub-dev/dev-rillet-export.yml",
+          "examples/dealhub-dev/dev-rillet-smoke-test-export.yml",
+          "examples/dealhub-dev/generic-router-export.yml",
+          "examples/dealhub-dev/netsuite-v-1-export.yml",
+          "examples/dealhub-dev/sage-native-export.yml",
+          "examples/dealhub-dev/subskribe-generic-router-export.yml",
+          "examples/dealhub-dev/xero-export.yml"
+        ]
+      }
+    },
+    "xero/getContact": {
+      "files": [
+        "examples/dealhub-dev/xero-export.yml"
+      ],
+      "inputs": {
+        "contactId": [
+          "examples/dealhub-dev/xero-export.yml"
+        ],
+        "xeroConnection": [
+          "examples/dealhub-dev/xero-export.yml"
+        ]
+      }
+    },
+    "xero/getInvoice": {
+      "files": [
+        "examples/dealhub-dev/xero-export.yml"
+      ],
+      "inputs": {
+        "invoiceId": [
+          "examples/dealhub-dev/xero-export.yml"
+        ],
+        "xeroConnection": [
+          "examples/dealhub-dev/xero-export.yml"
+        ]
+      }
+    },
+    "xero/getPayment": {
+      "files": [
+        "examples/dealhub-dev/xero-export.yml"
+      ],
+      "inputs": {
+        "paymentId": [
+          "examples/dealhub-dev/xero-export.yml"
+        ],
+        "xeroConnection": [
+          "examples/dealhub-dev/xero-export.yml"
+        ]
+      }
+    },
+    "xero/listAccounts": {
+      "files": [
+        "examples/dealhub-dev/xero-export.yml"
+      ],
+      "inputs": {
+        "modifiedAfter": [
+          "examples/dealhub-dev/xero-export.yml"
+        ],
+        "where": [
+          "examples/dealhub-dev/xero-export.yml"
+        ],
+        "xeroConnection": [
+          "examples/dealhub-dev/xero-export.yml"
+        ]
+      }
+    },
+    "xero/listConnections": {
+      "files": [
+        "examples/dealhub-dev/xero-export.yml"
+      ],
+      "inputs": {
+        "xeroConnection": [
+          "examples/dealhub-dev/xero-export.yml"
+        ]
+      }
+    },
+    "xero/rawRequest": {
+      "files": [
+        "examples/dealhub-dev/xero-export.yml"
+      ],
+      "inputs": {
+        "connection": [
+          "examples/dealhub-dev/xero-export.yml"
+        ],
+        "data": [
+          "examples/dealhub-dev/xero-export.yml"
+        ],
+        "fileData": [
+          "examples/dealhub-dev/xero-export.yml"
+        ],
+        "fileDataFileNames": [
+          "examples/dealhub-dev/xero-export.yml"
+        ],
+        "formData": [
+          "examples/dealhub-dev/xero-export.yml"
+        ],
+        "headers": [
+          "examples/dealhub-dev/xero-export.yml"
+        ],
+        "maxRetries": [
+          "examples/dealhub-dev/xero-export.yml"
+        ],
+        "method": [
+          "examples/dealhub-dev/xero-export.yml"
+        ],
+        "queryParams": [
+          "examples/dealhub-dev/xero-export.yml"
+        ],
+        "responseType": [
+          "examples/dealhub-dev/xero-export.yml"
+        ],
+        "retryAllErrors": [
+          "examples/dealhub-dev/xero-export.yml"
+        ],
+        "retryDelayMS": [
+          "examples/dealhub-dev/xero-export.yml"
+        ],
+        "timeout": [
+          "examples/dealhub-dev/xero-export.yml"
+        ],
+        "url": [
+          "examples/dealhub-dev/xero-export.yml"
+        ],
+        "useExponentialBackoff": [
+          "examples/dealhub-dev/xero-export.yml"
         ]
       }
     }

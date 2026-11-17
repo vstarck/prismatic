@@ -4,13 +4,13 @@
 | | |
 |---|---|
 | Component key | `persist-data` |
-| Versions in our exports | v33 (15 steps) |
-| Used in | dacodes-stm/netsuite-v1.yaml |
+| Versions in our exports | v9 (29 steps), v11 (21 steps), v33 (15 steps) |
+| Used in | dacodes-stm/netsuite-v1.yaml, dealhub-dev/netsuite-v-1-export.yml, dealhub-dev/sage-native-export.yml, dealhub-dev/xero-export.yml |
 | Docs | https://prismatic.io/docs/components/persist-data · `pdocs show '#506'` |
 
 **Legend:** ✅ YAML key seen in a real export (safe to write) · ❓ docs label with no observed key (UNVERIFIED: get it from an export, never guess) · ⚠️ key seen in an export (safe to write) but not matched to a docs label · ≈ label matched to the key by name similarity (inference).
 
-## `saveInstanceValue` ("Flow - Save Value"): used in 8 steps
+## `saveInstanceValue` ("Flow - Save Value"): used in 35 steps
 
 > Save a value with the specified key for use at a later time
 
@@ -46,7 +46,7 @@
 
 </details>
 
-## `getInstanceValue` ("Flow - Get Value"): used in 5 steps
+## `getInstanceValue` ("Flow - Get Value"): used in 21 steps
 
 > Get the value with the specified key, returning the specified default value if key not present
 
@@ -55,7 +55,7 @@
 | ✅ | `defaultValueInput` | ≈ Default Value | value | — |
 | ✅ | `keyInput` | ≈ Key | value | `"account"` |
 
-**Results read by other steps as:** `<step>.results`
+**Results read by other steps as:** `<step>.results`, `<step>.results}}`
 
 <details><summary>Example from <code>examples/dacodes-stm/netsuite-v1.yaml</code> L1591–1605</summary>
 
@@ -79,7 +79,7 @@
 
 </details>
 
-## `appendInstanceValueToList` ("Flow - Append Value To List"): used in 2 steps
+## `appendInstanceValueToList` ("Flow - Append Value To List"): used in 9 steps
 
 > Append a value to the list with the specified key, creating the list as needed
 

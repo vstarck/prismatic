@@ -4,13 +4,13 @@
 | | |
 |---|---|
 | Component key | `cross-flow` |
-| Versions in our exports | v2 (14 steps) |
-| Used in | dacodes-stm/netsuite-v1.yaml |
+| Versions in our exports | v2 (35 steps), v3 (15 steps) |
+| Used in | dacodes-stm/netsuite-v1.yaml, dealhub-dev/dev-rillet-export.yml, dealhub-dev/netsuite-v-1-export.yml, dealhub-dev/sage-native-export.yml, dealhub-dev/xero-export.yml |
 | Docs | https://prismatic.io/docs/components/cross-flow · `pdocs show '#516'` |
 
 **Legend:** ✅ YAML key seen in a real export (safe to write) · ❓ docs label with no observed key (UNVERIFIED: get it from an export, never guess) · ⚠️ key seen in an export (safe to write) but not matched to a docs label · ≈ label matched to the key by name similarity (inference).
 
-## `invokeFlow` ("Invoke Flow"): used in 11 steps
+## `invokeFlow` ("Invoke Flow"): used in 38 steps
 
 > Invokes another flow and passes data to that flow.
 
@@ -43,12 +43,14 @@
 
 </details>
 
-## `crossFlow` ("Cross Flow Trigger"): used in 3 steps (trigger)
+## `crossFlow` ("Cross Flow Trigger"): used in 12 steps (trigger)
 
 > The cross flow trigger allows you to create flows that are designed to be invoked by other flows.
 
 | | YAML key | Docs label | Types seen | Example |
 |---|---|---|---|---|
+
+**Results read by other steps as:** `<step>.results.body.data.encodedId`, `<step>.results.body.data.id`, `<step>.results.body.data.payload.customerExternalId`
 
 <details><summary>Example from <code>examples/dacodes-stm/netsuite-v1.yaml</code> L639–648</summary>
 

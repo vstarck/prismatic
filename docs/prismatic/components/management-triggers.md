@@ -4,15 +4,38 @@
 | | |
 |---|---|
 | Component key | `management-triggers` |
-| Versions in our exports | _not used in any export yet_ |
-| Used in | — |
+| Versions in our exports | v5 (1 step) |
+| Used in | dealhub-dev/xero-export.yml |
 | Docs | https://prismatic.io/docs/components/management-triggers · `pdocs show '#522'` |
 
 **Legend:** ✅ YAML key seen in a real export (safe to write) · ❓ docs label with no observed key (UNVERIFIED: get it from an export, never guess) · ⚠️ key seen in an export (safe to write) but not matched to a docs label · ≈ label matched to the key by name similarity (inference).
 
+## `instanceDeploy` ("Instance Deploy"): used in 1 step (trigger)
+
+> Executes a Flow when an Instance is deployed
+
+| | YAML key | Docs label | Types seen | Example |
+|---|---|---|---|---|
+
+<details><summary>Example from <code>examples/dealhub-dev/xero-export.yml</code> L103–112</summary>
+
+```yaml
+- action:
+    component:
+      isPublic: true
+      key: management-triggers
+      version: 5
+    key: instanceDeploy
+  description: ''
+  inputs: {}
+  isTrigger: true
+  name: Instance Deployment Trigger
+```
+
+</details>
+
 ## Other actions (docs only, input keys UNVERIFIED)
 
-- `instanceDeploy` "Instance Deploy"
 - `instanceRemove` "Instance Remove"
 - `userLevelConfigDeploy` "User Level Config Deploy"
 - `userLevelConfigRemove` "User Level Config Remove"

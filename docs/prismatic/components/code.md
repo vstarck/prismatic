@@ -4,14 +4,14 @@
 | | |
 |---|---|
 | Component key | `code` |
-| Versions in our exports | v87 (66 steps) |
-| Used in | dacodes-stm/generic-router-export.yml, dacodes-stm/netsuite-v1.yaml |
+| Versions in our exports | v8 (189 steps), v10 (115 steps), v87 (66 steps) |
+| Used in | dacodes-stm/generic-router-export.yml, dacodes-stm/netsuite-v1.yaml, dealhub-dev/dev-rillet-export.yml, dealhub-dev/dev-rillet-smoke-test-export.yml, dealhub-dev/generic-router-export.yml, dealhub-dev/netsuite-v-1-export.yml, dealhub-dev/sage-native-export.yml, dealhub-dev/subskribe-generic-router-export.yml, dealhub-dev/xero-export.yml |
 | Docs | https://prismatic.io/docs/components/code · `pdocs show '#490'` |
-| Data sources seen | runCodeJsonForm (config var "Account Field Mapping"); runCodeJsonForm (config var "Account Look Ups"); runCodeJsonForm (config var "Address Mapping (Optional)"); runCodeJsonForm (config var "Credit Memo Field Mapping"); runCodeJsonForm (config var "Invoice Field Mapping"); runCodeJsonForm (config var "Invoice Lines Custom Mapping"); runCodeJsonForm (config var "Invoice Lines Look Up Fields"); runCodeJsonForm (config var "Invoice Look Up Fields") |
+| Data sources seen | runCodeJsonForm (config var "Account Field Mapping"); runCodeJsonForm (config var "Account Look Ups"); runCodeJsonForm (config var "Address Mapping (Optional)"); runCodeJsonForm (config var "Address Mapping"); runCodeJsonForm (config var "Credit Memo Field Mapping"); runCodeJsonForm (config var "Customer Field Mapping"); runCodeJsonForm (config var "Invoice Billing Address Mapping"); runCodeJsonForm (config var "Invoice Custom Fields Mapping"); runCodeJsonForm (config var "Invoice Field Mapping"); runCodeJsonForm (config var "Invoice Lines Custom Fields Mapping"); runCodeJsonForm (config var "Invoice Lines Custom Mapping"); runCodeJsonForm (config var "Invoice Lines Look Up Fields"); runCodeJsonForm (config var "Invoice Lines Look Ups"); runCodeJsonForm (config var "Invoice Lines Mapping"); runCodeJsonForm (config var "Invoice Look Up Fields"); runCodeJsonForm (config var "Invoice Shipping Address Mapping"); runCodeJsonForm (config var "Multi-Account Mode") |
 
 **Legend:** ✅ YAML key seen in a real export (safe to write) · ❓ docs label with no observed key (UNVERIFIED: get it from an export, never guess) · ⚠️ key seen in an export (safe to write) but not matched to a docs label · ≈ label matched to the key by name similarity (inference).
 
-## `runCode` ("Code Block"): used in 66 steps
+## `runCode` ("Code Block"): used in 370 steps
 
 > Author and run your own code
 
@@ -19,27 +19,23 @@
 |---|---|---|---|---|
 | ✅ | `code` | Code | value | `<js code>` |
 
-**Results read by other steps as:** `<step>.results`, `<step>.results.body`, `<step>.results.entity`, `<step>.results.entityId`, `<step>.results.erpInternalId`, `<step>.results.error`, `<step>.results.errorMessage`, `<step>.results.errorTitle`, `<step>.results.id`, `<step>.results.payload`, …
+**Results read by other steps as:** `<step>.results`, `<step>.results.Address Line 1`, `<step>.results.Address Line 2`, `<step>.results.City`, `<step>.results.ContactID`, `<step>.results.Country`, `<step>.results.Customer Name`, `<step>.results.First Name`, `<step>.results.Last Name`, `<step>.results.Primary Email Address`, …
 
-<details><summary>Example from <code>examples/dacodes-stm/netsuite-v1.yaml</code> L804–819</summary>
+<details><summary>Example from <code>examples/dealhub-dev/dev-rillet-export.yml</code> L685–696</summary>
 
 ```yaml
 - action:
     component:
       isPublic: true
       key: code
-      version: 87
+      version: 10
     key: runCode
   description: ''
   inputs:
     code:
       type: value
-      value: |
-        module.exports = async ({ logger, configVars }, stepResults) => {
-          const customMapping = configVars["Account Field Mapping"] || [];
-          return { data: customMapping };
-        };
-  name: Load Custom Mappings
+      value: "module.exports = async ({ logger, configVars }, stepResults) => {\n\tconst isValid = true;\n\n\treturn {\n\t\tdata: {\n\t\t\tisValid,\n\t\t}\n\t};\n};\n"
+  name: Validate Entity
 ```
 
 </details>

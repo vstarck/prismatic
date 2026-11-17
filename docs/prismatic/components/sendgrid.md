@@ -4,18 +4,19 @@
 | | |
 |---|---|
 | Component key | `sendgrid` |
-| Versions in our exports | v82 (1 step) |
-| Used in | dacodes-stm/netsuite-v1.yaml |
+| Versions in our exports | v7 (1 step), v15 (1 step), v19 (1 step), v82 (1 step) |
+| Used in | dacodes-stm/netsuite-v1.yaml, dealhub-dev/dev-rillet-export.yml, dealhub-dev/netsuite-v-1-export.yml, dealhub-dev/xero-export.yml |
 | Docs | https://prismatic.io/docs/components/sendgrid · `pdocs show '#427'` |
 
 **Legend:** ✅ YAML key seen in a real export (safe to write) · ❓ docs label with no observed key (UNVERIFIED: get it from an export, never guess) · ⚠️ key seen in an export (safe to write) but not matched to a docs label · ≈ label matched to the key by name similarity (inference).
 
-## `sendEmail` ("Send Email"): used in 1 step
+## `sendEmail` ("Send Email"): used in 4 steps
 
 > Sends a single email to one or more recipients.
 
 | | YAML key | Docs label | Types seen | Example |
 |---|---|---|---|---|
+| ✅ | `attachmentDetails` | Attachment Details | structuredObject | `structuredObject:{"contentId":{"type":"value","value":""},"disposition":{"type":"value","value":""},"fileType":{"type":"value","value":""}}` |
 | ✅ | `bcc` | BCC | value | — |
 | ✅ | `cc` | CC | value | — |
 | ✅ | `content` | ≈ Attachment Content | value | — |
@@ -24,8 +25,8 @@
 | ✅ | `fileName` | File Name | value | — |
 | ⚠️ | `fileType` | — | value | — |
 | ✅ | `fromEmail` | From Email | configVar | `cv:"Error Email From"` |
-| ✅ | `fromName` | From Name | configVar | `cv:"Error Email From Name"` |
-| ✅ | `html` | HTML | value | — |
+| ✅ | `fromName` | From Name | configVar, value | `cv:"Error Email From Name"` |
+| ✅ | `html` | HTML | reference, value | `ref:buildEmail.results.html` |
 | ✅ | `multipleAttachments` | Multiple Attachments | value | — |
 | ✅ | `personalizations` | Personalizations | value | `"[]"` |
 | ✅ | `replyToEmail` | Reply To Email | value | — |
@@ -35,17 +36,16 @@
 | ✅ | `subscriptionTracking` | Subscription Tracking | value | `"false"` |
 | ✅ | `text` | Text | reference | `ref:buildEmail.results.errorMessage` |
 | ✅ | `to` | To | reference | `ref:getRecipients.results` |
-| ❓ | UNVERIFIED | Attachment Details | — | — |
 | ❓ | UNVERIFIED | Connection | — | — |
 
-<details><summary>Example from <code>examples/dacodes-stm/netsuite-v1.yaml</code> L1228–1293</summary>
+<details><summary>Example from <code>examples/dealhub-dev/netsuite-v-1-export.yml</code> L1620–1676</summary>
 
 ```yaml
 - action:
     component:
       isPublic: true
       key: sendgrid
-      version: 82
+      version: 15
     key: sendEmail
   description: ''
   inputs:
@@ -58,16 +58,7 @@
     content:
       type: value
       value: ''
-    contentId:
-      type: value
-      value: ''
-    disposition:
-      type: value
-      value: ''
     fileName:
-      type: value
-      value: ''
-    fileType:
       type: value
       value: ''
     fromEmail:
@@ -86,6 +77,15 @@
       type: value
       value: '[]'
     replyToEmail:
+      type: value
+      value: ''
+    replyToName:
+      type: value
+      value: ''
+    sendGridConnection:
+      type: configVar
+      value: SendGrid Connection
+    subject:
 # … truncated
 ```
 

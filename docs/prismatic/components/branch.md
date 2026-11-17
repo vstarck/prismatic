@@ -4,13 +4,13 @@
 | | |
 |---|---|
 | Component key | `branch` |
-| Versions in our exports | v37 (15 steps) |
-| Used in | dacodes-stm/generic-router-export.yml, dacodes-stm/netsuite-v1.yaml |
+| Versions in our exports | v3 (27 steps), v5 (22 steps), v7 (22 steps), v37 (15 steps) |
+| Used in | dacodes-stm/generic-router-export.yml, dacodes-stm/netsuite-v1.yaml, dealhub-dev/dev-rillet-export.yml, dealhub-dev/dev-rillet-smoke-test-export.yml, dealhub-dev/generic-router-export.yml, dealhub-dev/netsuite-v-1-export.yml, dealhub-dev/sage-native-export.yml, dealhub-dev/subskribe-generic-router-export.yml, dealhub-dev/xero-export.yml |
 | Docs | https://prismatic.io/docs/components/branch · `pdocs show '#515'` |
 
 **Legend:** ✅ YAML key seen in a real export (safe to write) · ❓ docs label with no observed key (UNVERIFIED: get it from an export, never guess) · ⚠️ key seen in an export (safe to write) but not matched to a docs label · ≈ label matched to the key by name similarity (inference).
 
-## `branchOnExpression` ("If Condition is Met"): used in 15 steps
+## `branchOnExpression` ("If Condition is Met"): used in 86 steps
 
 > Branch on Expression. Choose which step to execute next based on a condition.
 
@@ -18,7 +18,7 @@
 |---|---|---|---|---|
 | ✅ | `conditions` | ≈ Condition | complex | `[Yes: and(isNotEmpty(ref:getWebhooksInstanceUrl.results, ""))]` |
 
-**Condition operator ids seen in exports:** `and` ×14, `greaterThan` ×5, `exists` ×4, `isNotEmpty` ×3, `equal` ×2, `isTrue` ×2, `or` ×1
+**Condition operator ids seen in exports:** `and` ×88, `exists` ×20, `isNotEmpty` ×20, `isTrue` ×18, `greaterThan` ×17, `equal` ×15, `or` ×3, `doesNotExist` ×1, `isFalse` ×1, `notEqual` ×1
 
 <details><summary>Example from <code>examples/dacodes-stm/generic-router-export.yml</code> L425–751 (nested steps collapsed)</summary>
 

@@ -4,15 +4,41 @@
 | | |
 |---|---|
 | Component key | `schedule-triggers` |
-| Versions in our exports | _not used in any export yet_ |
-| Used in | — |
+| Versions in our exports | v6 (1 step) |
+| Used in | dealhub-dev/netsuite-v-1-export.yml |
 | Docs | https://prismatic.io/docs/components/schedule-triggers · `pdocs show '#523'` |
 
 **Legend:** ✅ YAML key seen in a real export (safe to write) · ❓ docs label with no observed key (UNVERIFIED: get it from an export, never guess) · ⚠️ key seen in an export (safe to write) but not matched to a docs label · ≈ label matched to the key by name similarity (inference).
 
-## Other actions (docs only, input keys UNVERIFIED)
+## `schedule` ("Schedule"): used in 1 step (trigger)
 
-- `schedule` "Schedule"
+> Invoke a flow on a recurring custom schedule.
+
+| | YAML key | Docs label | Types seen | Example |
+|---|---|---|---|---|
+
+<details><summary>Example from <code>examples/dealhub-dev/netsuite-v-1-export.yml</code> L5181–5196</summary>
+
+```yaml
+- action:
+    component:
+      isPublic: true
+      key: schedule-triggers
+      version: 6
+    key: schedule
+  description: ''
+  inputs: {}
+  isTrigger: true
+  name: Payment Via ERP Trigger
+  schedule:
+    meta:
+      scheduleType: week
+      timeZone: America/Buenos_Aires
+    type: value
+    value: 00 12 * * */1
+```
+
+</details>
 
 <!-- GENERATED:END -->
 

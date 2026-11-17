@@ -4,13 +4,13 @@
 | | |
 |---|---|
 | Component key | `webhook-triggers` |
-| Versions in our exports | v13 (5 steps) |
-| Used in | dacodes-stm/generic-router-export.yml, dacodes-stm/netsuite-v1.yaml |
+| Versions in our exports | v6 (11 steps), v8 (11 steps), v13 (5 steps) |
+| Used in | dacodes-stm/generic-router-export.yml, dacodes-stm/netsuite-v1.yaml, dealhub-dev/dev-rillet-export.yml, dealhub-dev/dev-rillet-smoke-test-export.yml, dealhub-dev/generic-router-export.yml, dealhub-dev/netsuite-v-1-export.yml, dealhub-dev/sage-native-export.yml, dealhub-dev/subskribe-generic-router-export.yml, dealhub-dev/xero-export.yml |
 | Docs | https://prismatic.io/docs/components/webhook-triggers · `pdocs show '#524'` |
 
 **Legend:** ✅ YAML key seen in a real export (safe to write) · ❓ docs label with no observed key (UNVERIFIED: get it from an export, never guess) · ⚠️ key seen in an export (safe to write) but not matched to a docs label · ≈ label matched to the key by name similarity (inference).
 
-## `webhook` ("Universal Webhook"): used in 5 steps (trigger)
+## `webhook` ("Universal Webhook"): used in 27 steps (trigger)
 
 > Invoke a flow by making an HTTP request to the trigger's URL.
 
@@ -23,7 +23,7 @@
 | ❓ | UNVERIFIED | Response Content Type | — | `application/json` |
 | ❓ | UNVERIFIED | Response Status Code | — | `200` |
 
-**Results read by other steps as:** `<step>.results.body.data`, `<step>.results.body.data.CustomerExternalId`, `<step>.results.body.data.EventType`, `<step>.results.body.data.id`
+**Results read by other steps as:** `<step>.results.body.data`, `<step>.results.body.data.CustomerExternalId`, `<step>.results.body.data.EventType`, `<step>.results.body.data.customerExternalId`, `<step>.results.body.data.id`
 
 <details><summary>Example from <code>examples/dacodes-stm/generic-router-export.yml</code> L19–40</summary>
 

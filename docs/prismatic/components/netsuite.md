@@ -4,14 +4,14 @@
 | | |
 |---|---|
 | Component key | `netsuite` |
-| Versions in our exports | v19 (13 steps) |
-| Used in | dacodes-stm/netsuite-v1.yaml |
+| Versions in our exports | v19 (13 steps), v23 (30 steps) |
+| Used in | dacodes-stm/netsuite-v1.yaml, dealhub-dev/netsuite-v-1-export.yml |
 | Docs | https://prismatic.io/docs/components/netsuite · `pdocs show '#397'` |
 | Connections seen | oauthClientCredentials (config var "NetSuite Connection") |
 
 **Legend:** ✅ YAML key seen in a real export (safe to write) · ❓ docs label with no observed key (UNVERIFIED: get it from an export, never guess) · ⚠️ key seen in an export (safe to write) but not matched to a docs label · ≈ label matched to the key by name similarity (inference).
 
-## `suiteQLQuery` ("SuiteQL Query"): used in 7 steps
+## `suiteQLQuery` ("SuiteQL Query"): used in 21 steps
 
 > Execute a SuiteQL query through NetSuite's REST Web Services.
 
@@ -21,35 +21,32 @@
 | ⚠️ | `debugInput` | — | value | `"false"` |
 | ⚠️ | `limitInput` | — | value | `"1000"` |
 | ⚠️ | `offsetInput` | — | value | — |
-| ⚠️ | `suiteQLInput` | — | reference | `ref:buildGetCreditMemoQuery.results` |
-| ❓ | UNVERIFIED | Pagination | — | — |
+| ✅ | `pagination` | Pagination | structuredObject | `structuredObject:{"limitInput":{"type":"value","value":"1000"}}` |
+| ⚠️ | `suiteQLInput` | — | reference, value | `ref:buildGetCreditMemoQuery.results` |
 | ❓ | UNVERIFIED | SuiteQL Payload | — | `See Example` |
 
-**Results read by other steps as:** `<step>.results.data.items[0].id`, `<step>.results.data.totalResults`
+**Results read by other steps as:** `<step>.results.data.count`, `<step>.results.data.items`, `<step>.results.data.items.0`, `<step>.results.data.items[0].id`, `<step>.results.data.totalResults`
 
-<details><summary>Example from <code>examples/dacodes-stm/netsuite-v1.yaml</code> L375–398</summary>
+<details><summary>Example from <code>examples/dealhub-dev/netsuite-v-1-export.yml</code> L414–434</summary>
 
 ```yaml
 - action:
     component:
       isPublic: true
       key: netsuite
-      version: 19
+      version: 23
     key: suiteQLQuery
   description: ''
   inputs:
     connection:
       type: configVar
       value: NetSuite Connection
-    debugInput:
-      type: value
-      value: 'false'
-    limitInput:
-      type: value
-      value: '1000'
-    offsetInput:
-      type: value
-      value: ''
+    pagination:
+      type: structuredObject
+      value:
+        limitInput:
+          type: value
+          value: '1000'
     suiteQLInput:
       type: reference
       value: buildGetCreditMemoQuery.results
@@ -58,7 +55,7 @@
 
 </details>
 
-## `createRecord` ("Create Record"): used in 2 steps
+## `createRecord` ("Create Record"): used in 8 steps
 
 > Create record of specified type.
 
@@ -66,28 +63,25 @@
 |---|---|---|---|---|
 | ✅ | `connection` | Connection | configVar | `cv:"NetSuite Connection"` |
 | ⚠️ | `debugInput` | — | value | `"false"` |
-| ✅ | `payload` | Payload | reference | `ref:parseNsAccountData.results` |
+| ✅ | `payload` | Payload | reference, value | `ref:parseNsAccountData.results` |
 | ✅ | `recordType` | Record Type | value | `"customer"` |
 
 **Results read by other steps as:** `<step>.results.data.id`
 
-<details><summary>Example from <code>examples/dacodes-stm/netsuite-v1.yaml</code> L1026–1046</summary>
+<details><summary>Example from <code>examples/dealhub-dev/netsuite-v-1-export.yml</code> L1403–1420</summary>
 
 ```yaml
 - action:
     component:
       isPublic: true
       key: netsuite
-      version: 19
+      version: 23
     key: createRecord
   description: ''
   inputs:
     connection:
       type: configVar
       value: NetSuite Connection
-    debugInput:
-      type: value
-      value: 'false'
     payload:
       type: reference
       value: parseNsAccountData.results
@@ -99,7 +93,7 @@
 
 </details>
 
-## `getRecord` ("Get Record"): used in 2 steps
+## `getRecord` ("Get Record"): used in 7 steps
 
 > Get record of specified type.
 
@@ -109,29 +103,26 @@
 | ⚠️ | `debugInput` | — | value | `"false"` |
 | ✅ | `expandSubResources` | Expand Sub-Resources | value | `"false"` |
 | ✅ | `fields` | ≈ Fields to Return | complex | — |
-| ✅ | `id` | ≈ Record ID | reference | `ref:getInvoiceId.results` |
+| ✅ | `id` | ≈ Record ID | reference, value | `ref:getInvoiceId.results` |
 | ✅ | `recordType` | Record Type | value | `"invoice"` |
 | ✅ | `simpleEnumFormat` | Simple Enum Format | value | `"false"` |
 
 **Results read by other steps as:** `<step>.results.data`
 
-<details><summary>Example from <code>examples/dacodes-stm/netsuite-v1.yaml</code> L195–224</summary>
+<details><summary>Example from <code>examples/dealhub-dev/netsuite-v-1-export.yml</code> L240–266</summary>
 
 ```yaml
 - action:
     component:
       isPublic: true
       key: netsuite
-      version: 19
+      version: 23
     key: getRecord
   description: ''
   inputs:
     connection:
       type: configVar
       value: NetSuite Connection
-    debugInput:
-      type: value
-      value: 'false'
     expandSubResources:
       type: value
       value: 'false'
@@ -152,7 +143,7 @@
 
 </details>
 
-## `rawRequest` ("Raw Request"): used in 2 steps
+## `rawRequest` ("Raw Request"): used in 4 steps
 
 > Send raw HTTP request to NetSuite.
 
@@ -180,14 +171,14 @@
 | ❓ | UNVERIFIED | Retry On All Errors | — | `false` |
 | ❓ | UNVERIFIED | Retry Delay (ms) | — | `0` |
 
-<details><summary>Example from <code>examples/dacodes-stm/netsuite-v1.yaml</code> L439–498</summary>
+<details><summary>Example from <code>examples/dealhub-dev/netsuite-v-1-export.yml</code> L475–531</summary>
 
 ```yaml
 - action:
     component:
       isPublic: true
       key: netsuite
-      version: 19
+      version: 23
     key: rawRequest
   description: ''
   inputs:
@@ -197,9 +188,6 @@
     data:
       type: reference
       value: buildApplyCreditmemoToInvoicePayload.results.body
-    debugRequest:
-      type: value
-      value: 'false'
     fileData:
       type: complex
       value: []
@@ -228,7 +216,95 @@
       type: value
       value: 'false'
     retryDelayMS:
+      type: value
+      value: '0'
+    serviceType:
 # … truncated
+```
+
+</details>
+
+## `updateRecord` ("Update Record"): used in 2 steps
+
+> Update record of the specified type.
+
+| | YAML key | Docs label | Types seen | Example |
+|---|---|---|---|---|
+| ✅ | `connection` | Connection | configVar | `cv:"NetSuite Connection"` |
+| ✅ | `id` | ≈ Record ID | reference, value | `"950116"` |
+| ✅ | `payload` | Payload | value | `<text 3 lines, 41 chars>` |
+| ✅ | `recordType` | Record Type | value | `"invoice"` |
+| ✅ | `replace` | Replace | complex | — |
+| ✅ | `replaceSelectedFields` | Replace Selected Fields | value | `"false"` |
+
+<details><summary>Example from <code>examples/dealhub-dev/netsuite-v-1-export.yml</code> L4593–4622</summary>
+
+```yaml
+- action:
+    component:
+      isPublic: true
+      key: netsuite
+      version: 23
+    key: updateRecord
+  description: ''
+  inputs:
+    connection:
+      type: configVar
+      value: NetSuite Connection
+    id:
+      type: value
+      value: '950116'
+    payload:
+      type: value
+      value: |-
+        {
+          "custbody_gs_end_customer": "90674"
+        }
+    recordType:
+      type: value
+      value: invoice
+    replace:
+      type: complex
+      value: []
+    replaceSelectedFields:
+      type: value
+      value: 'false'
+  name: Update Record
+```
+
+</details>
+
+## `deleteRecord` ("Delete Record"): used in 1 step
+
+> Delete record of the specified type.
+
+| | YAML key | Docs label | Types seen | Example |
+|---|---|---|---|---|
+| ✅ | `connection` | Connection | configVar | `cv:"NetSuite Connection"` |
+| ✅ | `id` | ≈ Record ID | value | `"4977"` |
+| ✅ | `recordType` | Record Type | value | `"invoice"` |
+
+<details><summary>Example from <code>examples/dealhub-dev/netsuite-v-1-export.yml</code> L4488–4505</summary>
+
+```yaml
+- action:
+    component:
+      isPublic: true
+      key: netsuite
+      version: 23
+    key: deleteRecord
+  description: ''
+  inputs:
+    connection:
+      type: configVar
+      value: NetSuite Connection
+    id:
+      type: value
+      value: '4977'
+    recordType:
+      type: value
+      value: invoice
+  name: Delete Record
 ```
 
 </details>
@@ -240,9 +316,7 @@
 - `pollRecords` "New and Updated Records": inputs Additional Filter, Connection, Look-back Date, Record Type, Show New Records, Show Updated Records
 - `selectRecord` "Select Record": inputs Connection, Pagination, Query, Record Field, Record Type
 - `selectSuiteQl` "Select SuiteQL": inputs Connection, Key Field, Label Field, Pagination, SuiteQL Payload
-- `deleteRecord` "Delete Record": inputs Connection, Record ID, Record Type
 - `listRecord` "List Records": inputs Connection, Pagination, Query, Record Type
-- `updateRecord` "Update Record": inputs Connection, Record ID, Payload, Record Type, Replace, Replace Selected Fields
 
 <!-- GENERATED:END -->
 

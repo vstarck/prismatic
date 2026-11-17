@@ -4,13 +4,13 @@
 | | |
 |---|---|
 | Component key | `sleep` |
-| Versions in our exports | v7 (1 step) |
-| Used in | dacodes-stm/netsuite-v1.yaml |
+| Versions in our exports | v2 (3 steps), v7 (1 step) |
+| Used in | dacodes-stm/netsuite-v1.yaml, dealhub-dev/generic-router-export.yml, dealhub-dev/subskribe-generic-router-export.yml |
 | Docs | https://prismatic.io/docs/components/sleep · `pdocs show '#519'` |
 
 **Legend:** ✅ YAML key seen in a real export (safe to write) · ❓ docs label with no observed key (UNVERIFIED: get it from an export, never guess) · ⚠️ key seen in an export (safe to write) but not matched to a docs label · ≈ label matched to the key by name similarity (inference).
 
-## `sleep` ("Sleep"): used in 1 step
+## `sleep` ("Sleep"): used in 4 steps
 
 > Sleep for a number of milliseconds before continuing the integration.
 
