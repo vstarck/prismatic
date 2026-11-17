@@ -1,0 +1,50 @@
+{
+  "connection": { "key": "rilletApiKey", "values": { "environment": "sandbox" } },
+  "cases": [
+    {
+      "name": "created",
+      "expect": "success",
+      "inputs": { "invoice": "{\"scope\": \"REVENUE_RECOGNITION_ONLY\", \"customer_id\": \"0199e21a-14c2-7abc-9d3e-112233445566\", \"invoice_number\": \"INV-1001\", \"invoice_date\": \"2026-11-06\", \"external_references\": [{\"type\": \"dealhub\", \"id\": \"INV-1001\"}], \"items\": [{\"product_id\": \"0199e21a-14c2-7abc-9d3e-998877665544\", \"description\": \"{{PII}}\", \"quantity\": 1, \"total_amount\": {\"amount\": \"100.00\", \"currency\": \"USD\"}, \"external_references\": [{\"type\": \"dealhub\", \"id\": \"LINE-1\"}]}]}" },
+      "http": [
+        {
+          "method": "POST",
+          "url": "https://sandbox.api.rillet.com/invoices",
+          "status": 200,
+          "body": { "id": "0199e21a-14c2-7abc-9d3e-223344556677", "invoice_number": "INV-1001", "customer_address": { "line1": "{{PII}}" } }
+        }
+      ]
+    },
+    {
+      "name": "held for approval",
+      "expect": "success",
+      "inputs": { "invoice": "{\"scope\": \"REVENUE_RECOGNITION_ONLY\", \"invoice_number\": \"INV-1002\", \"items\": [{\"description\": \"{{PII}}\"}]}", "idempotencyKey": "INV-1002" },
+      "http": [
+        {
+          "method": "POST",
+          "url": "https://sandbox.api.rillet.com/invoices?idempotency_key=INV-1002",
+          "status": 202,
+          "body": { "invoice_id": "0199e21a-14c2-7abc-9d3e-223344556677", "status": "PENDING", "proposal": { "items": [{ "description": "{{PII}}" }] } }
+        }
+      ]
+    },
+    {
+      "name": "api error echoes the request",
+      "expect": "error",
+      "inputs": { "invoice": "{\"invoice_number\": \"INV-1003\", \"items\": [{\"description\": \"{{PII}}\"}]}" },
+      "http": [
+        {
+          "method": "POST",
+          "url": "https://sandbox.api.rillet.com/invoices",
+          "status": 422,
+          "body": { "title": "Invalid invoice", "detail": "Invalid line for {{PII}}" }
+        }
+      ]
+    },
+    {
+      "name": "invalid json is not echoed",
+      "expect": "error",
+      "inputs": { "invoice": "{\"invoice_number\": \"{{PII}}\"," },
+      "http": []
+    }
+  ]
+}
