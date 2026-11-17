@@ -1,0 +1,37 @@
+{
+  "connection": { "key": "rilletApiKey", "values": { "environment": "sandbox" } },
+  "cases": [
+    {
+      "name": "created",
+      "expect": "success",
+      "inputs": { "customer": "{\"name\": \"{{PII}}\", \"external_references\": [{\"type\": \"dealhub\", \"id\": \"ACME-1001\"}], \"emails\": [{\"email\": \"{{PII}}@example.test\", \"type\": \"MAIN_SENDER\"}]}" },
+      "http": [
+        {
+          "method": "POST",
+          "url": "https://sandbox.api.rillet.com/customers",
+          "status": 200,
+          "body": { "id": "0199e21a-14c2-7abc-9d3e-112233445566", "name": "{{PII}}", "emails": [{ "email": "{{PII}}@example.test", "type": "MAIN_SENDER" }] }
+        }
+      ]
+    },
+    {
+      "name": "api error echoes the request",
+      "expect": "error",
+      "inputs": { "customer": "{\"name\": \"{{PII}}\"}" },
+      "http": [
+        {
+          "method": "POST",
+          "url": "https://sandbox.api.rillet.com/customers",
+          "status": 422,
+          "body": { "title": "Invalid customer", "detail": "Invalid billing address for {{PII}}" }
+        }
+      ]
+    },
+    {
+      "name": "invalid json is not echoed",
+      "expect": "error",
+      "inputs": { "customer": "{\"name\": \"{{PII}}\"," },
+      "http": []
+    }
+  ]
+}

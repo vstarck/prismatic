@@ -1,7 +1,7 @@
 {
   "source": "external/prismatic/components/rillet",
   "orgs": { "dev": { "profile": "dealhub-dev" } },
-  "surface": { "actions": ["healthCheck", "findCustomerByExternalReference", "findInvoiceByExternalReference"], "triggers": [] },
+  "surface": { "actions": ["healthCheck", "findCustomerByExternalReference", "createCustomer", "findInvoiceByExternalReference"], "triggers": [] },
   "allow": [
     { "rule": "dist:assigned-secret", "item": "index.js#assigned-secret#14d2edd6", "reason": "Spectral testing.js JSDoc example key; Spectral's entry re-exports testing, so it is bundled" },
     { "rule": "dist:email", "item": "index.js#email#edf4f743", "reason": "Spectral testing.js placeholder user email in a test fixture, not personal data" },

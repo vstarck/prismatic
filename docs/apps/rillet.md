@@ -88,6 +88,10 @@ All from the spec. Lists take `limit` and `cursor`. `sort_by` sorts **descending
   `EXTERNAL_REFERENCE_TYPE_MISSING`; only a create would. None of the 50 sandbox customers listed has an external
   reference yet, so whether `CUSTOMER_CUSTOM` is accepted on create is still unknown.
 
+- **Create (observed, sandbox, 2026-11-17):** `POST /customers` with `name`, `external_references` and one `MAIN_SENDER`
+  email answers `200` with the customer; omitted fields come back defaulted (`payment_terms: 0`, empty address lists).
+  The new customer is found at once by `GET /customers?external_reference_type&external_reference_id`.
+
 ## Invoices
 
 - **`scope` selects the request shape** (`CreateInvoiceRequest` is a `oneOf` with discriminator `scope`):

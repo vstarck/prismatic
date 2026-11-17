@@ -45,6 +45,7 @@ Bills, vendors, journal entries, reports (unless the target doc changes).
 - [x] Component: replace the template description "Rillet Integration" (`src/index.ts`): "Rillet accounting API: customers, invoices and payments" (v2, 2026-11-16)
 - [x] Component: `findInvoiceByExternalReference` (read-only), published as `rillet` v2 to "DealHub - EU - Dev" (2026-11-16)
 - [x] Component v3 (ready, not published): Find Customer by External Reference without its `debug` input (sidesteps `pii-in-console`), blank-reference guards on both finds, `dealhub` examples; surface + probe (2026-11-17)
+- [x] Component v4 (ready, not published): Create Customer (`POST /customers`, body as JSON, input style A chosen by the maintainer); one approved sandbox write: customer `01a1e993-…` (2026-11-17)
 - [ ] Grow the surface (order in the log's "Next (component)"; `pii-in-console` fix before any action with a debug input ships)
 - [ ] Router: replace the fixed 40 s sleep with a bounded poll-until-complete loop; single callback path (router only)
 - [ ] Customer, Invoice Created, Invoice Cancelled flows
