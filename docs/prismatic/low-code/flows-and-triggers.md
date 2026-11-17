@@ -134,7 +134,7 @@ Per-flow **Security Type**. YAML key: flow-level `endpointSecurityType`.
 | No API Keys | `unsecured` | Open. Secure another way, e.g. HMAC. |
 | Secured by Customer (optional) | `customer_optional` (seen on every flow in the export, including cross-flow flows) | Customer may set keys at deploy (auto-generated or their own). Appears on the first config wizard page. |
 | Secured by Customer, **Required** | `customer_required` | Customer must supply at least one key. |
-| Secured by Organization | `organization` (+ `organizationApiKeys: [..]` in the SDK) | Org-wide keys for all instances. |
+| Secured by Organization | `organization` (+ `organizationApiKeys: [..]` in the SDK). **Observed** in low-code YAML (`examples/dealhub-dev/dev-rillet-export.yml` L30); the keys themselves were not in the export | Org-wide keys for all instances. |
 
 - Callers send the `Api-Key: <key>` header. A flow can have several keys, so `webhookApiKeys` values are arrays.
 - A **Trigger Details** config-wizard element can show URLs and keys to customers.
@@ -264,7 +264,7 @@ Source: https://prismatic.io/docs/integrations/integration-runner-environment-li
    - Universal webhook trigger input keys are `body`, `contentType`, `headers` (complex) and `statusCode`.
    - Stop Execution input keys are `contentType`, `headers`, `jsonBody` and `statusCode`. Note that `jsonBody` differs from its UI label "Response Body".
    - `endpointType` value set (code-native docs): `flow_specific` | `instance_specific` | `shared_instance`. yaml-format.md calls the values UNVERIFIED, and only `flow_specific` has been observed.
-   - `endpointSecurityType` value set (code-native docs): `unsecured` | `customer_optional` | `customer_required` | `organization`. Only `customer_optional` has been observed, and it is also on cross-flow flows.
+   - `endpointSecurityType` value set (code-native docs): `unsecured` | `customer_optional` | `customer_required` | `organization`. `customer_optional` (also on cross-flow flows) and `organization` have been observed.
    - Cross-flow sync uses the same flow-level `isSynchronous` (observed `true` on the cross-flow-triggered "Get Look Up Entities").
 7. **No YAML keys known** for:
    - schedule / Schedule config-var binding / singleton

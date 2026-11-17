@@ -30,6 +30,40 @@ Reference for the logic, trigger, helper and application connectors that our low
 | UUID — `uuid` | `generateUUID`: v4 (Lower / Upper Case UUID, Remove dashes?); `emptyUUID`: nil UUID. Source: https://prismatic.io/docs/components/uuid.md |
 | Hash — `hash` | Trigger `hmacWebhookTrigger` validates an HMAC header (HMAC Hash Function, HMAC Header Name, Secret Key, and the same response inputs as the webhook). `computeHash` (Hash Function, Message); `computeHmac` (Hash Function, Message, Secret Key); `compute<alg>` (Message), with the algorithm in lowercase, e.g. `computesha256`, `computemd5` or `computesha3-256`. Source: https://prismatic.io/docs/components/hash.md |
 
+## Custom components (private connectors)
+
+- **Per org, per region.** A custom component exists only in the org (tenant) it was published to. Multi-region
+  setups publish to each region (`prism components:publish --profile eu`). An imported integration needs every
+  private component it references to already exist in the target org, under the same key. Sources: llms-full #150
+  "Publishing a Custom Component", #132 "Integrations in Multiple Regions".
+- **Versions.** The first publish is v1, and each republish adds 1. Integrations stay pinned until someone clicks
+  "Change version" in the designer. In YAML: `component: {isPublic: false, key: <key>, version: <n>}`.
+  Exports made with `--latest-components` write `version: LATEST`; DealHub's own repo exports do this everywhere.
+  Source: #150; `external/prismatic` exports (2026-11-12).
+- **Build and publish.** Spectral (TypeScript): `npm run build` (webpack in older components, tsdown in the current template) creates `dist/`, then
+  `prism components:publish` (optional `--comment`, `--commitHash`, `--commitUrl`, `--repoUrl`). This writes to the
+  org. Source: #150; DealHub's `dealhub-billing/package.json`.
+- **What publish uploads** (read in the `prism` 10.6.0 CLI source, 2026-11-13):
+  1. Finds `package.json` upwards, `chdir`s into `dist/`, `require`s `dist/index.js` and reads its default export
+     (the component definition). Checks `label`, `description` and that the icons exist and are `.png`.
+  2. Zips **all of `dist/`**. The zip's SHA1 is the version's `signature` (`--skip-on-signature-match` skips an
+     unchanged publish).
+  3. GraphQL `publishComponent` sends the **metadata only**: definition, actions, triggers, data sources, connections
+     (keys, labels, inputs), comment, customer, commit attributes. The org creates the next version number and
+     returns pre-signed upload URLs.
+  4. HTTP `PUT`s the icon, the connection icons and the zip. `--include-source` also uploads `package.json` plus
+     the tsconfig `include` folders (default `src`). `--wait` (default) polls until the version is available.
+  - No `node_modules` is uploaded: the bundle must contain every dependency (tsdown `alwaysBundle`). Anything in
+    `dist/` ships, so keep `.env`, fixtures and notes out of it.
+  - Source: `~/.npm/_npx/*/node_modules/@prismatic-io/prism/lib/index.js`; flags in #103 CLI reference; `signature`
+    = "hex-encoded SHA1 hash of the uploaded Component package" (#93 Queries).
+- **Testing.** Unit tests run offline with Jest and Spectral's test harness. `prism components:dev:test` runs an
+  action in the real runner, but it **publishes a temporary component and test integration into the org**
+  (`--clean-up` removes them), so it isn't read-only. `components:dev:run` runs a local command with an existing
+  instance's connection values. Source: #103 CLI reference.
+- **In our orgs (observed):** DealHub DEV has `dealhub-billing` (v15/16/21 pinned by different integrations) and
+  `dealhub-billy` (v5, pinned by Xero). Source: `examples/dealhub-dev/*.yml`, 2026-11-12.
+
 ## Discrepancies and open questions
 
 1. **Branch `isNotEmpty`** shows up in our YAML, but the docs list only "is empty". The YAML ids of the other operators, of `or`, and of `branchOnValue` / `selectExecutedStepResult` are unverified.
