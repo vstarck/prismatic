@@ -17,6 +17,7 @@ integrations/
 |---|---|
 | [fizzbuzz](fizzbuzz/README.md) | Hand-authored reference (loop + code steps). Not yet imported |
 | [rillet](rillet/TARGET.md) | DealHub ⇄ Rillet. **Target doc draft only** (arc 0005) |
+| [rillet-dev](rillet-dev/README.md) | **Dev only.** "DEV – Rillet": health check, plus the invoice and account flows under construction (steps in `rillet/steps/`) |
 
 ## Rules
 

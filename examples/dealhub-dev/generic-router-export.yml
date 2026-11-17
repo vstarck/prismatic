@@ -1,0 +1,1674 @@
+category: Infra
+configPages:
+  - elements:
+      - type: configVar
+        value: Prismatic Connection
+      - type: configVar
+        value: Retry Enabled Customers List
+    name: Configuration
+defaultInstanceProfile: Default Instance Profile
+definitionVersion: 7
+description: ''
+documentation: ''
+endpointType: flow_specific
+flows:
+  - description: ''
+    endpointSecurityType: customer_optional
+    isAgentFlow: false
+    isSynchronous: false
+    name: Generic Router
+    steps:
+      - action:
+          component:
+            isPublic: true
+            key: webhook-triggers
+            version: 6
+          key: webhook
+        description: ''
+        inputs:
+          body:
+            type: value
+            value: ''
+          contentType:
+            type: value
+            value: ''
+          headers:
+            type: complex
+            value: []
+          statusCode:
+            type: value
+            value: ''
+        isTrigger: true
+        name: General Router Processor
+      - action:
+          component:
+            isPublic: true
+            key: prismatic
+            version: 4
+          key: listCustomers
+        description: ''
+        inputs:
+          after:
+            type: value
+            value: ''
+          before:
+            type: value
+            value: ''
+          connection:
+            type: configVar
+            value: Prismatic Connection
+          descriptionContains:
+            type: value
+            value: ''
+          externalId:
+            type: reference
+            value: generalRouterProcessor.results.body.data.CustomerExternalId
+          labelContains:
+            type: value
+            value: ''
+          last:
+            type: value
+            value: ''
+          name:
+            type: value
+            value: ''
+          nameContains:
+            type: value
+            value: ''
+          nameStartsWith:
+            type: value
+            value: ''
+          offset:
+            type: value
+            value: ''
+        name: List Customers
+      - action:
+          component:
+            isPublic: true
+            key: branch
+            version: 3
+          key: branchOnExpression
+        branches:
+          - name: 'Yes'
+            steps: []
+          - name: Else
+            steps:
+              - action:
+                  component:
+                    isPublic: true
+                    key: stop-execution
+                    version: 3
+                  key: stopExecution
+                description: ''
+                inputs:
+                  contentType:
+                    type: value
+                    value: application/json
+                  headers:
+                    type: complex
+                    value: []
+                  jsonBody:
+                    type: value
+                    value: Customer does not exist in Prismatic.
+                  statusCode:
+                    type: value
+                    value: '200'
+                name: Break Flow.
+        description: ''
+        inputs:
+          conditions:
+            type: complex
+            value:
+              - name: 'Yes'
+                type: complex
+                value:
+                  - and
+                  - - isNotEmpty
+                    - name: ''
+                      type: reference
+                      value: listCustomers.results.data.data.customers.nodes
+                    - name: ''
+                      type: value
+                      value: ''
+        name: Customer Exists?
+      - action:
+          component:
+            isPublic: true
+            key: prismatic
+            version: 4
+          key: rawRequest
+        description: ''
+        inputs:
+          connection:
+            type: configVar
+            value: Prismatic Connection
+          query:
+            type: value
+            value: |-
+              query listInstances($customer: ID, $enabled: Boolean) {
+                instances(customer: $customer, enabled: $enabled,     sortBy: {direction: ASC, field: CREATED_AT}) {
+                  totalCount
+                  nodes {
+                    id
+                    name
+                    description
+                    enabled
+                    lastDeployedAt
+                    deployedVersion
+                    systemSuspended
+                    inFailedState
+                    needsDeploy
+                    lastExecutedAt
+                    flowConfigs {
+                      edges {
+                        node {
+                          id
+                          flow {
+                            name
+                          }
+                          webhookUrl
+                        }
+                      }
+                    }
+                    integration {
+                      id
+                    }
+                    customer {
+                      name
+                      externalId
+                      id
+                    }
+                  }
+                }
+              }
+          variables:
+            type: complex
+            value:
+              - name:
+                  type: value
+                  value: customer
+                type: reference
+                value: listCustomers.results.data.data.customers.nodes.0.id
+              - name:
+                  type: value
+                  value: enabled
+                type: value
+                value: 'true'
+        name: Live Instances
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 8
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: |-
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                const flowName = stepResults.generalRouterProcessor.results.body.data["EventType"] || '';
+
+                return { data: flowName };
+              };
+        name: Get Flow Name
+      - action:
+          component:
+            isPublic: true
+            key: branch
+            version: 3
+          key: branchOnExpression
+        branches:
+          - name: Exist
+            steps:
+              - action:
+                  component:
+                    isPublic: true
+                    key: code
+                    version: 8
+                  key: runCode
+                description: ''
+                inputs:
+                  code:
+                    type: value
+                    value: >
+                      module.exports = async ({ logger, configVars },
+                      stepResults) => {
+                        let payload = stepResults.generalRouterProcessor.results.body.data.Payload;
+                        const entityId = stepResults.generalRouterProcessor.results.body.data.Id;
+                        const entity = stepResults.generalRouterProcessor.results.body.data.Entity;
+                        const flowName = stepResults.getFlowName.results;
+
+                        if (typeof payload === "string") {
+                          try {
+                            payload = JSON.parse(payload);
+                          } catch (e) {
+                            return { error: "Invalid JSON in Payload" };
+                          }
+                        }
+
+                        const dataRaw = payload["Data"];
+                        if (!dataRaw) {
+                          return { error: "Missing 'Data' in payload" };
+                        }
+
+                        let dataPayload;
+                        try {
+                          dataPayload = JSON.parse(dataRaw);
+                        } catch (err) {
+                          return { error: "Invalid JSON in 'Data'" };
+                        }
+
+                        const accountRaw = payload["Account"];
+                        if (!accountRaw) {
+                          return { error: "Missing 'Account' in payload" };
+                        }
+
+                        let account;
+                        try {
+                          account = JSON.parse(accountRaw);
+                        } catch (err) {
+                          return { error: "Invalid JSON in 'Account'" };
+                        }
+
+                        const canceledInvoiceRaw = payload["CanceledInvoice"];
+                        let canceledInvoice;
+                        if (!canceledInvoiceRaw) {
+                          if (flowName === "Invoice Cancelled") {
+                            return { error: "Missing 'CanceledInvoice' in payload" };
+                          }
+                        } else {
+                          try {
+                            canceledInvoice = JSON.parse(canceledInvoiceRaw);
+                          } catch (err) {
+                            return { error: "Invalid JSON in Invoice Cancelled" };
+                          }
+                        }
+
+                        const paymentPayloadRaw = payload["Payment"];
+                        let payment;
+                        if (!paymentPayloadRaw) {
+                          if (flowName === "Invoice Paid") {
+                            return { error: "Missing 'Payment' in payload" };
+                          }
+                        } else {
+                          try {
+                            payment = JSON.parse(paymentPayloadRaw);
+                          } catch (err) {
+                            return { error: "Invalid JSON in Invoice Paid" };
+                          }
+                        }
+
+                        return {
+                          dataPayload,
+                          account,
+                          entityId,
+                          entity,
+                          canceledInvoice,
+                          payment
+                        };
+                      };
+                name: Get Payload
+              - action:
+                  component:
+                    isPublic: true
+                    key: code
+                    version: 8
+                  key: runCode
+                description: ''
+                inputs:
+                  code:
+                    type: value
+                    value: >
+                      module.exports = async ({ logger, configVars },
+                      stepResults) => {
+                        const data = stepResults.liveInstances.results.data.data;
+                        const instances = data.instances.nodes;
+
+                        const instanceWebhooks = instances.find((inst) => inst.name === "Webhooks");
+
+                        let webhookUrl = '';
+
+                        if (instanceWebhooks) {
+                          const flowEdge = instanceWebhooks.flowConfigs.edges.find(
+                            (edge) => edge.node.flow.name === "Notify Event",
+                          );
+
+                          if (flowEdge) {
+                            webhookUrl = flowEdge.node.webhookUrl;
+                          }
+                        }
+
+                        return { data: webhookUrl };
+                      };
+                name: Get WEBHOOKS Instance URL
+              - action:
+                  component:
+                    isPublic: true
+                    key: branch
+                    version: 3
+                  key: branchOnExpression
+                branches:
+                  - name: 'Yes'
+                    steps:
+                      - action:
+                          component:
+                            isPublic: true
+                            key: code
+                            version: 8
+                          key: runCode
+                        description: ''
+                        inputs:
+                          code:
+                            type: value
+                            value: >
+                              module.exports = async ({ logger, configVars },
+                              stepResults) => {
+                                const event = stepResults.getFlowName.results;
+                                const payload = stepResults.getPayload.results;
+
+                                const notification = {
+                                  payload: payload,
+                                  event: event,
+                                };
+                                return { data: notification };
+                              };
+                        name: Build notification for WEBHOOKS
+                      - action:
+                          component:
+                            isPublic: true
+                            key: http
+                            version: 10
+                          key: httpPost
+                        description: ''
+                        inputs:
+                          connection:
+                            type: configVar
+                            value: ''
+                          data:
+                            type: reference
+                            value: buildNotificationForWebhooks.results
+                          debugRequest:
+                            type: value
+                            value: 'false'
+                          headers:
+                            type: complex
+                            value: []
+                          ignoreSslErrors:
+                            type: value
+                            value: 'false'
+                          includeFullResponse:
+                            type: value
+                            value: 'false'
+                          maxRetries:
+                            type: value
+                            value: '0'
+                          queryParams:
+                            type: complex
+                            value: []
+                          responseType:
+                            type: value
+                            value: json
+                          retryDelayMS:
+                            type: value
+                            value: '0'
+                          retryOnAllErrors:
+                            type: value
+                            value: 'false'
+                          timeout:
+                            type: value
+                            value: ''
+                          url:
+                            type: reference
+                            value: getWebhooksInstanceUrl.results
+                          useExponentialBackoff:
+                            type: value
+                            value: 'false'
+                        name: Call WEBHOOKS instance
+                  - name: Else
+                    steps: []
+                description: ''
+                inputs:
+                  conditions:
+                    type: complex
+                    value:
+                      - name: 'Yes'
+                        type: complex
+                        value:
+                          - and
+                          - - isNotEmpty
+                            - name: ''
+                              type: reference
+                              value: getWebhooksInstanceUrl.results
+                            - name: ''
+                              type: value
+                              value: ''
+                name: Has WEBHOOKS instance?
+          - name: Else
+            steps: []
+        description: ''
+        inputs:
+          conditions:
+            type: complex
+            value:
+              - name: Exist
+                type: complex
+                value:
+                  - and
+                  - - isNotEmpty
+                    - name: ''
+                      type: reference
+                      value: getFlowName.results
+                    - name: ''
+                      type: value
+                      value: ''
+        name: Flow Name Exists?
+      - action:
+          component:
+            isPublic: true
+            key: loop
+            version: 3
+          key: loopOverItems
+        description: ''
+        inputs:
+          items:
+            type: reference
+            value: liveInstances.results.data.data.instances.nodes
+        name: Process Instances
+        steps:
+          - action:
+              component:
+                isPublic: true
+                key: prismatic
+                version: 4
+              key: getInstance
+            description: ''
+            inputs:
+              connection:
+                type: configVar
+                value: Prismatic Connection
+              instanceId:
+                type: reference
+                value: processInstances.currentItem.id
+            name: Get Instance
+          - action:
+              component:
+                isPublic: true
+                key: branch
+                version: 3
+              key: branchOnExpression
+            branches:
+              - name: 'Yes'
+                steps:
+                  - action:
+                      component:
+                        isPublic: true
+                        key: log
+                        version: 3
+                      key: writeLog
+                    description: ''
+                    inputs:
+                      level:
+                        type: value
+                        value: info
+                      message:
+                        type: value
+                        value: Skip forward  to Generic Router.
+                    name: Write Log Message
+              - name: Else
+                steps:
+                  - action:
+                      component:
+                        isPublic: true
+                        key: branch
+                        version: 3
+                      key: branchOnExpression
+                    branches:
+                      - name: 'True'
+                        steps:
+                          - action:
+                              component:
+                                isPublic: true
+                                key: code
+                                version: 8
+                              key: runCode
+                            description: ''
+                            inputs:
+                              code:
+                                type: value
+                                value: >
+                                  module.exports = async ({ logger, configVars
+                                  }, stepResults) => {
+                                    const instanceId = stepResults.processInstances.currentItem.id;
+                                    const eventType = stepResults.generalRouterProcessor.results.body.data.EventType;
+                                    const gqlQuery = buildInstanceFlowQuery(instanceId, eventType);
+                                    console.log(gqlQuery);
+
+                                    return { data: gqlQuery };
+                                  };
+
+
+                                  function buildInstanceFlowQuery(
+                                    instanceId,
+                                    eventType
+                                  ) {
+                                    var filterParam = "";
+                                    if (eventType) {
+                                      const safeFlowName = eventType.replace(/"/g, '\\"');
+                                      filterParam = `(flow_Name: "${safeFlowName}")`;
+                                    }
+
+                                    const query = `
+                                      query {
+                                        instance(id: "${instanceId}") {
+                                          flowConfigs${filterParam} {
+                                            nodes {
+                                              webhookUrl
+                                            }
+                                          }
+                                        }
+                                      }
+                                    `;
+
+                                    return query;
+                                  }
+                            name: Build WebhookUrl Query
+                          - action:
+                              component:
+                                isPublic: true
+                                key: prismatic
+                                version: 4
+                              key: rawRequest
+                            description: ''
+                            inputs:
+                              connection:
+                                type: configVar
+                                value: Prismatic Connection
+                              query:
+                                type: reference
+                                value: buildWebhookurlQuery.results
+                              variables:
+                                type: complex
+                                value: []
+                            name: Get Webhook URL
+                          - action:
+                              component:
+                                isPublic: true
+                                key: branch
+                                version: 3
+                              key: branchOnExpression
+                            branches:
+                              - name: Success
+                                steps:
+                                  - action:
+                                      component:
+                                        isPublic: true
+                                        key: http
+                                        version: 10
+                                      key: httpPost
+                                    description: ''
+                                    errorConfig:
+                                      delaySeconds: null
+                                      errorHandlerType: ignore
+                                      ignoreFinalError: null
+                                      maxAttempts: null
+                                      usesExponentialBackoff: null
+                                    inputs:
+                                      connection:
+                                        type: configVar
+                                        value: ''
+                                      data:
+                                        type: reference
+                                        value: getPayload.results
+                                      debugRequest:
+                                        type: value
+                                        value: 'true'
+                                      headers:
+                                        type: complex
+                                        value: []
+                                      ignoreSslErrors:
+                                        type: value
+                                        value: 'false'
+                                      includeFullResponse:
+                                        type: value
+                                        value: 'false'
+                                      maxRetries:
+                                        type: value
+                                        value: '0'
+                                      queryParams:
+                                        type: complex
+                                        value: []
+                                      responseType:
+                                        type: value
+                                        value: json
+                                      retryDelayMS:
+                                        type: value
+                                        value: '0'
+                                      retryOnAllErrors:
+                                        type: value
+                                        value: 'false'
+                                      timeout:
+                                        type: value
+                                        value: '60000'
+                                      url:
+                                        type: template
+                                        value: >-
+                                          {{$getWebhookUrl.results.data.data.instance.flowConfigs.nodes.0.webhookUrl}}
+                                      useExponentialBackoff:
+                                        type: value
+                                        value: 'false'
+                                    name: Call Flow
+                                  - action:
+                                      component:
+                                        isPublic: true
+                                        key: code
+                                        version: 8
+                                      key: runCode
+                                    description: ''
+                                    inputs:
+                                      code:
+                                        type: value
+                                        value: "module.exports = async ({ logger, configVars }, stepResults) => {\n\tconst customerExternalId =\n\t\tstepResults.generalRouterProcessor.results.body.data.CustomerExternalId;\n\tconst allowedCustomerExternalIds = configVars[\"Retry Enabled Customers List\"];\n\n  logger.info(\"Retry Customers\" + allowedCustomerExternalIds);\n\t// const allowedCustomerExternalIds = [\n\t//   \"a1b2c3d4-5678-90ab-cdef-1234567890ab\",\n\t//   \"<CUSTOMER_EXTERNAL_ID>\",\n\t//   \"another-customer-external-id-2\"\n\t// ];\n\n\tconst isRetryFlowAllowed =\n\t\tallowedCustomerExternalIds.includes(customerExternalId);\n\n\treturn {\n\t\tdata: isRetryFlowAllowed,\n\t};\n};\n"
+                                    name: Use Retry Flow
+                                  - action:
+                                      component:
+                                        isPublic: true
+                                        key: branch
+                                        version: 3
+                                      key: branchOnExpression
+                                    branches:
+                                      - name: 'Yes'
+                                        steps:
+                                          - action:
+                                              component:
+                                                isPublic: true
+                                                key: log
+                                                version: 3
+                                              key: writeLog
+                                            description: ''
+                                            inputs:
+                                              level:
+                                                type: value
+                                                value: info
+                                              message:
+                                                type: value
+                                                value: Flow started to run in retry mode.
+                                            name: Write Log Message 2
+                                          - action:
+                                              component:
+                                                isPublic: true
+                                                key: loop
+                                                version: 3
+                                              key: loopNTimes
+                                            description: ''
+                                            inputs:
+                                              iterationCount:
+                                                type: value
+                                                value: '10'
+                                            name: Retry Loop
+                                            steps:
+                                              - action:
+                                                  component:
+                                                    isPublic: true
+                                                    key: code
+                                                    version: 8
+                                                  key: runCode
+                                                description: ''
+                                                inputs:
+                                                  code:
+                                                    type: value
+                                                    value: >
+                                                      module.exports = async ({ logger,
+                                                      configVars }, stepResults) => {
+                                                        logger.info("Retry #" + (stepResults.retryLoop.index + 1));
+                                                        return { data: stepResults.retryLoop.index };
+                                                      };
+                                                name: Log Before Sleep
+                                              - action:
+                                                  component:
+                                                    isPublic: true
+                                                    key: sleep
+                                                    version: 2
+                                                  key: sleep
+                                                description: ''
+                                                inputs:
+                                                  ms:
+                                                    type: value
+                                                    value: '10000'
+                                                name: Retry Sleep
+                                              - action:
+                                                  component:
+                                                    isPublic: true
+                                                    key: prismatic
+                                                    version: 4
+                                                  key: rawRequest
+                                                description: ''
+                                                inputs:
+                                                  connection:
+                                                    type: configVar
+                                                    value: Prismatic Connection
+                                                  query:
+                                                    type: value
+                                                    value: |-
+                                                      query exampleQuery($id: ID!) {
+                                                        executionResult(id: $id) {
+                                                          error
+                                                          endedAt
+                                                          stepResults {
+                                                            nodes {
+                                                              hasError
+                                                              endedAt
+                                                              resultsUrl
+                                                              stepName
+                                                            }
+                                                          }
+                                                        }
+                                                      }
+                                                  variables:
+                                                    type: complex
+                                                    value:
+                                                      - name:
+                                                          type: value
+                                                          value: id
+                                                        type: reference
+                                                        value: callFlow.results.executionId
+                                                name: Get Execution Result
+                                              - action:
+                                                  component:
+                                                    isPublic: true
+                                                    key: code
+                                                    version: 8
+                                                  key: runCode
+                                                description: ''
+                                                inputs:
+                                                  code:
+                                                    type: value
+                                                    value: >
+                                                      module.exports = async ({ logger,
+                                                      configVars }, stepResults) => {
+                                                        const stepsResults =
+                                                          stepResults.getExecutionResult.results.data.data.executionResult.stepResults
+                                                            .nodes;
+                                                        const error =
+                                                          stepResults.getExecutionResult.results.data.data.executionResult.error;
+
+                                                        // Find the step with the most recent endedAt.
+                                                        const lastStep = stepsResults.reduce((latest, current) => {
+                                                          return new Date(current.endedAt) > new Date(latest.endedAt)
+                                                            ? current
+                                                            : latest;
+                                                        }, stepsResults[0]);
+
+                                                        const stepName = lastStep?.stepName;
+                                                        
+                                                        console.log("lastStep", lastStep);
+                                                        console.log("stepResults", stepResults);
+                                                        console.log("stepName", stepName);
+
+                                                        const entityType =
+                                                          typeof stepName === "string" && stepName.toLowerCase().includes("account")
+                                                            ? "account"
+                                                            : "invoice";
+
+                                                        return {
+                                                          data: {
+                                                            lastStep,
+                                                            stepsResults,
+                                                            error,
+                                                            entityType
+                                                          },
+                                                        };
+                                                      };
+                                                name: Get Last Step Result
+                                              - action:
+                                                  component:
+                                                    isPublic: true
+                                                    key: code
+                                                    version: 8
+                                                  key: runCode
+                                                description: ''
+                                                inputs:
+                                                  code:
+                                                    type: value
+                                                    value: >
+                                                      module.exports = async ({ logger,
+                                                      configVars }, stepResults) => {
+                                                        const axios = require("axios");
+                                                        const msgpack = require("@msgpack/msgpack");
+                                                        let error = stepResults.getLastStepResult.results.error;
+
+                                                        if (error) {
+                                                          return {
+                                                            data: {
+                                                              error,
+                                                            },
+                                                          };
+                                                        }
+
+                                                        const url = stepResults.getLastStepResult.results.lastStep.resultsUrl;
+
+                                                        let decoded;
+                                                        try {
+                                                          if (!url) {
+                                                            throw new Error("There is no URL in lastStep.resultsUrl");
+                                                          }
+
+                                                          console.log("Downloading File from", url);
+
+                                                          // Download binary file (.msgpack)
+                                                          const response = await axios.get(url, {
+                                                            responseType: "arraybuffer",
+                                                          });
+
+                                                          // Decode file using msgpack
+                                                          decoded = msgpack.decode(new Uint8Array(response.data));
+
+                                                          console.log("Decoded content:", decoded);
+
+                                                        } catch (err) {
+                                                          console.error("Error:", err.message);
+                                                        }
+
+                                                        logger.info(decoded.data);
+
+                                                        return { data: decoded.data };
+                                                      };
+                                                name: Get Current Flow Response
+                                              - action:
+                                                  component:
+                                                    isPublic: true
+                                                    key: branch
+                                                    version: 3
+                                                  key: branchOnExpression
+                                                branches:
+                                                  - name: 'Yes'
+                                                    steps:
+                                                      - action:
+                                                          component:
+                                                            isPublic: true
+                                                            key: log
+                                                            version: 3
+                                                          key: writeLog
+                                                        description: ''
+                                                        inputs:
+                                                          level:
+                                                            type: value
+                                                            value: info
+                                                          message:
+                                                            type: value
+                                                            value: >-
+                                                              Flow complete with error or success.
+                                                              Terminate retry loop.
+                                                        name: Write Log Message 4
+                                                      - action:
+                                                          component:
+                                                            isPublic: true
+                                                            key: loop
+                                                            version: 3
+                                                          key: breakLoop
+                                                        description: ''
+                                                        inputs: {}
+                                                        name: Break Retry Loop
+                                                  - name: Else
+                                                    steps: []
+                                                description: ''
+                                                inputs:
+                                                  conditions:
+                                                    type: complex
+                                                    value:
+                                                      - name: 'Yes'
+                                                        type: complex
+                                                        value:
+                                                          - or
+                                                          - - exists
+                                                            - name: ''
+                                                              type: reference
+                                                              value: getCurrentFlowResponse.results.error
+                                                          - - and
+                                                            - - exists
+                                                              - name: ''
+                                                                type: reference
+                                                                value: >-
+                                                                  getCurrentFlowResponse.results.completionFlag
+                                                name: Flow Completed Or Error?
+                                      - name: Else
+                                        steps:
+                                          - action:
+                                              component:
+                                                isPublic: true
+                                                key: log
+                                                version: 3
+                                              key: writeLog
+                                            description: ''
+                                            inputs:
+                                              level:
+                                                type: value
+                                                value: info
+                                              message:
+                                                type: value
+                                                value: Flow started to run in sleep mode.
+                                            name: Write Log Message 3
+                                          - action:
+                                              component:
+                                                isPublic: true
+                                                key: sleep
+                                                version: 2
+                                              key: sleep
+                                            description: ''
+                                            inputs:
+                                              ms:
+                                                type: value
+                                                value: '100000'
+                                            name: Sleep
+                                    description: ''
+                                    inputs:
+                                      conditions:
+                                        type: complex
+                                        value:
+                                          - name: 'Yes'
+                                            type: complex
+                                            value:
+                                              - and
+                                              - - isTrue
+                                                - name: ''
+                                                  type: reference
+                                                  value: useRetryFlow.results
+                                    name: Run Retry Flow?
+                                  - action:
+                                      component:
+                                        isPublic: true
+                                        key: prismatic
+                                        version: 4
+                                      key: rawRequest
+                                    description: ''
+                                    inputs:
+                                      connection:
+                                        type: configVar
+                                        value: Prismatic Connection
+                                      query:
+                                        type: value
+                                        value: |-
+                                          query exampleQuery($id: ID!) {
+                                            executionResult(id: $id) {
+                                              error
+                                              endedAt
+                                              stepResults {
+                                                nodes {
+                                                  hasError
+                                                  endedAt
+                                                  resultsUrl
+                                                  stepName
+                                                }
+                                              }
+                                            }
+                                          }
+                                      variables:
+                                        type: complex
+                                        value:
+                                          - name:
+                                              type: value
+                                              value: id
+                                            type: reference
+                                            value: callFlow.results.executionId
+                                    name: Get Last Execution Result
+                                  - action:
+                                      component:
+                                        isPublic: true
+                                        key: code
+                                        version: 8
+                                      key: runCode
+                                    description: ''
+                                    inputs:
+                                      code:
+                                        type: value
+                                        value: >
+                                          module.exports = async ({ logger,
+                                          configVars }, stepResults) => {
+                                            const stepsResults =
+                                              stepResults.getLastExecutionResult.results.data.data.executionResult.stepResults
+                                                .nodes;
+                                            const error =
+                                              stepResults.getLastExecutionResult.results.data.data.executionResult.error;
+
+                                            // Find the step with the most recent endedAt.
+                                            const lastStep = stepsResults.reduce((latest, current) => {
+                                              return new Date(current.endedAt) > new Date(latest.endedAt)
+                                                ? current
+                                                : latest;
+                                            }, stepsResults[0]);
+
+                                            const stepName = lastStep?.stepName;
+                                            
+                                            console.log("lastStep", lastStep);
+                                            console.log("stepResults", stepResults);
+                                            console.log("stepName", stepName);
+
+                                            const entityType =
+                                              typeof stepName === "string" && stepName.toLowerCase().includes("account")
+                                                ? "account"
+                                                : "invoice";
+
+                                            return {
+                                              data: {
+                                                lastStep,
+                                                stepsResults,
+                                                error,
+                                                entityType
+                                              },
+                                            };
+                                          };
+                                    name: Get Last Step
+                                  - action:
+                                      component:
+                                        isPublic: true
+                                        key: code
+                                        version: 8
+                                      key: runCode
+                                    description: ''
+                                    inputs:
+                                      code:
+                                        type: value
+                                        value: >
+                                          module.exports = async ({ logger,
+                                          configVars }, stepResults) => {
+                                            const axios = require("axios");
+                                            const msgpack = require("@msgpack/msgpack");
+                                            let error = stepResults.getLastStep.results.error;
+
+                                            if (error) {
+                                              return {
+                                                data: {
+                                                  error,
+                                                },
+                                              };
+                                            }
+
+                                            const url = stepResults.getLastStep.results.lastStep.resultsUrl;
+
+                                            let decoded;
+                                            try {
+                                              if (!url) {
+                                                throw new Error("There is no URL in lastStep.resultsUrl");
+                                              }
+
+                                              console.log("Downloading File from", url);
+
+                                              // Download binary file (.msgpack)
+                                              const response = await axios.get(url, {
+                                                responseType: "arraybuffer",
+                                              });
+
+                                              // Decode file using msgpack
+                                              decoded = msgpack.decode(new Uint8Array(response.data));
+
+                                              console.log("Decoded content:", decoded);
+
+                                            } catch (err) {
+                                              console.error("Error:", err.message);
+                                            }
+
+                                            return { data: decoded.data };
+                                          };
+                                    name: Get Flow Response
+                                  - action:
+                                      component:
+                                        isPublic: true
+                                        key: code
+                                        version: 8
+                                      key: runCode
+                                    description: ''
+                                    inputs:
+                                      code:
+                                        type: value
+                                        value: >
+                                          module.exports = async ({ logger,
+                                          configVars }, stepResults) => {
+                                            const instanceId = stepResults.processInstances.currentItem.id;
+                                            const eventType = stepResults.generalRouterProcessor.results.body.data.EventType;
+                                            const gqlQuery = buildInstanceFlowQuery(instanceId, eventType);
+                                            console.log(gqlQuery);
+
+                                            return { data: gqlQuery };
+                                          };
+
+
+                                          function buildInstanceFlowQuery(
+                                            instanceId,
+                                            eventType
+                                          ) {
+                                            var filterParam = "";
+                                            if (eventType) {
+                                              const safeFlowName = eventType.replace(/"/g, '\\"');
+                                              filterParam = `(flow_Name: "Dealhub Callback")`;
+                                            }
+
+                                            const query = `
+                                              query {
+                                                instance(id: "${instanceId}") {
+                                                  flowConfigs${filterParam} {
+                                                    nodes {
+                                                      webhookUrl
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            `;
+
+                                            return query;
+                                          }
+                                    name: Build DealhubCallback Webhook Query
+                                  - action:
+                                      component:
+                                        isPublic: true
+                                        key: prismatic
+                                        version: 4
+                                      key: rawRequest
+                                    description: ''
+                                    inputs:
+                                      connection:
+                                        type: configVar
+                                        value: Prismatic Connection
+                                      query:
+                                        type: reference
+                                        value: buildDealhubcallbackWebhookQuery.results
+                                      variables:
+                                        type: complex
+                                        value: []
+                                    name: Get [DealhubCallback] Webhook URL
+                                  - action:
+                                      component:
+                                        isPublic: true
+                                        key: branch
+                                        version: 3
+                                      key: branchOnExpression
+                                    branches:
+                                      - name: On Error
+                                        steps:
+                                          - action:
+                                              component:
+                                                isPublic: true
+                                                key: code
+                                                version: 8
+                                              key: runCode
+                                            description: ''
+                                            inputs:
+                                              code:
+                                                type: value
+                                                value: >
+                                                  module.exports = async ({ logger,
+                                                  configVars }, stepResults) => {
+                                                    const payload = stepResults.getPayload.results;
+                                                    const entityId = payload.entityId;
+                                                    const entity = payload.entity
+                                                    const error = stepResults.getFlowResponse.results.error;
+                                                    const flowName = stepResults.getFlowName.results;
+                                                    const entityType = stepResults.getLastStep.results.entityType;
+
+                                                    const invoiceCallbackPayload = {
+                                                      erpSyncStatus: "FAILURE",
+                                                      erpSyncMessage: error,
+                                                      erpLastSyncDate: new Date().toISOString(),
+                                                    };
+                                                    return {
+                                                      payload: invoiceCallbackPayload,
+                                                      entityId: entityId,
+                                                      entity: entity,
+                                                      flowName: flowName,
+                                                      status: "FAILURE",
+                                                      entityType: entityType
+                                                    };
+                                                  };
+                                            name: Build Dealhub Callback on Error Payload
+                                          - action:
+                                              component:
+                                                isPublic: true
+                                                key: http
+                                                version: 10
+                                              key: httpPost
+                                            description: ''
+                                            errorConfig:
+                                              delaySeconds: null
+                                              errorHandlerType: ignore
+                                              ignoreFinalError: null
+                                              maxAttempts: null
+                                              usesExponentialBackoff: null
+                                            inputs:
+                                              connection:
+                                                type: configVar
+                                                value: ''
+                                              data:
+                                                type: reference
+                                                value: >-
+                                                  buildDealhubCallbackOnErrorPayload.results
+                                              debugRequest:
+                                                type: value
+                                                value: 'true'
+                                              headers:
+                                                type: complex
+                                                value: []
+                                              ignoreSslErrors:
+                                                type: value
+                                                value: 'false'
+                                              includeFullResponse:
+                                                type: value
+                                                value: 'false'
+                                              maxRetries:
+                                                type: value
+                                                value: '0'
+                                              queryParams:
+                                                type: complex
+                                                value: []
+                                              responseType:
+                                                type: value
+                                                value: json
+                                              retryDelayMS:
+                                                type: value
+                                                value: '0'
+                                              retryOnAllErrors:
+                                                type: value
+                                                value: 'false'
+                                              timeout:
+                                                type: value
+                                                value: ''
+                                              url:
+                                                type: template
+                                                value: >-
+                                                  {{$getDealhubcallbackWebhookUrl.results.data.data.instance.flowConfigs.nodes.0.webhookUrl}}
+                                              useExponentialBackoff:
+                                                type: value
+                                                value: 'false'
+                                            name: Call Error Flow
+                                      - name: Else
+                                        steps:
+                                          - action:
+                                              component:
+                                                isPublic: true
+                                                key: code
+                                                version: 8
+                                              key: runCode
+                                            description: ''
+                                            inputs:
+                                              code:
+                                                type: value
+                                                value: >
+                                                  module.exports = async ({ logger,
+                                                  configVars }, stepResults) => {
+                                                    const payload = stepResults.getPayload.results;
+                                                    const entityId = payload.entityId;
+                                                    const entity = payload.entity;
+                                                    const flowName = stepResults.getFlowName.results;
+                                                    const flowResponse = stepResults.getFlowResponse.results;
+
+                                                  console.log(flowResponse,
+                                                  'flowResponse')
+                                                    const entityERPId = flowResponse.id;
+                                                    const entityERPTranId = flowResponse.tranId;
+
+                                                    let syncMessage = `${flowName} run SUCCESSFULLY.`;
+
+                                                    if (flowName === 'Invoice Created') {
+                                                      syncMessage = `Invoice ${entityERPTranId} has been created.`
+                                                    }
+
+                                                    const dealhubCallbackPayload = {
+                                                      erpSyncStatus: "SUCCESS",
+                                                      erpInternalId: entityERPId,
+                                                      erpExtId: entityERPTranId,
+                                                      erpSyncMessage: syncMessage,
+                                                      erpLastSyncDate: new Date().toISOString(),
+                                                    };
+
+                                                    console.log(dealhubCallbackPayload);
+                                                    
+                                                    return {
+                                                      payload: dealhubCallbackPayload,
+                                                      entityId: entityId,
+                                                      entity: entity,
+                                                      flowName: flowName,
+                                                      status: "SUCCESS"
+                                                    };
+                                                  };
+                                            name: >-
+                                              Build Dealhub Callback On Success
+                                              Payload
+                                          - action:
+                                              component:
+                                                isPublic: true
+                                                key: http
+                                                version: 10
+                                              key: httpPost
+                                            description: ''
+                                            errorConfig:
+                                              delaySeconds: null
+                                              errorHandlerType: ignore
+                                              ignoreFinalError: null
+                                              maxAttempts: null
+                                              usesExponentialBackoff: null
+                                            inputs:
+                                              connection:
+                                                type: configVar
+                                                value: ''
+                                              data:
+                                                type: reference
+                                                value: >-
+                                                  buildDealhubCallbackOnSuccessPayload.results
+                                              debugRequest:
+                                                type: value
+                                                value: 'true'
+                                              headers:
+                                                type: complex
+                                                value: []
+                                              ignoreSslErrors:
+                                                type: value
+                                                value: 'false'
+                                              includeFullResponse:
+                                                type: value
+                                                value: 'false'
+                                              maxRetries:
+                                                type: value
+                                                value: '0'
+                                              queryParams:
+                                                type: complex
+                                                value: []
+                                              responseType:
+                                                type: value
+                                                value: json
+                                              retryDelayMS:
+                                                type: value
+                                                value: '0'
+                                              retryOnAllErrors:
+                                                type: value
+                                                value: 'false'
+                                              timeout:
+                                                type: value
+                                                value: ''
+                                              url:
+                                                type: template
+                                                value: >-
+                                                  {{$getDealhubcallbackWebhookUrl.results.data.data.instance.flowConfigs.nodes.0.webhookUrl}}
+                                              useExponentialBackoff:
+                                                type: value
+                                                value: 'false'
+                                            name: Call Success Flow
+                                    description: ''
+                                    inputs:
+                                      conditions:
+                                        type: complex
+                                        value:
+                                          - name: On Error
+                                            type: complex
+                                            value:
+                                              - and
+                                              - - exists
+                                                - name: ''
+                                                  type: reference
+                                                  value: getFlowResponse.results.error
+                                    name: There was an Error?
+                              - name: Else
+                                steps:
+                                  - action:
+                                      component:
+                                        isPublic: true
+                                        key: prismatic
+                                        version: 4
+                                      key: rawRequest
+                                    description: ''
+                                    inputs:
+                                      connection:
+                                        type: configVar
+                                        value: Prismatic Connection
+                                      query:
+                                        type: template
+                                        value: |-
+                                          query {
+                                            instance(id: "{{$getInstance.results.data.data.instance.id}}") {
+                                              flowConfigs {
+                                                nodes {
+                                                  webhookUrl
+                                                }
+                                              }
+                                            }
+                                          }
+                                      variables:
+                                        type: complex
+                                        value: []
+                                    name: Get Webhook URL v3
+                                  - action:
+                                      component:
+                                        isPublic: true
+                                        key: http
+                                        version: 10
+                                      key: httpPost
+                                    description: ''
+                                    inputs:
+                                      connection:
+                                        type: configVar
+                                        value: ''
+                                      data:
+                                        type: reference
+                                        value: generalRouterProcessor.results.body.data
+                                      debugRequest:
+                                        type: value
+                                        value: 'true'
+                                      headers:
+                                        type: complex
+                                        value: []
+                                      ignoreSslErrors:
+                                        type: value
+                                        value: 'false'
+                                      includeFullResponse:
+                                        type: value
+                                        value: 'true'
+                                      maxRetries:
+                                        type: value
+                                        value: '0'
+                                      queryParams:
+                                        type: complex
+                                        value: []
+                                      responseType:
+                                        type: value
+                                        value: json
+                                      retryDelayMS:
+                                        type: value
+                                        value: '0'
+                                      retryOnAllErrors:
+                                        type: value
+                                        value: 'false'
+                                      timeout:
+                                        type: value
+                                        value: ''
+                                      url:
+                                        type: reference
+                                        value: >-
+                                          getWebhookUrlV3.results.data.data.instance.flowConfigs.nodes.0.webhookUrl
+                                      useExponentialBackoff:
+                                        type: value
+                                        value: 'false'
+                                    name: Forward request to webhook v2
+                            description: ''
+                            inputs:
+                              conditions:
+                                type: complex
+                                value:
+                                  - name: Success
+                                    type: complex
+                                    value:
+                                      - and
+                                      - - isNotEmpty
+                                        - name: ''
+                                          type: reference
+                                          value: >-
+                                            getWebhookUrl.results.data.data.instance.flowConfigs.nodes
+                                        - name: ''
+                                          type: value
+                                          value: ''
+                            name: Webhook URL Exists
+                      - name: Else
+                        steps:
+                          - action:
+                              component:
+                                isPublic: true
+                                key: prismatic
+                                version: 4
+                              key: rawRequest
+                            description: ''
+                            inputs:
+                              connection:
+                                type: configVar
+                                value: Prismatic Connection
+                              query:
+                                type: template
+                                value: |-
+                                  query {
+                                    instance(id: "{{$getInstance.results.data.data.instance.id}}") {
+                                      flowConfigs {
+                                        nodes {
+                                          webhookUrl
+                                        }
+                                      }
+                                    }
+                                  }
+                              variables:
+                                type: complex
+                                value: []
+                            name: Get Webhook URL v2
+                          - action:
+                              component:
+                                isPublic: true
+                                key: http
+                                version: 10
+                              key: httpPost
+                            description: ''
+                            inputs:
+                              connection:
+                                type: configVar
+                                value: ''
+                              data:
+                                type: reference
+                                value: generalRouterProcessor.results.body.data
+                              debugRequest:
+                                type: value
+                                value: 'true'
+                              headers:
+                                type: complex
+                                value: []
+                              ignoreSslErrors:
+                                type: value
+                                value: 'false'
+                              includeFullResponse:
+                                type: value
+                                value: 'true'
+                              maxRetries:
+                                type: value
+                                value: '0'
+                              queryParams:
+                                type: complex
+                                value: []
+                              responseType:
+                                type: value
+                                value: json
+                              retryDelayMS:
+                                type: value
+                                value: '0'
+                              retryOnAllErrors:
+                                type: value
+                                value: 'false'
+                              timeout:
+                                type: value
+                                value: ''
+                              url:
+                                type: reference
+                                value: >-
+                                  getWebhookUrlV2.results.data.data.instance.flowConfigs.nodes.0.webhookUrl
+                              useExponentialBackoff:
+                                type: value
+                                value: 'false'
+                            name: Forward request to webhook
+                    description: ''
+                    inputs:
+                      conditions:
+                        type: complex
+                        value:
+                          - name: 'True'
+                            type: complex
+                            value:
+                              - and
+                              - - exists
+                                - name: ''
+                                  type: reference
+                                  value: >-
+                                    generalRouterProcessor.results.body.data.EventType
+                    name: Event Type Exists?
+            description: ''
+            inputs:
+              conditions:
+                type: complex
+                value:
+                  - name: 'Yes'
+                    type: complex
+                    value:
+                      - or
+                      - - equal
+                        - name: ''
+                          type: reference
+                          value: getInstance.results.data.data.instance.name
+                        - name: ''
+                          type: value
+                          value: Generic Router
+                      - - equal
+                        - name: ''
+                          type: reference
+                          value: getInstance.results.data.data.instance.name
+                        - name: ''
+                          type: value
+                          value: Webhooks
+            name: Generic Router Instance
+      - action:
+          component:
+            isPublic: true
+            key: stop-execution
+            version: 3
+          key: stopExecution
+        description: ''
+        inputs:
+          contentType:
+            type: value
+            value: application/json
+          headers:
+            type: complex
+            value: []
+          jsonBody:
+            type: value
+            value: ''
+          statusCode:
+            type: value
+            value: '200'
+        name: Terminate Flow
+name: Generic Router
+requiredConfigVars:
+  - connection:
+      component:
+        isPublic: true
+        key: prismatic
+        version: 4
+      key: apiKey
+    dataType: connection
+    inputs:
+      apiKey:
+        meta:
+          orgOnly: false
+          visibleToCustomerDeployer: true
+          visibleToOrgDeployer: true
+        type: value
+        value: <PRISMATIC_API_KEY>
+    key: Prismatic Connection
+    meta:
+      visibleToCustomerDeployer: true
+      visibleToOrgDeployer: true
+    onPremiseConnectionConfig: disallowed
+    orgOnly: false
+  - collectionType: valuelist
+    dataType: string
+    defaultValue: '[]'
+    key: Retry Enabled Customers List
+    orgOnly: false

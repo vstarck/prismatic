@@ -26,7 +26,7 @@ Draft acceptance criteria:
 |---|---|---|
 | Role | Source of customers, quotes/contracts and invoices (our platform) | ERP: AR, revenue recognition, accounting |
 | API / auth | Private Prismatic component `dealhub-billing` (`getAccount`, `dealhubCallback`) | REST, API key (Bearer). `X-Rillet-API-Version` pinned |
-| Environments | DealHub stage (connection "Dealhub Billing Connection Stage") | `sandbox.api.rillet.com` / `api.rillet.com`. **API access must be enabled by Rillet** |
+| Environments | DealHub stage on Subskribe (connection "Dealhub Billy Connection"; the old "Dealhub Billing Connection Stage" belongs to the deprecated platform) | `sandbox.api.rillet.com` / `api.rillet.com`. **API access must be enabled by Rillet** |
 | Limits | Unknown | 600 req/min (prod), 100 req/min (sandbox). Pages up to 100 |
 | Events | Posts `{eventType, entity, entityId, …}` to our router | Webhooks with HMAC (custom format). Max 5 per org |
 | Prismatic connector | Private custom component (exists) | **None**: HTTP/code steps (or new custom connector) |
@@ -50,7 +50,16 @@ Out of scope (proposed): bills, vendors, journal entries, reports, bank.
 - **Rillet ← DealHub ids:** store DealHub `entityId` on the Rillet record via **metadata** or an **external
   reference type**. `DECISION NEEDED` after reading both endpoint schemas. This is what makes "match existing" and dedup possible.
 - **Matching existing customers:** NetSuite used a configurable "Account Validation Field" (picklist). Equivalent for Rillet: `DECISION NEEDED`.
-- **Idempotency:** send `Idempotency-Key` on every Rillet POST, derived from the DealHub event (e.g. `<entity>:<entityId>:<eventType>`). Rillet keeps it 24 h.
+- **Idempotency (corrected 2026-11-16):** the spec has no `Idempotency-Key` header. Only `POST /invoices` (and contracts)
+  take an `idempotency_key` **query** parameter, and only for approval proposals (ignored when approvals are off). Treat every
+  create as non-idempotent: **find by external reference before creating** (component: Find Customer / Find Invoice by
+  External Reference). See `docs/apps/rillet.md` → Idempotency.
+- **Find before create has a gap:** an invoice held for approval (`202`, creation proposal) is not an invoice yet, so Find
+  Invoice returns `found: false` and a retry would create a second proposal. Invoice Posted must also check pending
+  proposals (`GET /invoices/creation-proposals/{id}`) or derive `idempotency_key` from the DealHub invoice. `DECISION NEEDED`.
+  Two more ways Find can say `found: false` wrongly: an **unknown external reference type** (Rillet answers `200` with an
+  empty list, observed on customers) and, UNVERIFIED, voided invoices still listed under the same reference (→ "several").
+  The flow must create the reference type up front (wizard) and treat "several" as a stop, not a retry.
 - **Rillet webhooks:** dedup on `X-Rillet-Id`.
 
 ## 5. Field mapping
@@ -84,6 +93,22 @@ exceptions, so we keep polling but make it bounded and adaptive.
   instances live would get **every event in both**. `DECISION NEEDED` if that can happen (e.g. during migration).
 - **Flow names vs DealHub `eventType`:** DealHub targets flows by name. Agree on event names with the DealHub
   configuration owner (`Create Customer Account NS` contains "NS"). `DECISION NEEDED`.
+- **Every flow ends with a Stop Execution step** (convention, 2026-11-09, as in the NetSuite, Sage and Xero flows).
+  Success: a code step builds the response, then Stop Execution with `statusCode` 200, `contentType`
+  `application/json`, `jsonBody` = a reference to that step. The response is `{ id, tranId }`. Both callers read it:
+  the router downloads the last step's result (`decoded.data`), and Invoke Flow returns the callee's response.
+  Failures still **throw** (the router sees `executionResult.error`). The router also accepts a 200 body with an
+  `error` key (plus optional `ignoreCallback`), which Xero uses for its skips.
+  - **The Stop Execution step's name matters:** the router sets `entityType` to `account` when the last step's name
+    contains "account" (case-insensitive), else `invoice`. Account flow: "Return Account Response". Invoice flow:
+    "Return Invoice Response".
+  - UNVERIFIED: that a Stop Execution step's stored result holds `jsonBody` as its `data`. Inferred from Xero, whose
+    callers read the callee's `jsonBody` (a ContactID) as the Invoke Flow result. Check one execution's step output.
+- **"Get X" getter steps** (DealHub team pattern, adopted 2026-11-09): a small code step that returns ONE named value
+  (payload, account, recipients), extracted, normalised and validated, so it shows in the execution log and later
+  steps reference it. Never return `configVars` or a connection from one; no business logic (that's "Build X").
+- **HTTP client (ADR 0005):** `fetch` in code steps now; ReadMe's generated `@api/rillet` SDK inside the custom
+  connector later, wrapped by our retry/429/pagination/error-mapping code.
 - **HTTP calls:** prefer code steps with `fetch` plus the shared helper (retry on 429 with backoff, Idempotency-Key, version header)
   over many raw HTTP component steps. That gives fewer steps and one place to handle rate limits. Alternative: a Rillet custom connector (code, outside low-code).
 
@@ -91,8 +116,9 @@ exceptions, so we keep polling but make it bounded and adaptive.
 | Config var | Type | Visibility | Purpose |
 |---|---|---|---|
 | Rillet Connection (API key + environment) | connection | `DECISION NEEDED`: customer vs org-managed | Auth + base URL |
+| `RILLET_ENVIRONMENT` | picklist (`Sandbox`, `Production`; default `Sandbox`) | customer | Picks the Rillet host; no URL is typed (adopted 2026-11-10, replaces `RILLET_API_BASE_URL`) |
 | Rillet API Version | string | org | Pin `X-Rillet-API-Version` |
-| Dealhub Billing Connection | connection (scoped) | hidden | Same as NetSuite integration |
+| Dealhub Billy Connection | connection (scoped) | hidden | Subskribe platform, as in the Xero integration (old DealHub platform is deprecated; see Q12) |
 | Field mappings (account, invoice, lines, credit memo) | jsonForm | customer | As in NetSuite integration |
 | Error email recipients (support / client) | string | org / customer | As in NetSuite integration |
 | Rillet Webhook Token (P1) | string (secret) | org | HMAC verification |
@@ -116,15 +142,48 @@ RFC 9457 `type`/`detail` in `erpSyncMessage`.
 ## 11. Open questions and decisions
 | # | Question | Owner | Status |
 |---|---|---|---|
-| 1 | **Invoices vs contracts in Rillet:** push standalone invoices (NetSuite parity), or push contracts and let Rillet generate the invoice schedule (Rillet's native rev-rec model)? This changes the whole design | Client accounting | open |
-| 2 | Cancellation semantics in Rillet: credit memo + apply, or delete/void? | Client accounting | open |
-| 3 | Which DealHub events exist, and are their names configurable? | DealHub config owner | open |
-| 4 | Rillet → DealHub direction (payments, status) in scope? | Client | open |
-| 5 | Where to store DealHub ids in Rillet: metadata vs external reference type | Us (after sandbox) | open |
+| 1 | Invoices vs contracts in Rillet? **Answered (PRD Story 8):** invoices, recorded in Rillet's mode for invoices "issued by another system" (DealHub number kept, Rillet does not number or send); contracts / Rillet-issued invoices out of scope | Client accounting | answered (PRD) |
+| 2 | Cancellation semantics in Rillet? **Answered (PRD Story 8):** no update and no void of a posted invoice in this PRD; void is a separate PRD | Client accounting | answered (PRD) |
+| 3 | Which DealHub events exist, and are their names configurable? **Partly answered:** `EventType` = target flow name (router); Invoice Posted known from the sample. Missing: the account event (see Q15) | DealHub config owner | partly answered |
+| 4 | Rillet → DealHub direction in scope? **Answered (PRD Story 12):** yes, inbound payments recorded in Rillet are applied to DealHub invoices (polling, optional webhook) | Client | answered (PRD) |
+| 5 | Where to store DealHub ids in Rillet? **Answered (PRD Story 2, 8, 9):** an external reference per object (account, invoice, line), its type selected in the wizard and existing in Rillet; metadata only for mapped custom fields | Us | answered (PRD) |
 | 6 | Customer matching rule for pre-existing Rillet customers | Client | open |
-| 7 | Multi-subsidiary? Currencies? Tax engine? | Client accounting | open |
-| 8 | Who owns the Rillet API key (customer-provided connection vs org-managed)? | Client / us | open |
+| 7 | Multi-subsidiary? Currencies? Tax engine? **Answered (PRD + DealHub 2026-11-09):** entity → subsidiary mapping, several entities in one Rillet org (not several orgs); currency mapped once per invoice (exchange rate "to confirm" in the PRD); tax sent as an amount, not a code, Rillet's tax provider does not recalculate | Client accounting | answered |
+| 8 | Who owns the Rillet API key? **Answered (PRD Story 1):** the admin enters environment and key in the wizard, so customer-provided. Connection type (integration-scoped vs customer, centrally managed) is ours to choose | Client / us | answered (PRD) |
 | 9 | Volumes and initial backfill | Client | open |
+| 10 | **Product resolution: table-first or convention-first?** The PRD asks for a charge → product table (then by SKU). NetSuite, Sage and Xero keep no table: the line SKU must equal the ERP item code. Rillet can do the same by listing products and matching the SKU on `name` or an external reference, with the table kept only for exceptions (Not synced, non-conforming charges) | DealHub (product) | open |
+| 11 | Can DealHub list mapping **values** (entity ids, charge ids, SKUs) for wizard dropdowns? `/prismatic/schema` lists field names only. Also: Xero calls it with no auth header, only `tenantId`; is that intended? | DealHub (engineering) | open |
+| 12 | Which DealHub connection does Rillet use? **Answered (maintainer, 2026-11-10):** the old DealHub platform is being deprecated and new integrations use Subskribe, so **"Dealhub Billy Connection" + `dealhub-billy`**, as in Xero. Still to ask: which `dealhub-billy` version, and does it have actions beyond `dealhubCallback` (get account, create payment for Story 11)? Is Xero's Invoice Posted calling `dealhub-billing` v16 with the Billy connection intended? **From the source (2026-11-12):** `dealhub-billy` has `dealhubCallback`, `getAccount` and `createPayment` (`POST /createPaymentErp`, Story 11), plus three `/prismatic/schema` data sources; it signs every request with HMAC. The deployed version number is still unknown (`package.json` says 0.0.1) | DealHub (engineering) | answered (sub-questions open) |
+| 13 | Dimensions (Rillet `fields`) on customers and items: in scope, and fed from which DealHub fields? (PRD Open Items) | DealHub / client accounting | open |
+| 14 | **Flow endpoint security.** Every DealHub flow (NetSuite, Sage, Xero, Rillet) is "Secured by Customer (optional)", so with no keys set its URL is open. The router cannot call a secured flow: its Call Flow step sends no `Api-Key` header and its query fetches only `webhookUrl`. Fix in the router: also query `flowConfigs { apiKeys }` (documented field) and send `Api-Key`; then Rillet flows can be `customer_required`. Also: how is the router itself authenticated by Subskribe? **Partly answered (2026-11-12):** by HMAC (`hash/hmacWebhookTrigger`, sha256, `X-Prismatic-Signature`). The router still calls flows with no key, so the fix above stands | DealHub (engineering, router owner) | open |
+| 15 | **The account event:** a sample payload and its `EventType` (= the account flow name the router calls). **Partly answered (DealHub repo, 2026-11-12):** NetSuite Subskribe's account flow is reached directly (body `customerExternalId, account, billingContact, shippingContact, entity, encodedId, id`) or invoked from Invoice Posted when the account is missing. Still open: does Subskribe send an account event through the router at all, and with which `EventType`? | DealHub (engineering) | partly answered |
+| 16 | Where do `accountSyncData` / `erpInternalId` come from? **Answered (DealHub repo, 2026-11-12):** Subskribe sends `dataPayload.accountSyncData` with the invoice: what DealHub stored from earlier ACCOUNT callbacks (`internalId`, `externalId`). NetSuite looks up by `erpInternalId` first, then by the validation field. Our Rillet sample lacks it; re-check the sample against the Subskribe shape | DealHub (engineering) | answered |
+| 17 | **Parent–child:** which payload fields carry parent and Liable? Does "supported" mean Rillet customer families, or only billing the liable account (PRD Story 8)? | DealHub (product) | open |
+| 18 | Where does the source code live: host app webhook sender, routers, integrations, private components (`dealhub-billy`)? **Partly answered (2026-11-12):** Bitbucket `dealhubio/prismatic` holds the `dealhub-billy` source, the routers and every integration export (cloned to `external/prismatic`, see `docs/apps/dealhub-billy.md`). The host app's webhook sender is not there | DealHub (engineering) | partly answered |
+| 19 | CPQ webhooks (Quote Won, …): is Quote Won the PRD's `ORDER_CREATED` source, is it in scope for Rillet, and do these webhooks go through the router? Which auth modes does the webhook screen offer? | DealHub (product / engineering) | open |
+| 20 | The DaCodes generic OpenAPI wrapper: component key, source and version, to evaluate it for the Rillet connector (ADR 0005) | DaCodes team | open |
+| 21 | **Rillet component (ADR 0006):** which org(s) do we publish to (DEV, production) and who publishes? Where does the source go (their repo: which base branch, `DealHub` or `master`, and which PR process)? Logo: can we use Rillet's brand mark? Marketplace listing name, description, icon and category for the integration. **Partly answered (client, 2026-11-13):** name "Rillet", description "Rillet Integration", icon = Rillet's mark (white R on purple, from rillet.com), applied to the component. Still open: orgs, publisher, repo process, category | DealHub (engineering / product) | partly answered |
+
+**Findings to report (other DealHub integrations, found while reviewing exports):**
+- Credentials in step results: steps returning `{ data: configVars }` (Sage ×1, NetSuite ×2, Xero ×4) store connection secrets with every execution.
+- Xero Report Error crashes for its 5 legacy callers (`dataPayload.invoice` with `dataPayload` undefined), and its email builder also returns `configVars`.
+- Xero reads an undeclared `"Tenant Name"` config var, so every error email says "Unknown tenant" (Rillet uses `context.customer.name`).
+- NetSuite "Get Look Up Entities": `.replace` crashes on non-string values; first of several matches taken silently; default table name typo `subsiadiary` in "Account Look Ups".
+- Xero's schema data source calls `/prismatic/schema` with no auth header (also Q11).
+- Get Recipients (NetSuite Subskribe, Xero) is `support.concat(client)` with no separator: with the default client value `"[]"` the last support address becomes `…[]`.
+- Subskribe Generic Router: with no `EventType`, or no flow of that name, it posts the raw body to the instance's **first** flow, whatever that is. The HMAC secret is typed into the trigger in the export, and so are API keys in other exports (17 `possible-secret` findings across 11 exports in the DealHub repo).
+- Subskribe Generic Router: success callbacks read `id`/`tranId` (NetSuite names) from the flow's last step, so other ERPs must return those keys.
 
 ## 12. Change log
+- 2026-11-12: ADR 0006: a target-agnostic Rillet component, built in `components/rillet/` and moved to DealHub's repo later. Q21 added.
+- 2026-11-12: DealHub repo read (`docs/apps/dealhub-billy.md`): Q16 answered; Q12, Q14, Q15, Q18 partly; findings list extended.
 - 2026-10-30: Draft created from the NetSuite baseline and Rillet API research.
+- 2026-11-09: Flows end with a Stop Execution step (§6); its name drives the router's `entityType`.
+- 2026-11-09: HTTP client decided (ADR 0005).
+- 2026-11-09: "Get X" getter steps adopted (§6); Report Error split into Get Recipients + Build Error Email.
+- 2026-11-10: `RILLET_ENVIRONMENT` picklist replaces the free-text `RILLET_API_BASE_URL` (§7).
+- 2026-11-10: Q1, 2, 4, 5, 7, 8 answered from the PRD; Q3 partly; Q15-20 added; findings to report listed under §11.
+- 2026-11-10: Q12 answered: Subskribe platform, "Dealhub Billy Connection" (§7 updated).
+- 2026-11-10: Open question 14 (flow endpoint security; the router sends no API key).
+- 2026-11-10: Open questions 10-13 added (product resolution, DealHub value lists, DealHub connection, dimensions) after reviewing the mapping config of NetSuite, Sage and Xero.
+- 2026-11-16: §4 idempotency corrected (query param on invoice proposals only, no header); find-before-create gap for held invoices (`DECISION NEEDED`).

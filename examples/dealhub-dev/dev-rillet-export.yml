@@ -1,0 +1,1643 @@
+category: Testing & Sandbox
+configPages:
+  - elements:
+      - type: configVar
+        value: RILLET_ENVIRONMENT
+      - type: configVar
+        value: RILLET_API_KEY
+      - type: configVar
+        value: RILLET_API_VERSION
+    name: Configuration
+  - elements:
+      - type: configVar
+        value: Error Email From
+      - type: configVar
+        value: Error Email From Name
+      - type: configVar
+        value: Support Error Emails Recipients
+      - type: configVar
+        value: Client Error Emails Recipients
+    name: Error Reporting
+    tagline: ''
+    userLevelConfigured: false
+defaultInstanceProfile: Default Instance Profile
+definitionVersion: 7
+description: ''
+documentation: ''
+endpointType: flow_specific
+flows:
+  - description: ''
+    endpointSecurityType: organization
+    isAgentFlow: false
+    isSynchronous: true
+    name: Rillet Health Check
+    steps:
+      - action:
+          component:
+            isPublic: true
+            key: webhook-triggers
+            version: 8
+          key: webhook
+        description: ''
+        inputs:
+          body:
+            type: value
+            value: ''
+          contentType:
+            type: value
+            value: ''
+          headers:
+            type: complex
+            value: []
+          statusCode:
+            type: value
+            value: ''
+        isTrigger: true
+        name: Health Check Trigger
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 10
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: >
+              // Code step "Validate Rillet Settings". Run it first in every
+              flow that calls Rillet.
+
+              // Paste this whole file into the code step. Source of truth is
+              this file; keep the designer copy in sync.
+
+              //
+
+              // Config vars: RILLET_ENVIRONMENT (picklist: Sandbox |
+              Production), RILLET_API_KEY (string for now, no default),
+
+              //              RILLET_API_VERSION (4).
+
+              // Success: returns { data: { baseUrl, apiVersion, environment }
+              }, normalized. Later steps read these from
+
+              //          stepResults.validateRilletSettings.results, and read
+              the key itself from configVars.
+
+              //          The key is NEVER returned: step results are stored
+              with the execution and visible in its logs.
+
+              // Failure: throws → the flow stops before any Rillet call (HTTP
+              400 {"error": …} on a synchronous flow).
+
+
+              // The environment picks the host; no URL is typed anywhere, so
+              the Bearer key can only go to a Rillet API host.
+
+              // Keys: the picklist options, lowercased. Values: the base URL
+              and the `environment` returned to later steps.
+
+              const RILLET_ENVIRONMENTS = {
+                sandbox: { baseUrl: "https://sandbox.api.rillet.com", environment: "sandbox" },
+                production: { baseUrl: "https://api.rillet.com", environment: "production" },
+              };
+
+              const SUPPORTED_API_VERSIONS = ["4"];
+
+
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                const rawEnvironment = String(configVars["RILLET_ENVIRONMENT"] || "").trim();
+                const apiKey = String(configVars["RILLET_API_KEY"] || "").trim();
+                const apiVersion = String(configVars["RILLET_API_VERSION"] || "").trim();
+
+                assert(rawEnvironment, "RILLET_ENVIRONMENT is empty. Choose Sandbox or Production on the instance.");
+                const target = RILLET_ENVIRONMENTS[rawEnvironment.toLowerCase()];
+                assert(target, `RILLET_ENVIRONMENT "${rawEnvironment}" is not supported. Choose Sandbox or Production.`);
+                const { baseUrl, environment } = target;
+
+                assert(apiKey, "RILLET_API_KEY is empty. Set it on the instance (never as a default).");
+                assert(!/^bearer\s/i.test(apiKey), "RILLET_API_KEY must be the key only, without \"Bearer \".");
+                assert(!/\s/.test(apiKey), "RILLET_API_KEY contains whitespace. Paste the key again.");
+                // Sandbox keys start with "sandbox_" (observed on two keys, 2026-11). Catch a sandbox key aimed at production.
+                assert(!(apiKey.startsWith("sandbox_") && environment === "production"), "RILLET_API_KEY is a sandbox key but RILLET_ENVIRONMENT is Production.");
+
+                assert(SUPPORTED_API_VERSIONS.includes(apiVersion), `Unsupported RILLET_API_VERSION "${apiVersion}". Set it to ${SUPPORTED_API_VERSIONS.join(" or ")}.`);
+
+                const settings = { baseUrl, apiVersion, environment };
+                logger.info(`Rillet settings OK: ${JSON.stringify(settings)}`);
+                return { data: settings };
+              };
+
+
+              // Throws with `message` when `condition` is falsy. The message
+              becomes the HTTP 400 body of a synchronous flow.
+
+              function assert(condition, message) {
+                if (!condition) throw new Error(message);
+              }
+        name: Validate Rillet Settings
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 10
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: >
+              // Code step "Check Rillet Connection" (flow "Rillet Health
+              Check", integration "DEV – Rillet").
+
+              // Paste this whole file into the code step. Source of truth is
+              this file; keep the designer copy in sync.
+
+              //
+
+              // Settings: from the "Validate Rillet Settings" step
+              (../rillet/steps/validate-rillet-settings.cjs), which runs
+
+              // first and checks the three config vars. The key is read from
+              configVars (RILLET_API_KEY); that step never
+
+              // returns it.
+
+              //
+
+              // Only checks that Rillet answers 2xx. The full client (retries,
+              error parsing, pagination) lives elsewhere.
+
+              // Success: returns { data: {...} }. The flow then ends with a
+              Stop Execution step "Return Health Check Response":
+
+              //          statusCode 200, contentType application/json, jsonBody
+              = reference checkRilletConnection.results.
+
+              // Failure: throws → HTTP 400 {"error": "<message>"}. The API key
+              is never logged or returned.
+
+
+              const SETTINGS_STEP = "validateRilletSettings";
+
+
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                const settings = stepResults[SETTINGS_STEP] && stepResults[SETTINGS_STEP].results;
+                assert(settings && settings.baseUrl, `No Rillet settings in step "${SETTINGS_STEP}". Run "Validate Rillet Settings" first.`);
+
+                const { baseUrl, apiVersion, environment } = settings;
+                const apiKey = String(configVars["RILLET_API_KEY"]).trim();
+
+                const get = async (path) => {
+                  const res = await fetch(baseUrl + path, {
+                    headers: { Authorization: `Bearer ${apiKey}`, "X-Rillet-API-Version": apiVersion },
+                    signal: AbortSignal.timeout(15000),
+                  });
+                  assert(res.ok, `Rillet GET ${path} failed: HTTP ${res.status}.`);
+                  return res.status;
+                };
+
+                const result = {
+                  ok: true,
+                  baseUrl,
+                  apiVersion,
+                  environment,
+                  apiKeyStatus: await get("/api-key"), // key check (200, empty body)
+                  subsidiariesStatus: await get("/subsidiaries?limit=1"), // proves the key can read the org
+                };
+                logger.info(`Rillet OK: ${JSON.stringify(result)}`);
+                return { data: result };
+              };
+
+
+              // Throws with `message` when `condition` is falsy. The message
+              becomes the HTTP 400 body of a synchronous flow.
+
+              function assert(condition, message) {
+                if (!condition) throw new Error(message);
+              }
+        name: Check Rillet Connection
+      - action:
+          component:
+            isPublic: true
+            key: stop-execution
+            version: 5
+          key: stopExecution
+        description: ''
+        inputs:
+          contentType:
+            type: value
+            value: application/json
+          headers:
+            type: complex
+            value: []
+          jsonBody:
+            type: reference
+            value: checkRilletConnection.results
+          statusCode:
+            type: value
+            value: '200'
+        name: Return Health Check Response
+  - description: ''
+    endpointSecurityType: customer_optional
+    isAgentFlow: false
+    isSynchronous: false
+    name: Invoice Posted
+    steps:
+      - action:
+          component:
+            isPublic: true
+            key: webhook-triggers
+            version: 8
+          key: webhook
+        description: ''
+        inputs:
+          body:
+            type: value
+            value: ''
+          contentType:
+            type: value
+            value: ''
+          headers:
+            type: complex
+            value: []
+          statusCode:
+            type: value
+            value: ''
+        isTrigger: true
+        name: Invoice Posted Trigger
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 10
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: >
+              // Code step "Validate Rillet Settings". Run it first in every
+              flow that calls Rillet.
+
+              // Paste this whole file into the code step. Source of truth is
+              this file; keep the designer copy in sync.
+
+              //
+
+              // Config vars: RILLET_ENVIRONMENT (picklist: Sandbox |
+              Production), RILLET_API_KEY (string for now, no default),
+
+              //              RILLET_API_VERSION (4).
+
+              // Success: returns { data: { baseUrl, apiVersion, environment }
+              }, normalized. Later steps read these from
+
+              //          stepResults.validateRilletSettings.results, and read
+              the key itself from configVars.
+
+              //          The key is NEVER returned: step results are stored
+              with the execution and visible in its logs.
+
+              // Failure: throws → the flow stops before any Rillet call (HTTP
+              400 {"error": …} on a synchronous flow).
+
+
+              // The environment picks the host; no URL is typed anywhere, so
+              the Bearer key can only go to a Rillet API host.
+
+              // Keys: the picklist options, lowercased. Values: the base URL
+              and the `environment` returned to later steps.
+
+              const RILLET_ENVIRONMENTS = {
+                sandbox: { baseUrl: "https://sandbox.api.rillet.com", environment: "sandbox" },
+                production: { baseUrl: "https://api.rillet.com", environment: "production" },
+              };
+
+              const SUPPORTED_API_VERSIONS = ["4"];
+
+
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                const rawEnvironment = String(configVars["RILLET_ENVIRONMENT"] || "").trim();
+                const apiKey = String(configVars["RILLET_API_KEY"] || "").trim();
+                const apiVersion = String(configVars["RILLET_API_VERSION"] || "").trim();
+
+                assert(rawEnvironment, "RILLET_ENVIRONMENT is empty. Choose Sandbox or Production on the instance.");
+                const target = RILLET_ENVIRONMENTS[rawEnvironment.toLowerCase()];
+                assert(target, `RILLET_ENVIRONMENT "${rawEnvironment}" is not supported. Choose Sandbox or Production.`);
+                const { baseUrl, environment } = target;
+
+                assert(apiKey, "RILLET_API_KEY is empty. Set it on the instance (never as a default).");
+                assert(!/^bearer\s/i.test(apiKey), "RILLET_API_KEY must be the key only, without \"Bearer \".");
+                assert(!/\s/.test(apiKey), "RILLET_API_KEY contains whitespace. Paste the key again.");
+                // Sandbox keys start with "sandbox_" (observed on two keys, 2026-11). Catch a sandbox key aimed at production.
+                assert(!(apiKey.startsWith("sandbox_") && environment === "production"), "RILLET_API_KEY is a sandbox key but RILLET_ENVIRONMENT is Production.");
+
+                assert(SUPPORTED_API_VERSIONS.includes(apiVersion), `Unsupported RILLET_API_VERSION "${apiVersion}". Set it to ${SUPPORTED_API_VERSIONS.join(" or ")}.`);
+
+                const settings = { baseUrl, apiVersion, environment };
+                logger.info(`Rillet settings OK: ${JSON.stringify(settings)}`);
+                return { data: settings };
+              };
+
+
+              // Throws with `message` when `condition` is falsy. The message
+              becomes the HTTP 400 body of a synchronous flow.
+
+              function assert(condition, message) {
+                if (!condition) throw new Error(message);
+              }
+        name: Validate Rillet Settings
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 10
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: >
+              // Mocks the trigger's Subskribe "invoice" payload, until real
+              events reach the flow.
+
+              // Shape copied from a real sandbox invoice (2026-11-07); every
+              id, name and contact detail is replaced.
+
+              //
+
+              // Fresh per run (like "Get Payload"): invoiceNumber,
+              taxTransactionCode, the line id, and the dates.
+
+              // Fixed on purpose: accountId, entityId, chargeId, planId… These
+              are what the mapping looks up
+
+              // (account → Rillet customer, entity → subsidiary, charge →
+              product), so they must stay stable.
+
+              //
+
+              // Dates are Unix SECONDS at local midnight of the tenant. The
+              sample is US Pacific (08:00 UTC = 00:00 PST), so the
+
+              // mapping must convert in the tenant's timezone, not in UTC, or
+              dates can shift by a day.
+
+
+              const TENANT_UTC_OFFSET_HOURS = -8; // US Pacific (standard time),
+              as in the sample
+
+              const DAY = 86400;
+
+
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                const run = Date.now(); // one id per execution, shared by the invoice and its lines
+                const invoiceNumber = `INV-TEST-${run}`;
+
+                const invoiceDate = tenantMidnight(new Date());
+                const dueDate = invoiceDate + 30 * DAY; // NET30
+                const periodStart = invoiceDate;
+                const periodEnd = invoiceDate + 365 * DAY; // one-year subscription term
+
+                const contact = {
+                  id: "rh-contact-MOCK00000001",
+                  accountId: "rh-account-MOCK00000001",
+                  firstName: "Test",
+                  lastName: "Contact",
+                  email: "billing@example.com",
+                  phoneNumber: "+1-555-0100", // 555-0100…0199 is reserved for fictional use
+                  title: "Accounts Payable",
+                  address: {
+                    streetAddressLine1: "100 Example Street",
+                    city: "Springfield",
+                    state: "CA",
+                    country: "US",
+                    zipcode: "90000",
+                  },
+                  externalId: "ext-MOCK01",
+                  erpId: "erp-MOCK01",
+                  fullName: "Test Contact",
+                  eventObjectId: "rh-contact-MOCK00000001",
+                };
+
+                const payload = {
+                  invoice: {
+                    entityId: "ENT-MOCK0001",
+                    invoiceNumber,
+                    postedDate: Math.floor(run / 1000),
+                    invoiceDate,
+                    dueDate,
+                    currency: "USD",
+                    paymentTerm: "NET30",
+                    totalDiscount: 0.0,
+                    subTotal: 1260.0,
+                    taxTotal: 103.95,
+                    taxTransactionCode: invoiceNumber,
+                    total: 1363.95,
+                    subscriptionId: "SUB-MOCK0001",
+                    accountId: "rh-account-MOCK00000001",
+                    invoiceItems: [
+                      {
+                        id: `item-${run}-1`,
+                        planId: "PLAN-MOCK0001",
+                        chargeId: "CHRG-MOCK0001",
+                        orderId: "ORD-MOCK0001",
+                        orderLineItemId: "00000000-0000-4000-8000-000000000001",
+                        invoiceLineNumber: "1",
+                        subscriptionChargeId: "00000000-0000-4000-8000-000000000002",
+                        subscriptionChargeGroupId: "00000000-0000-4000-8000-000000000003",
+                        listAmount: 1260.0,
+                        discountAmount: 0.0,
+                        amount: 1260.0,
+                        taxAmount: 103.95,
+                        taxRate: {
+                          id: "00000000-0000-4000-8000-000000000004",
+                          name: "US VAT 0.0825",
+                          description: "tax rate applied to all plans",
+                          taxPercentage: 0.0825,
+                          taxInclusive: false,
+                          status: "ACTIVE",
+                        },
+                        listUnitPrice: 10.5,
+                        sellUnitPrice: 10.5,
+                        quantity: 10,
+                        periodStartDate: periodStart,
+                        periodEndDate: periodEnd,
+                        functionalListAmount: 1260.0,
+                        functionalDiscountAmount: 0,
+                        functionalAmount: 1260.0,
+                        functionalTaxAmount: 103.95,
+                      },
+                    ],
+                    billingContact: contact,
+                    shippingContact: { ...contact, address: { ...contact.address } },
+                    status: "POSTED",
+                    purchaseOrderRequired: false,
+                    emailNotifiersList: {},
+                    generationMethod: "API_INITIATED",
+                    generatedBy: "API_KEY_00000000-0000-4000-8000-000000000000_USER-ADMIN",
+                    functionalTotalDiscount: 0,
+                    functionalSubTotal: 1260.0,
+                    functionalTaxTotal: 103.95,
+                    functionalTotal: 1363.95,
+                  },
+                };
+
+                logger.info(`Dummy invoice payload: ${invoiceNumber}`);
+                return { data: payload };
+              };
+
+
+              // Unix seconds of today's 00:00 in the tenant's timezone (fixed
+              offset; good enough for a mock).
+
+              function tenantMidnight(now) {
+                const offset = TENANT_UTC_OFFSET_HOURS * 3600;
+                const localSeconds = Math.floor(now.getTime() / 1000) + offset;
+                return localSeconds - (localSeconds % DAY) - offset;
+              }
+        name: Get Dummy Payload
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 10
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: >
+              // Maps a Subskribe invoice (from "Get Dummy Payload", later the
+              trigger) into the Rillet POST /invoices body
+
+              // (scope REVENUE_RECOGNITION_ONLY). "Create Rillet Invoice" sends
+              what this step returns.
+
+              //
+
+              // Iteration 1: everything in this block, mappings as constants
+              below. Next: the lines move into a loop step,
+
+              // and the mappings become config vars (the PRD's mapping pages).
+
+              // Failures throw with the PRD's typed reasons
+              (MAPPING_INCOMPLETE, PRODUCT_NOT_MAPPED, …) as message prefix.
+
+
+              const SOURCE_STEP = "getDummyPayload"; // step that returns {
+              invoice: {...} }
+
+
+              // Subskribe dates are Unix seconds at local midnight of the
+              tenant (sample: US Pacific). Converted in this zone.
+
+              const TENANT_TIMEZONE = "America/Los_Angeles";
+
+
+              // Subskribe's periodEndDate looks EXCLUSIVE (term start one year
+              later at 00:00). Rillet's period end is taken as the
+
+              // last day INCLUDED, so one day is subtracted. UNCONFIRMED: check
+              with finance/Subskribe, flip if wrong.
+
+              const PERIOD_END_IS_EXCLUSIVE = true;
+
+
+              // Rillet external reference type for DealHub/Subskribe ids. Must
+              exist in the Rillet org.
+
+              const EXTERNAL_REFERENCE_TYPE = "CUSTOMER_CUSTOM";
+
+
+              // --- Mappings (sandbox values; become config vars later) ---
+
+              const CUSTOMERS = {
+                // Subskribe accountId → Rillet customer id
+                "rh-account-MOCK00000001": "01a10f29-27a2-779b-9e25-7bf58721ef12",
+              };
+
+              const SUBSIDIARIES = {
+                // Subskribe entityId → Rillet subsidiary id ("Dealhub Sandbox", USD legal entity)
+                "ENT-MOCK0001": "01a10f22-87ae-77a6-b339-e91fe501ab05",
+              };
+
+              const CHARGES = {
+                // Subskribe chargeId → Rillet product + line description (+ optional revenue pattern / account code)
+                "CHRG-MOCK0001": {
+                  productId: "01a10f29-39f9-72e8-92b1-75b34d7338fc",
+                  description: "Enterprise SaaS subscription",
+                  pattern: "DAILY", // DAILY | EVEN_PERIOD | PROGRESS; omit to use the product's default
+                },
+              };
+
+
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                const source = stepResults[SOURCE_STEP] && stepResults[SOURCE_STEP].results;
+                const invoice = source && source.invoice;
+                assert(invoice && typeof invoice === "object", `MAPPING_INCOMPLETE: no "invoice" in step "${SOURCE_STEP}".`);
+
+                const number = invoice.invoiceNumber;
+                const currency = invoice.currency;
+                assert(number, "MAPPING_INCOMPLETE: invoice has no invoiceNumber.");
+                assert(invoice.status === "POSTED", `Invoice ${number} is ${invoice.status}, only POSTED invoices sync.`);
+                assert(currency, `MAPPING_INCOMPLETE: invoice ${number} has no currency.`);
+                assert(invoice.total >= 0, `NEGATIVE_INVOICE_TOTAL: invoice ${number} totals ${invoice.total}. Issue a credit memo instead.`);
+                assert(invoice.total !== 0, `Invoice ${number} totals zero; zero-total invoices do not sync.`);
+
+                const customerId = CUSTOMERS[invoice.accountId];
+                assert(customerId, `CUSTOMER_NOT_FOUND_IN_ERP: account ${invoice.accountId} has no Rillet customer. Sync the account first.`);
+                const subsidiaryId = SUBSIDIARIES[invoice.entityId];
+                assert(subsidiaryId, `SUBSIDIARY_NOT_MAPPED: entity ${invoice.entityId} has no Rillet subsidiary.`);
+
+                const lines = invoice.invoiceItems || [];
+                assert(lines.length > 0, `MAPPING_INCOMPLETE: invoice ${number} has no lines.`);
+
+                const items = lines.map((line, i) => {
+                  const n = line.invoiceLineNumber || String(i + 1);
+                  const charge = CHARGES[line.chargeId];
+                  assert(charge, `PRODUCT_NOT_MAPPED: line ${n} (${line.chargeId}) has no Rillet product.`);
+                  assert(line.id, `MAPPING_INCOMPLETE: line ${n} has no id.`);
+                  assert(line.quantity >= 0, `VALIDATION_ERROR: line ${n} has a negative quantity (${line.quantity}).`);
+
+                  const item = {
+                    product_id: charge.productId,
+                    description: charge.description || line.chargeId,
+                    quantity: line.quantity,
+                    total_amount: money(line.amount, currency), // after discount, before tax
+                    tax_amount: money(line.taxAmount || 0, currency),
+                    external_references: [{ type: EXTERNAL_REFERENCE_TYPE, id: line.id }],
+                  };
+
+                  if (line.periodStartDate && line.periodEndDate) {
+                    const start = toDate(line.periodStartDate);
+                    const end = toDate(line.periodEndDate - (PERIOD_END_IS_EXCLUSIVE ? 86400 : 0));
+                    assert(start <= end, `VALIDATION_ERROR: line ${n} service period ${start} → ${end} ends before it starts.`);
+                    item.revenue = { period: { start, end } };
+                    if (charge.pattern) item.revenue.pattern = charge.pattern;
+                    if (charge.accountCode) item.revenue.account_code = charge.accountCode;
+                  }
+                  return item;
+                });
+
+                // Totals must match what DealHub billed, or Rillet's AR drifts from DealHub's.
+                const decimals = currencyDecimals(currency);
+                const sum = (field) => lines.reduce((acc, l) => acc + toMinor(l[field] || 0, decimals), 0);
+                assert(sum("taxAmount") === toMinor(invoice.taxTotal || 0, decimals), `VALIDATION_ERROR: invoice ${number} line taxes don't add up to taxTotal ${invoice.taxTotal}.`);
+                assert(sum("amount") + toMinor(invoice.taxTotal || 0, decimals) === toMinor(invoice.total, decimals), `VALIDATION_ERROR: invoice ${number} lines + tax don't add up to total ${invoice.total}.`);
+
+                const body = {
+                  scope: "REVENUE_RECOGNITION_ONLY",
+                  customer_id: customerId,
+                  subsidiary_id: subsidiaryId,
+                  invoice_number: number,
+                  invoice_date: toDate(invoice.invoiceDate),
+                  ...(invoice.dueDate ? { due_date: toDate(invoice.dueDate) } : {}),
+                  tax_amount: money(invoice.taxTotal || 0, currency),
+                  external_references: [{ type: EXTERNAL_REFERENCE_TYPE, id: number }],
+                  items,
+                };
+
+                logger.info(`Mapped invoice ${number}: ${items.length} line(s), total ${invoice.total} ${currency}`);
+                return { data: body };
+              };
+
+
+              // Rillet money: { amount: "1234.50", currency }, rounded to the
+              currency's decimals (2 for USD, 0 for JPY).
+
+              function money(value, currency) {
+                const decimals = currencyDecimals(currency);
+                return { amount: (toMinor(value, decimals) / 10 ** decimals).toFixed(decimals), currency };
+              }
+
+
+              // Amount in minor units (cents) as an integer, so sums don't
+              suffer from floating point.
+
+              function toMinor(value, decimals) {
+                return Math.round(Number(value) * 10 ** decimals);
+              }
+
+
+              function currencyDecimals(currency) {
+                return new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits;
+              }
+
+
+              // Unix seconds → "YYYY-MM-DD" in the tenant's timezone (en-CA
+              formats as ISO date).
+
+              function toDate(seconds) {
+                assert(Number.isFinite(seconds), `MAPPING_INCOMPLETE: "${seconds}" is not a Unix timestamp.`);
+                return new Intl.DateTimeFormat("en-CA", { timeZone: TENANT_TIMEZONE }).format(new Date(seconds * 1000));
+              }
+
+
+              // Throws with `message` when `condition` is falsy. The message
+              becomes the HTTP 400 body of a synchronous flow.
+
+              function assert(condition, message) {
+                if (!condition) throw new Error(message);
+              }
+        name: Get Payload
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 10
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: "module.exports = async ({ logger, configVars }, stepResults) => {\n\tconst isValid = true;\n\n\treturn {\n\t\tdata: {\n\t\t\tisValid,\n\t\t}\n\t};\n};\n"
+        name: Validate Entity
+      - action:
+          component:
+            isPublic: true
+            key: branch
+            version: 7
+          key: branchOnExpression
+        branches:
+          - name: 'Yes'
+            steps:
+              - action:
+                  component:
+                    isPublic: true
+                    key: code
+                    version: 10
+                  key: runCode
+                description: ''
+                inputs:
+                  code:
+                    type: value
+                    value: >-
+                      const SETTINGS_STEP = "validateRilletSettings";
+
+                      const PAYLOAD_STEP = "getPayload";
+
+
+                      module.exports = async ({ logger, configVars },
+                      stepResults) => {
+                        const settings = stepResults[SETTINGS_STEP] && stepResults[SETTINGS_STEP].results;
+                        const payload = stepResults[PAYLOAD_STEP] && stepResults[PAYLOAD_STEP].results;
+
+                        assert(settings && settings.baseUrl, `No Rillet settings in step "${SETTINGS_STEP}". Run "Validate Rillet Settings" first.`);
+                        assert(payload && typeof payload === "object", `No invoice payload in step "${PAYLOAD_STEP}".`);
+
+                        const { baseUrl, apiVersion } = settings;
+                        const apiKey = String(configVars["RILLET_API_KEY"]).trim();
+
+                        const res = await fetch(`${baseUrl}/invoices`, {
+                          method: "POST",
+                          headers: {
+                            Authorization: `Bearer ${apiKey}`,
+                            "X-Rillet-API-Version": apiVersion,
+                            "Content-Type": "application/json",
+                            Accept: "application/json",
+                          },
+                          body: JSON.stringify(payload),
+                          signal: AbortSignal.timeout(15000),
+                        });
+
+                        assert(res.status !== 202, `Rillet is holding invoice ${payload.invoice_number} for approval (HTTP 202). Approve it in Rillet, then resync.`);
+                        assert(res.status === 200, `Rillet POST /invoices failed for invoice ${payload.invoice_number}: HTTP ${res.status}.`);
+
+                        const invoice = await res.json();
+                        const result = { id: invoice.id, tranId: invoice.invoice_number, status: invoice.status, total: invoice.total };
+                        logger.info(`Rillet invoice created: ${JSON.stringify(result)}`);
+                        return { data: result };
+                      };
+
+
+                      // Throws with `message` when `condition` is falsy. The
+                      message becomes the HTTP 400 body of a synchronous flow.
+
+                      function assert(condition, message) {
+                        if (!condition) throw new Error(message);
+                      }
+                name: Create Invoice
+              - action:
+                  component:
+                    isPublic: true
+                    key: code
+                    version: 10
+                  key: runCode
+                description: ''
+                inputs:
+                  code:
+                    type: value
+                    value: >-
+                      module.exports = async ({ logger, configVars },
+                      stepResults) => {  
+                        const invoice = stepResults.createInvoice.results;
+
+                        const payload = {
+                          id: invoice.id,
+                          tranId: invoice.tranId
+                        }
+                        return { data: payload };
+                      };
+                name: Build Response Payload On Success
+          - name: Else
+            steps: []
+        description: ''
+        inputs:
+          conditions:
+            type: complex
+            value:
+              - name: 'Yes'
+                type: complex
+                value:
+                  - and
+                  - - isTrue
+                    - name: ''
+                      type: reference
+                      value: validateEntity.results.isValid
+        name: Entity Valid?
+  - description: ''
+    endpointSecurityType: customer_optional
+    isAgentFlow: false
+    isSynchronous: true
+    name: Sync Account Rillet
+    steps:
+      - action:
+          component:
+            isPublic: true
+            key: webhook-triggers
+            version: 8
+          key: webhook
+        description: ''
+        inputs:
+          body:
+            type: value
+            value: ''
+          contentType:
+            type: value
+            value: ''
+          headers:
+            type: complex
+            value: []
+          statusCode:
+            type: value
+            value: ''
+        isTrigger: true
+        name: Sync Account Rillet Trigger
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 10
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: >
+              // Code step "Validate Rillet Settings". Run it first in every
+              flow that calls Rillet.
+
+              // Paste this whole file into the code step. Source of truth is
+              this file; keep the designer copy in sync.
+
+              //
+
+              // Config vars: RILLET_ENVIRONMENT (picklist: Sandbox |
+              Production), RILLET_API_KEY (string for now, no default),
+
+              //              RILLET_API_VERSION (4).
+
+              // Success: returns { data: { baseUrl, apiVersion, environment }
+              }, normalized. Later steps read these from
+
+              //          stepResults.validateRilletSettings.results, and read
+              the key itself from configVars.
+
+              //          The key is NEVER returned: step results are stored
+              with the execution and visible in its logs.
+
+              // Failure: throws → the flow stops before any Rillet call (HTTP
+              400 {"error": …} on a synchronous flow).
+
+
+              // The environment picks the host; no URL is typed anywhere, so
+              the Bearer key can only go to a Rillet API host.
+
+              // Keys: the picklist options, lowercased. Values: the base URL
+              and the `environment` returned to later steps.
+
+              const RILLET_ENVIRONMENTS = {
+                sandbox: { baseUrl: "https://sandbox.api.rillet.com", environment: "sandbox" },
+                production: { baseUrl: "https://api.rillet.com", environment: "production" },
+              };
+
+              const SUPPORTED_API_VERSIONS = ["4"];
+
+
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                const rawEnvironment = String(configVars["RILLET_ENVIRONMENT"] || "").trim();
+                const apiKey = String(configVars["RILLET_API_KEY"] || "").trim();
+                const apiVersion = String(configVars["RILLET_API_VERSION"] || "").trim();
+
+                assert(rawEnvironment, "RILLET_ENVIRONMENT is empty. Choose Sandbox or Production on the instance.");
+                const target = RILLET_ENVIRONMENTS[rawEnvironment.toLowerCase()];
+                assert(target, `RILLET_ENVIRONMENT "${rawEnvironment}" is not supported. Choose Sandbox or Production.`);
+                const { baseUrl, environment } = target;
+
+                assert(apiKey, "RILLET_API_KEY is empty. Set it on the instance (never as a default).");
+                assert(!/^bearer\s/i.test(apiKey), "RILLET_API_KEY must be the key only, without \"Bearer \".");
+                assert(!/\s/.test(apiKey), "RILLET_API_KEY contains whitespace. Paste the key again.");
+                // Sandbox keys start with "sandbox_" (observed on two keys, 2026-11). Catch a sandbox key aimed at production.
+                assert(!(apiKey.startsWith("sandbox_") && environment === "production"), "RILLET_API_KEY is a sandbox key but RILLET_ENVIRONMENT is Production.");
+
+                assert(SUPPORTED_API_VERSIONS.includes(apiVersion), `Unsupported RILLET_API_VERSION "${apiVersion}". Set it to ${SUPPORTED_API_VERSIONS.join(" or ")}.`);
+
+                const settings = { baseUrl, apiVersion, environment };
+                logger.info(`Rillet settings OK: ${JSON.stringify(settings)}`);
+                return { data: settings };
+              };
+
+
+              // Throws with `message` when `condition` is falsy. The message
+              becomes the HTTP 400 body of a synchronous flow.
+
+              function assert(condition, message) {
+                if (!condition) throw new Error(message);
+              }
+        name: Validate Rillet Settings
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 10
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: >
+              // Code step "Get Dummy Account Input" (MOCK). Paste this whole
+              file into the code step.
+
+              // Mocks what the account flow receives, until real events reach
+              it. Same shape from both callers:
+
+              //   - the Subskribe router (trigger body.data): { dataPayload,
+              account, entityId, entity, customerExternalId }
+
+              //   - Invoice Posted, cross-flow: the same body plus source:
+              "INVOICE_POSTED"
+
+              // dataPayload is copied from a real Invoice Posted event
+              (stuff/invoice-event.json, 2026-11-09), cut down to what
+
+              // the account flow reads. Every id, name and contact detail is
+              replaced.
+
+              //
+
+              // Fresh per run: the account id, so each run creates a new Rillet
+              customer. To test the "already exists" path,
+
+              // set REUSE_ACCOUNT_ID to the account id of an earlier run.
+
+
+              const REUSE_ACCOUNT_ID = null; // e.g.
+              "rh-account-TEST-1762680000000"
+
+
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                const run = Date.now();
+                const accountId = REUSE_ACCOUNT_ID || `rh-account-TEST-${run}`;
+
+                const contact = {
+                  id: "rh-contact-MOCK00000001",
+                  accountId,
+                  firstName: "Test",
+                  lastName: "Contact",
+                  email: "billing@example.com",
+                  phoneNumber: "+1-555-0100", // 555-0100…0199 is reserved for fictional use
+                  title: "Accounts Payable",
+                  address: {
+                    streetAddressLine1: "100 Example Street",
+                    city: "Springfield",
+                    state: "CA",
+                    country: "US",
+                    zipcode: "90000",
+                  },
+                  externalId: "ext-MOCK01",
+                  erpId: "erp-MOCK01",
+                  fullName: "Test Contact",
+                  eventObjectId: "rh-contact-MOCK00000001",
+                };
+
+                const account = {
+                  id: accountId,
+                  name: `Test Account ${run}`,
+                  description: "",
+                  currency: "USD",
+                  isReseller: false,
+                  hasAutomaticPayment: false,
+                  excludeFromBatchOperations: false,
+                  excludeFromDunning: false,
+                  supportedPaymentTypes: ["CHECK", "ACH", "WIRE", "CARD"],
+                  updatedOn: Math.floor(run / 1000),
+                  entityIds: ["ENT-MOCK0001"],
+                };
+
+                const dataPayload = {
+                  account,
+                  invoice: {
+                    entityId: "ENT-MOCK0001",
+                    invoiceNumber: `INV-TEST-${run}`,
+                    accountId,
+                    paymentTerm: "NET30",
+                    billingContact: contact,
+                    shippingContact: { ...contact, address: { ...contact.address } },
+                    status: "POSTED",
+                  },
+                  subscription: { id: "SUB-MOCK0001", accountId, paymentTerm: "NET30" },
+                  entity: { entityId: "ENT-MOCK0001", name: "Mock Entity", functionalCurrency: "USD" },
+                };
+
+                const input = {
+                  dataPayload,
+                  account,
+                  entityId: dataPayload.invoice.invoiceNumber, // the router's event Id (the invoice number on Invoice Posted)
+                  entity: "INVOICE", // the router's event Object
+                  customerExternalId: "00000000-0000-4000-8000-000000000000",
+                  source: "INVOICE_POSTED",
+                };
+
+                logger.info(`Dummy account input: ${accountId}`);
+                return { data: input };
+              };
+        name: Get Dummy Account Input
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 10
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: |
+              /*
+                Access config variables by name through the configVars object. e.g.
+                  const apiEndpoint = `${configVars["App Base URL"]}/api`;
+
+                Access previous steps' results through the stepResults object. Trigger
+                and step names are camelCased. If the step "Get Data from API" returned
+                {"foo": "bar", "baz": 123}, you could destructure that data with:
+                  const { foo, baz } = stepResults.getDataFromApi.results;
+
+                You can return string, number or complex object data. e.g.
+                  return { data: { foo: "Hello", bar: 123.45, baz: true } };
+              */
+
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                return { data: null };
+              };
+        name: Build Customer
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 10
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: >
+              // Code step "Find Customer". Paste this whole file into the code
+              step.
+
+              // Searches Rillet for the customer by its external reference (the
+              DealHub account id), before any create.
+
+              // Returns { found, id, name }. The branch "Customer Found?" reads
+              findCustomer.results.found.
+
+              //
+
+              // Rillet has no idempotency on POST /customers, so this search is
+              the only guard against duplicates.
+
+              // Two matches means a duplicate already exists: fail, a person
+              picks the right one.
+
+
+              const SETTINGS_STEP = "validateRilletSettings";
+
+              const CUSTOMER_STEP = "buildCustomer";
+
+
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                const settings = stepResults[SETTINGS_STEP] && stepResults[SETTINGS_STEP].results;
+                const customer = stepResults[CUSTOMER_STEP] && stepResults[CUSTOMER_STEP].results;
+                assert(settings && settings.baseUrl, `No Rillet settings in step "${SETTINGS_STEP}". Run "Validate Rillet Settings" first.`);
+                assert(customer && customer.externalReference, `No customer in step "${CUSTOMER_STEP}".`);
+
+                const { type, id } = customer.externalReference;
+                const query = new URLSearchParams({ external_reference_type: type, external_reference_id: id, limit: "2" });
+                const res = await fetch(`${settings.baseUrl}/customers?${query}`, {
+                  headers: headers(settings, configVars),
+                  signal: AbortSignal.timeout(15000),
+                });
+                await assertOk(res, `Rillet GET /customers for account ${id}`);
+
+                const { customers = [] } = await res.json();
+                assert(customers.length <= 1, `VALIDATION_ERROR: Rillet has ${customers.length} customers with external reference ${type} ${id}. Merge or remove the duplicate in Rillet, then resync.`);
+
+                const match = customers[0];
+                const result = match ? { found: true, id: match.id, name: match.name } : { found: false, id: null, name: null };
+                logger.info(`Rillet customer for account ${id}: ${JSON.stringify(result)}`);
+                return { data: result };
+              };
+
+
+              function headers(settings, configVars) {
+                return {
+                  Authorization: `Bearer ${String(configVars["RILLET_API_KEY"]).trim()}`,
+                  "X-Rillet-API-Version": settings.apiVersion,
+                  Accept: "application/json",
+                };
+              }
+
+
+              // 2xx or a typed failure. Rillet's "detail" is added when the
+              body has one.
+
+              async function assertOk(res, what) {
+                if (res.ok) return;
+                const detail = await res.json().then((b) => b && b.detail, () => null);
+                const reason = res.status === 401 || res.status === 403 ? "AUTH_FAILED" : res.status < 500 ? "VALIDATION_ERROR" : "RILLET_UNAVAILABLE";
+                throw new Error(`${reason}: ${what} failed: HTTP ${res.status}${detail ? ` (${detail})` : ""}.`);
+              }
+
+
+              // Throws with `message` when `condition` is falsy. The message
+              becomes the HTTP 400 body of a synchronous flow.
+
+              function assert(condition, message) {
+                if (!condition) throw new Error(message);
+              }
+        name: Find Customer
+      - action:
+          component:
+            isPublic: true
+            key: branch
+            version: 7
+          key: branchOnExpression
+        branches:
+          - name: Customer Found?
+            steps: []
+          - name: Else
+            steps:
+              - action:
+                  component:
+                    isPublic: true
+                    key: code
+                    version: 10
+                  key: runCode
+                description: ''
+                inputs:
+                  code:
+                    type: value
+                    value: >
+                      // Code step "Create Customer". Paste this whole file into
+                      the code step.
+
+                      // Runs only in the "Not Found" branch of "Customer
+                      Found?". Sends the body built by "Build Customer".
+
+                      // Returns { id, name } of the new Rillet customer.
+
+
+                      const SETTINGS_STEP = "validateRilletSettings";
+
+                      const CUSTOMER_STEP = "buildCustomer";
+
+
+                      module.exports = async ({ logger, configVars },
+                      stepResults) => {
+                        const settings = stepResults[SETTINGS_STEP] && stepResults[SETTINGS_STEP].results;
+                        const customer = stepResults[CUSTOMER_STEP] && stepResults[CUSTOMER_STEP].results;
+                        assert(settings && settings.baseUrl, `No Rillet settings in step "${SETTINGS_STEP}". Run "Validate Rillet Settings" first.`);
+                        assert(customer && customer.body, `No customer in step "${CUSTOMER_STEP}".`);
+
+                        const res = await fetch(`${settings.baseUrl}/customers`, {
+                          method: "POST",
+                          headers: {
+                            Authorization: `Bearer ${String(configVars["RILLET_API_KEY"]).trim()}`,
+                            "X-Rillet-API-Version": settings.apiVersion,
+                            "Content-Type": "application/json",
+                            Accept: "application/json",
+                          },
+                          body: JSON.stringify(customer.body),
+                          signal: AbortSignal.timeout(15000),
+                        });
+
+                        if (!res.ok) {
+                          const detail = await res.json().then((b) => b && b.detail, () => null);
+                          const reason = res.status === 401 || res.status === 403 ? "AUTH_FAILED" : res.status < 500 ? "VALIDATION_ERROR" : "CUSTOMER_CREATE_FAILED";
+                          throw new Error(`${reason}: Rillet POST /customers failed for account ${customer.identifier}: HTTP ${res.status}${detail ? ` (${detail})` : ""}.`);
+                        }
+
+                        const created = await res.json();
+                        const result = { id: created.id, name: created.name };
+                        logger.info(`Rillet customer created for account ${customer.identifier}: ${JSON.stringify(result)}`);
+                        return { data: result };
+                      };
+
+
+                      // Throws with `message` when `condition` is falsy. The
+                      message becomes the HTTP 400 body of a synchronous flow.
+
+                      function assert(condition, message) {
+                        if (!condition) throw new Error(message);
+                      }
+                name: Create Customer
+        description: ''
+        inputs:
+          conditions:
+            type: complex
+            value:
+              - name: Customer Found?
+                type: complex
+                value:
+                  - and
+                  - - isTrue
+                    - name: ''
+                      type: reference
+                      value: findCustomer.results.found
+        name: If Condition is Met
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 10
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: >
+              // Code step "Build Account Response". Paste this whole file into
+              the code step. Runs after the "Customer Found?"
+
+              // branch, so both paths end here. The flow then ends with a Stop
+              Execution step:
+
+              //   "Return Account Response": statusCode 200, contentType
+              application/json,
+
+              //   jsonBody = reference buildAccountResponse.results
+
+              // Returns { id, tranId, created }:
+
+              //   - the router reads the last step: id = Rillet customer id
+              (ERP internal id), tranId = the identifier
+
+              //     (ERP external id). The router sets entityType "account"
+              only when the LAST step's name contains
+
+              //     "account", so keep "Account" in the Stop Execution step's
+              name;
+
+              //   - Invoice Posted reads invokeFlow.results.id as the invoice's
+              customer_id.
+
+
+              const CUSTOMER_STEP = "buildCustomer";
+
+              const FIND_STEP = "findCustomer";
+
+              const CREATE_STEP = "createCustomer";
+
+
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                const customer = stepResults[CUSTOMER_STEP].results;
+                const found = stepResults[FIND_STEP] && stepResults[FIND_STEP].results;
+                const created = stepResults[CREATE_STEP] && stepResults[CREATE_STEP].results; // only set on the "Not Found" path
+
+                const id = (found && found.found && found.id) || (created && created.id);
+                if (!id) throw new Error(`CUSTOMER_CREATE_FAILED: no Rillet customer id for account ${customer.identifier}.`);
+
+                const result = { id, tranId: customer.identifier, created: !(found && found.found) };
+                logger.info(`Account ${customer.identifier} → Rillet customer ${id}${result.created ? " (created)" : " (already existed)"}`);
+                return { data: result };
+              };
+        name: Build Account Response
+      - action:
+          component:
+            isPublic: true
+            key: stop-execution
+            version: 5
+          key: stopExecution
+        description: ''
+        inputs:
+          contentType:
+            type: value
+            value: application/json
+          headers:
+            type: complex
+            value: []
+          jsonBody:
+            type: reference
+            value: buildAccountResponse.results
+          statusCode:
+            type: value
+            value: '200'
+        name: Return Account Response
+  - description: ''
+    endpointSecurityType: customer_optional
+    isAgentFlow: false
+    isSynchronous: false
+    name: Report Error
+    steps:
+      - action:
+          component:
+            isPublic: true
+            key: cross-flow
+            version: 3
+          key: crossFlow
+        description: ''
+        inputs: {}
+        isTrigger: true
+        name: Report Error Trigger
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 10
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: >
+              // Code step "Get Recipients" (flow "Report Error"). Paste this
+              whole file into the code step.
+
+              // Getter step: returns ONLY the recipient list, so it shows in
+              the execution log and "Build Error Email" and
+
+              // "Send Email" can reference it. Never return configVars here:
+              step results are stored with the execution.
+
+              //
+
+              // Config vars: "Support Error Emails Recipients" (org) and
+              "Client Error Emails Recipients" (customer), value lists
+
+              // as in NetSuite and Xero. A plain string with commas is accepted
+              too.
+
+              // Returns { data: "a@example.com,b@example.com" }: SendGrid's To
+              takes comma-separated addresses.
+
+
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                const seen = new Set();
+                const to = [configVars["Support Error Emails Recipients"], configVars["Client Error Emails Recipients"]]
+                  .flatMap((v) => (Array.isArray(v) ? v : String(v || "").split(",")))
+                  .map((v) => String(v).trim())
+                  .filter((v) => /^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(v)) // invalid entries are dropped
+                  .filter((v) => !seen.has(v.toLowerCase()) && seen.add(v.toLowerCase())); // duplicates, ignoring case
+
+                if (!to.length) throw new Error('No recipients: set "Support Error Emails Recipients" or "Client Error Emails Recipients".');
+                logger.info(`Error email recipients: ${to.length}`);
+                return { data: to.join(",") };
+              };
+        name: Get Recipients
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 10
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: >
+              // Code step "Build Error Email" (flow "Report Error"). Paste this
+              whole file into the code step.
+
+              // Turns an error from a caller into the inputs of the SendGrid
+              "Send Email" step:
+
+              //   to = getRecipients.results, subject =
+              buildErrorEmail.results.subject, text = …text, html = …html
+
+              // Returns { subject, text, html, code, objectId }. Never returns
+              config vars (they hold the connections).
+
+              //
+
+              // Input: the Invoke Flow data, at trigger.results.body.data.
+              Error contract schemaVersion 1:
+
+              //   { schemaVersion: 1, error: { code, sourceFlow, objectType,
+              objectId, userMessage, action?: { message },
+
+              //                                details?: { erpMessage, traceId
+              }, lastAttempt } }
+
+              // Also accepted: the legacy NetSuite/Xero shape { errorTitle,
+              errorMessage }.
+
+              // With no caller data (a designer test), it falls back to the
+              "Get Dummy Error" step.
+
+              //
+
+              // Recipients come from the "Get Recipients" step
+              (get-recipients.cjs), which runs before this one.
+
+              // Config vars: "Tenant Name" (string, optional). The sender is
+              set on the Send Email step ("Error Email From",
+
+              // "Error Email From Name").
+
+
+              const TRIGGER_STEP = "reportErrorTrigger";
+
+              const DUMMY_STEP = "getDummyError";
+
+              const ERP = "Rillet";
+
+              const MAX_DETAIL = 1000; // characters of the Rillet response
+              kept, so a huge body can't bloat the email
+
+
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                const fromCaller = stepResults[TRIGGER_STEP] && stepResults[TRIGGER_STEP].results && stepResults[TRIGGER_STEP].results.body && stepResults[TRIGGER_STEP].results.body.data;
+                const fromDummy = stepResults[DUMMY_STEP] && stepResults[DUMMY_STEP].results;
+                const input = isFilled(fromCaller) ? fromCaller : fromDummy;
+                assert(isFilled(input), `No error to report: the caller sent no data and there is no "${DUMMY_STEP}" step.`);
+
+                const tenant = String(configVars["Tenant Name"] || "").trim() || "Unknown tenant";
+                const email = input.error ? fromContract(input.error, tenant) : fromLegacy(input, tenant);
+
+                logger.info(`Error email: ${email.subject}`);
+                return { data: email };
+              };
+
+
+              // schemaVersion 1 → subject, text and HTML.
+
+              function fromContract(e, tenant) {
+                const code = e.code || "INTEGRATION_ERROR";
+                const objectType = e.objectType || "Object";
+                const objectId = e.objectId || "unknown";
+                const subject = `[${tenant}] ${objectType} ${objectId} failed to sync to ${ERP} - ${code}`;
+
+                const rows = [
+                  ["Tenant", tenant],
+                  ["Object", `${objectType} ${objectId}`],
+                  ["Flow", e.sourceFlow],
+                  ["Reason", code],
+                  ["What happened", e.userMessage || "The synchronization failed."],
+                  ["What to do", e.action && e.action.message],
+                  [`${ERP} said`, e.details && e.details.erpMessage && String(e.details.erpMessage).slice(0, MAX_DETAIL)],
+                  ["Reference", e.details && e.details.traceId],
+                  ["Last attempt", e.lastAttempt && `${e.lastAttempt} (UTC)`],
+                ].filter(([, value]) => value !== undefined && value !== null && String(value).trim() !== "");
+
+                return { subject, ...render(rows), code, objectId };
+              }
+
+
+              // { errorTitle, errorMessage } from older callers.
+
+              function fromLegacy(input, tenant) {
+                const subject = `[${tenant}] ${input.errorTitle || `Sync to ${ERP} failed`}`;
+                const rows = [["Tenant", tenant], ["Message", String(input.errorMessage || "No message.").slice(0, MAX_DETAIL)]];
+                return { subject, ...render(rows), code: "INTEGRATION_ERROR", objectId: null };
+              }
+
+
+              function render(rows) {
+                const text = rows.map(([label, value]) => `${label}: ${value}`).join("\n");
+                const html = `<table cellpadding="4">${rows
+                  .map(([label, value]) => `<tr><td valign="top"><strong>${escapeHtml(label)}</strong></td><td>${escapeHtml(value)}</td></tr>`)
+                  .join("")}</table>`;
+                return { text, html };
+              }
+
+
+              function isFilled(value) {
+                return value && typeof value === "object" && Object.keys(value).length > 0;
+              }
+
+
+              function escapeHtml(value) {
+                return String(value)
+                  .replace(/&/g, "&amp;")
+                  .replace(/</g, "&lt;")
+                  .replace(/>/g, "&gt;")
+                  .replace(/"/g, "&quot;")
+                  .replace(/'/g, "&#39;");
+              }
+
+
+              // Throws with `message` when `condition` is falsy.
+
+              function assert(condition, message) {
+                if (!condition) throw new Error(message);
+              }
+        name: Build Email
+      - action:
+          component:
+            isPublic: true
+            key: stop-execution
+            version: 5
+          key: stopExecution
+        description: ''
+        inputs:
+          contentType:
+            type: value
+            value: application/json
+          headers:
+            type: complex
+            value: []
+          jsonBody:
+            type: value
+            value: ''
+          statusCode:
+            type: value
+            value: '200'
+        name: Stop Execution
+      - action:
+          component:
+            isPublic: true
+            key: sendgrid
+            version: 19
+          key: sendEmail
+        description: ''
+        inputs:
+          attachmentDetails:
+            type: structuredObject
+            value:
+              contentId:
+                type: value
+                value: ''
+              disposition:
+                type: value
+                value: ''
+              fileType:
+                type: value
+                value: ''
+          bcc:
+            type: value
+            value: ''
+          cc:
+            type: value
+            value: ''
+          content:
+            type: value
+            value: ''
+          fileName:
+            type: value
+            value: ''
+          fromEmail:
+            type: configVar
+            value: Error Email From
+          fromName:
+            type: value
+            value: ''
+          html:
+            type: reference
+            value: buildEmail.results.html
+          multipleAttachments:
+            type: value
+            value: ''
+          personalizations:
+            type: value
+            value: '[]'
+          replyToEmail:
+            type: value
+            value: ''
+          replyToName:
+            type: value
+            value: ''
+          sendGridConnection:
+            type: configVar
+            value: SendGrid Connection
+          subject:
+            type: reference
+            value: buildEmail.results.subject
+          subscriptionTracking:
+            type: value
+            value: 'false'
+          text:
+            type: reference
+            value: buildEmail.results.text
+          to:
+            type: reference
+            value: getRecipients.results
+        name: Send Email
+name: DEV – Rillet
+requiredConfigVars:
+  - dataType: string
+    defaultValue: ''
+    key: RILLET_API_KEY
+    meta:
+      visibleToCustomerDeployer: false
+      visibleToOrgDeployer: true
+    orgOnly: true
+  - dataType: string
+    defaultValue: '4'
+    key: RILLET_API_VERSION
+    meta:
+      visibleToCustomerDeployer: false
+      visibleToOrgDeployer: false
+    orgOnly: false
+  - dataType: connection
+    key: SendGrid Connection
+    meta:
+      visibleToCustomerDeployer: false
+      visibleToOrgDeployer: false
+    useScopedConfigVar: 162e1afb-2d7d-46dd-8f4d-df1268d3a31e
+  - dataType: string
+    defaultValue: <ERROR_EMAIL_FROM>
+    key: Error Email From
+    meta:
+      visibleToCustomerDeployer: false
+      visibleToOrgDeployer: true
+    orgOnly: true
+  - dataType: string
+    defaultValue: DealHub
+    key: Error Email From Name
+    meta:
+      visibleToCustomerDeployer: false
+      visibleToOrgDeployer: true
+    orgOnly: true
+  - collectionType: valuelist
+    dataType: string
+    defaultValue: '[]'
+    description: Emails to notify in case of errors in the integration
+    key: Support Error Emails Recipients
+    meta:
+      visibleToCustomerDeployer: false
+      visibleToOrgDeployer: true
+    orgOnly: true
+  - collectionType: valuelist
+    dataType: string
+    defaultValue: '[]'
+    key: Client Error Emails Recipients
+    orgOnly: false
+  - dataType: picklist
+    defaultValue: Sandbox
+    key: RILLET_ENVIRONMENT
+    orgOnly: false
+    pickList:
+      - Sandbox
+      - Production

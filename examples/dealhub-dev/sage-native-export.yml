@@ -1,0 +1,3746 @@
+category: ERP
+configPages:
+  - elements:
+      - type: configVar
+        value: Sage Intacct Connection
+    name: Configuration
+  - elements:
+      - type: configVar
+        value: Customer Field Mapping
+    name: Customer Field Mapping
+    tagline: ''
+    userLevelConfigured: false
+  - elements:
+      - type: configVar
+        value: Invoice Field Mapping
+      - type: configVar
+        value: Invoice Custom Fields Mapping
+    name: Invoice Field Mapping
+    tagline: ''
+    userLevelConfigured: false
+  - elements:
+      - type: configVar
+        value: Invoice Lines Mapping
+      - type: htmlElement
+        value: |-
+          <div role="alert" aria-live="polite">
+            <p><strong>⚠️ Action required:</strong> You must map the following mandatory fields for this integration to work:</p>
+            <ul>
+              <li><code>GLAccountNo</code></li>
+              <li><code>Amount</code></li>
+              <li><code>LocationId</code></li>
+              <li><code>ItemId</code></li>
+            </ul>
+          </div>
+      - type: configVar
+        value: Invoice Lines Custom Fields Mapping
+      - type: configVar
+        value: Invoice Lines Look Ups
+    name: Invoice Lines Mapping
+    tagline: ''
+    userLevelConfigured: false
+defaultInstanceProfile: Default Instance Profile
+definitionVersion: 7
+description: ''
+documentation: ''
+endpointType: flow_specific
+flows:
+  - description: ''
+    endpointSecurityType: customer_optional
+    isAgentFlow: false
+    isSynchronous: false
+    name: Invoice Created
+    steps:
+      - action:
+          component:
+            isPublic: true
+            key: webhook-triggers
+            version: 6
+          key: webhook
+        description: ''
+        inputs:
+          body:
+            type: value
+            value: ''
+          contentType:
+            type: value
+            value: ''
+          headers:
+            type: complex
+            value: []
+          statusCode:
+            type: value
+            value: ''
+        isTrigger: true
+        name: Trigger
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 8
+          key: runCode
+        description: ''
+        errorConfig:
+          delaySeconds: null
+          errorHandlerType: ignore
+          ignoreFinalError: null
+          maxAttempts: null
+          usesExponentialBackoff: null
+        inputs:
+          code:
+            type: value
+            value: |
+              /*
+                Access config variables by name through the configVars object. e.g.
+                  const apiEndpoint = `${configVars["App Base URL"]}/api`;
+
+                Access previous steps' results through the stepResults object. Trigger
+                and step names are camelCased. If the step "Get Data from API" returned
+                {"foo": "bar", "baz": 123}, you could destructure that data with:
+                  const { foo, baz } = stepResults.getDataFromApi.results;
+
+                You can return string, number or complex object data. e.g.
+                  return { data: { foo: "Hello", bar: 123.45, baz: true } };
+              */
+
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                return { data: configVars };
+              };
+        name: Get Access Token
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 8
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: |
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                const customMappings = configVars["Invoice Field Mapping"] || [];
+
+                return { data: customMappings };
+              };
+        name: Load Invoice Mappings
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 8
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: |
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                const customMappings = configVars["Invoice Lines Mapping"] || [];
+
+                return { data: customMappings };
+              };
+        name: Load Invoice Lines Mappings
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 8
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: |
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                const payload =
+                  stepResults.trigger.results.body.data.dataPayload;
+
+                return { data: payload };
+              };
+        name: Get Payload
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 8
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: |
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                const account = stepResults.trigger.results.body.data.account;
+
+                return { data: account };
+              };
+        name: Get Account
+      - action:
+          component:
+            isPublic: true
+            key: persist-data
+            version: 9
+          key: saveInstanceValue
+        description: ''
+        inputs:
+          dynamicValues:
+            type: complex
+            value: []
+          keyInput:
+            type: value
+            value: customer
+          valueInput:
+            type: value
+            value: '0'
+        name: Initialize Customer
+      - action:
+          component:
+            isPublic: true
+            key: branch
+            version: 3
+          key: branchOnExpression
+        branches:
+          - name: Exist
+            steps:
+              - action:
+                  component:
+                    isPublic: true
+                    key: sage-intacct
+                    version: 15
+                  key: getCustomer
+                description: ''
+                inputs:
+                  connection:
+                    type: configVar
+                    value: Sage Intacct Connection
+                  fieldsInput:
+                    type: complex
+                    value:
+                      - type: value
+                        value: '*'
+                  recordNoInput:
+                    type: reference
+                    value: getAccount.results.erpInternalId
+                name: Get Customer
+              - action:
+                  component:
+                    isPublic: true
+                    key: branch
+                    version: 3
+                  key: branchOnExpression
+                branches:
+                  - name: Exist
+                    steps:
+                      - action:
+                          component:
+                            isPublic: true
+                            key: persist-data
+                            version: 9
+                          key: saveInstanceValue
+                        description: ''
+                        inputs:
+                          dynamicValues:
+                            type: complex
+                            value: []
+                          keyInput:
+                            type: value
+                            value: customer
+                          valueInput:
+                            type: reference
+                            value: getCustomer.results._data.0.CUSTOMERID
+                        name: Flow - Save Value
+                  - name: Else
+                    steps:
+                      - action:
+                          component:
+                            isPublic: true
+                            key: code
+                            version: 8
+                          key: runCode
+                        description: ''
+                        inputs:
+                          code:
+                            type: value
+                            value: >
+                              module.exports = async ({ logger, configVars },
+                              stepResults) => {
+                                const erpInternalId = stepResults.getAccount.results.erpInternalId;
+                                const errorMessage = `Customer with recordNo ${erpInternalId} do not exist in Sage Intacct`;
+
+                                return { data: { error: errorMessage } };
+                              };
+                        name: Throw Error on Customer Not Found
+                      - action:
+                          component:
+                            isPublic: true
+                            key: stop-execution
+                            version: 3
+                          key: stopExecution
+                        description: ''
+                        inputs:
+                          contentType:
+                            type: value
+                            value: application/json
+                          headers:
+                            type: complex
+                            value: []
+                          jsonBody:
+                            type: reference
+                            value: throwErrorOnCustomerNotFound.results
+                          statusCode:
+                            type: value
+                            value: '400'
+                        name: Stop Execution 3
+                description: ''
+                inputs:
+                  conditions:
+                    type: complex
+                    value:
+                      - name: Exist
+                        type: complex
+                        value:
+                          - and
+                          - - greaterThan
+                            - name: ''
+                              type: reference
+                              value: getCustomer.results._count
+                            - name: ''
+                              type: value
+                              value: '0'
+                name: Customer exist on Sage
+          - name: Else
+            steps:
+              - action:
+                  component:
+                    isPublic: true
+                    key: code
+                    version: 8
+                  key: runCode
+                description: ''
+                inputs:
+                  code:
+                    type: value
+                    value: >
+                      module.exports = async ({ logger, configVars },
+                      stepResults) => {
+                        const externalId = stepResults.getAccount.results.extId;
+                        const accountEncodedId = stepResults.getAccount.results.id;
+
+
+                        const payload = {
+                          id: externalId,
+                          encodedId: accountEncodedId
+                        }
+                        
+                        return { data: payload };
+                      };
+                name: Build Payload Create Customer on Sage
+              - action:
+                  component:
+                    isPublic: true
+                    key: cross-flow
+                    version: 2
+                  key: invokeFlow
+                description: ''
+                inputs:
+                  data:
+                    type: reference
+                    value: buildPayloadCreateCustomerOnSage.results
+                  flowName:
+                    type: value
+                    value: Create Account on Sage
+                name: Invoke Flow
+              - action:
+                  component:
+                    isPublic: true
+                    key: persist-data
+                    version: 9
+                  key: saveInstanceValue
+                description: ''
+                inputs:
+                  dynamicValues:
+                    type: complex
+                    value: []
+                  keyInput:
+                    type: value
+                    value: customer
+                  valueInput:
+                    type: reference
+                    value: invokeFlow.results
+                name: Save Created Customer Id
+        description: ''
+        inputs:
+          conditions:
+            type: complex
+            value:
+              - name: Exist
+                type: complex
+                value:
+                  - and
+                  - - exists
+                    - name: ''
+                      type: reference
+                      value: getAccount.results.erpInternalId
+        name: Customer erpInternalId On Payload
+      - action:
+          component:
+            isPublic: true
+            key: persist-data
+            version: 9
+          key: getInstanceValue
+        description: ''
+        inputs:
+          defaultValueInput:
+            type: value
+            value: ''
+          keyInput:
+            type: value
+            value: customer
+        name: Get Customer Id
+      - action:
+          component:
+            isPublic: true
+            key: persist-data
+            version: 9
+          key: saveInstanceValue
+        description: ''
+        inputs:
+          dynamicValues:
+            type: complex
+            value: []
+          keyInput:
+            type: value
+            value: items
+          valueInput:
+            type: value
+            value: ''
+        name: Initialize Items
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 8
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: |
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                const payload = stepResults.getPayload.results;
+                const invoiceLines =  JSON.parse(payload["InvoiceLines"]);
+                return { data: invoiceLines };
+              };
+        name: Get Invoice Lines
+      - action:
+          component:
+            isPublic: true
+            key: loop
+            version: 3
+          key: loopOverItems
+        description: ''
+        inputs:
+          items:
+            type: reference
+            value: getInvoiceLines.results
+        name: Loop Over Items
+        steps:
+          - action:
+              component:
+                isPublic: true
+                key: code
+                version: 8
+              key: runCode
+            description: ''
+            inputs:
+              code:
+                type: value
+                value: >
+                  module.exports = async ({ logger, configVars }, stepResults)
+                  => {
+                    const item = stepResults.loopOverItems.currentItem;
+                    return { data: item };
+                  };
+            name: Get Current Item
+          - action:
+              component:
+                isPublic: true
+                key: code
+                version: 8
+              key: runCode
+            description: ''
+            inputs:
+              code:
+                type: value
+                value: >
+                  module.exports = async ({ logger, configVars }, stepResults)
+                  => {
+                    const itemid = stepResults.getCurrentItem.results.SKU;
+                    const query = `
+                      <readByQuery>
+                        <object>ITEM</object>
+                        <fields>*</fields>
+                        <query>ITEMID = '${itemid}'</query>
+                        <pagesize>1</pagesize>
+                      </readByQuery>
+                    `;
+                    return { data: query };
+                  };
+            name: Build Get Item Query
+          - action:
+              component:
+                isPublic: true
+                key: sage-intacct
+                version: 15
+              key: rawRequest
+            description: ''
+            inputs:
+              connection:
+                type: configVar
+                value: Sage Intacct Connection
+              data:
+                type: reference
+                value: buildGetItemQuery.results
+              explicitArray:
+                type: value
+                value: 'true'
+              headers:
+                type: complex
+                value: []
+              maxRetries:
+                type: value
+                value: '0'
+              responseType:
+                type: value
+                value: json
+              retryAllErrors:
+                type: value
+                value: 'false'
+              retryDelayMS:
+                type: value
+                value: '0'
+              timeout:
+                type: value
+                value: ''
+              useExponentialBackoff:
+                type: value
+                value: 'false'
+            name: Get Item
+          - action:
+              component:
+                isPublic: true
+                key: branch
+                version: 3
+              key: branchOnExpression
+            branches:
+              - name: Query Success
+                steps:
+                  - action:
+                      component:
+                        isPublic: true
+                        key: branch
+                        version: 3
+                      key: branchOnExpression
+                    branches:
+                      - name: Exist
+                        steps:
+                          - action:
+                              component:
+                                isPublic: true
+                                key: cross-flow
+                                version: 2
+                              key: invokeFlow
+                            description: ''
+                            inputs:
+                              data:
+                                type: reference
+                                value: getCurrentItem.results
+                              flowName:
+                                type: value
+                                value: Get Look Up
+                            name: Get Look Ups
+                          - action:
+                              component:
+                                isPublic: true
+                                key: code
+                                version: 8
+                              key: runCode
+                            description: ''
+                            inputs:
+                              code:
+                                type: value
+                                value: >
+                                  module.exports = async ({ logger, configVars
+                                  }, stepResults) => {
+                                    const invoiceLinesCF = configVars["Invoice Lines Custom Fields Mapping"];
+                                    const item = stepResults.loopOverItems.currentItem;
+
+                                    // Construye un bloque <customfield> por cada mapeo con valor
+                                    const xmlBlocks = invoiceLinesCF
+                                      .map((m) => {
+                                        const billingKey = m["Billing Field"];
+                                        const sageKey = m["Sage Field"];
+                                        const value = item?.[billingKey];
+
+                                        // Si no hay valor, lo saltamos (cambialo si preferís incluirlos vacíos)
+                                        if (value == null || value === "") return null;
+
+                                        return (
+                                          `<customfield>` +
+                                            `<customfieldname>${sageKey}</customfieldname>` +
+                                            `<customfieldvalue>${value}</customfieldvalue>` +
+                                          `</customfield>`
+                                        );
+                                      })
+                                      .filter(Boolean);
+
+
+                                    const xmlString = xmlBlocks.join("");
+
+                                    return { data: xmlString };
+                                  };
+                            name: Build Item Custom Fields
+                          - action:
+                              component:
+                                isPublic: true
+                                key: code
+                                version: 8
+                              key: runCode
+                            description: ''
+                            inputs:
+                              code:
+                                type: value
+                                value: >
+                                  module.exports = async ({ logger, configVars
+                                  }, stepResults) => {
+                                    const mapping = stepResults.loadInvoiceLinesMappings?.results ?? []; // filas con "Billing Field" y "Sage Field"
+                                    const payload = stepResults.loopOverItems?.currentItem ?? {};
+                                    const lookUps = stepResults.getLookUps?.results ?? {};
+                                    const customFields = stepResults.buildItemCustomFields.results;
+                                    const invoicePayload = stepResults.getPayload.results
+                                    const vatExtId = invoicePayload.VATExtID
+
+                                    const normalizeAmount = (val) => {
+                                      if (val == null) return val;
+                                      if (typeof val === "number") return String(val);
+                                      let s = String(val).trim();
+
+                                      // strip common currency symbols and spaces, then remove commas
+                                      s = s.replace(/[$€£\s]/g, "").replace(/,/g, "");
+                                      return s;
+                                    };
+
+                                    // 1) Mapear payload -> result según "Billing Field" -> "Sage Field" (Sage en minúsculas)
+                                    const result = {};
+                                    mapping.forEach((m) => {
+                                      const billingKey = m["Billing Field"];
+                                      const sageKey = String(m["Sage Field"] || "").toLowerCase(); // ej: glaccountno, amount, locationid, departmentid, itemid
+                                      if (!sageKey) return;
+                                      result[sageKey] = payload?.[billingKey] ?? null;
+                                    });
+
+                                    // 2) Inyectar lookUps normalizados a minúsculas donde corresponde
+                                    if (lookUps.departmentid != null) result.departmentid = lookUps.departmentid;
+                                    if (lookUps.classid != null) result.classid = lookUps.classid;
+
+                                    // 4) Construir fragmentos XML del lineitem en **orden seguro** para el XSD
+                                    const line = {};
+                                    if (true){
+                                      line.glaccountno = `<glaccountno>${result.glaccountno}</glaccountno>`;
+                                    }
+                                      
+                                    if (result.amount != null) line.amount = `<amount>${normalizeAmount(result.amount)}</amount>`;
+                                    if (result.location) line.location = `<locationid>${result.location}</locationid>`;
+                                    // if (result.location) line.location = `<entity>${result.location}</entity>`;
+                                    // TEMP:
+                                    // result.departmentid = 100;
+                                    if (result.departmentid)
+                                      line.departmentid = `<departmentid>${result.departmentid}</departmentid>`;
+                                    if (customFields) {
+                                      line.customFields = `<customfields>${customFields}</customfields>`;
+                                    }
+                                    if (result.itemid) line.itemid = `<itemid>${result.itemid}</itemid>`;
+                                    if (result.classid) line.classid = `<classid>${result.classid}</classid>`;
+
+                                    if(result.vat){
+                                      line.taxEntry = `  
+                                        <taxentries>
+                                          <taxentry>
+                                            <detailid>${result.taxdetail}</detailid>
+                                            <trx_tax>${normalizeAmount(result.vat)}</trx_tax>
+                                          </taxentry>
+                                        </taxentries>
+                                      `
+                                    }
+
+                                    // 5) Armar el XML final de la línea con los fragmentos existentes (respeta el orden de inserción)
+                                    const xml = `
+                                    <lineitem>
+                                      ${Object.values(line).filter(Boolean).join("\n    ")}
+                                    </lineitem>
+                                    `.trim();
+
+                                    return { data: xml };
+                                  };
+                            name: Build Item
+                          - action:
+                              component:
+                                isPublic: true
+                                key: persist-data
+                                version: 9
+                              key: appendInstanceValueToList
+                            description: ''
+                            inputs:
+                              keyInput:
+                                type: value
+                                value: items
+                              valueInput:
+                                type: reference
+                                value: buildItem.results
+                            name: Add item to list
+                      - name: Else
+                        steps:
+                          - action:
+                              component:
+                                isPublic: true
+                                key: code
+                                version: 8
+                              key: runCode
+                            description: ''
+                            inputs:
+                              code:
+                                type: value
+                                value: >
+                                  module.exports = async ({ logger, configVars
+                                  }, stepResults) => {
+                                    const itemSKU = stepResults.getCurrentItem.results.SKU;
+                                    const errorMessage = `Item with SKU/ID: ${itemSKU} not found in Sage Intacct`;
+
+                                    return { data: { error: errorMessage } };
+                                  };
+                            name: Item Do Not Exist on Sage
+                          - action:
+                              component:
+                                isPublic: true
+                                key: stop-execution
+                                version: 3
+                              key: stopExecution
+                            description: ''
+                            inputs:
+                              contentType:
+                                type: value
+                                value: application/json
+                              headers:
+                                type: complex
+                                value: []
+                              jsonBody:
+                                type: reference
+                                value: itemDoNotExistOnSage.results
+                              statusCode:
+                                type: value
+                                value: '400'
+                            name: Stop Execution 5
+                    description: ''
+                    inputs:
+                      conditions:
+                        type: complex
+                        value:
+                          - name: Exist
+                            type: complex
+                            value:
+                              - and
+                              - - greaterThan
+                                - name: ''
+                                  type: reference
+                                  value: >-
+                                    getItem.results.response.operation.0.result.0.data.0.$.totalcount
+                                - name: ''
+                                  type: value
+                                  value: '0'
+                    name: Item Exist?
+              - name: Else
+                steps:
+                  - action:
+                      component:
+                        isPublic: true
+                        key: code
+                        version: 8
+                      key: runCode
+                    description: ''
+                    inputs:
+                      code:
+                        type: value
+                        value: >
+                          module.exports = async ({ logger, configVars },
+                          stepResults) => {
+                            const itemSKU = stepResults.getCurrentItem.results.SKU;
+                            const errorMessage = `Item with SKU/ID: ${itemSKU} not found in Sage Intacct`;
+
+                            return { data: { error: errorMessage } };
+                          };
+                    name: Item Do No Exist on Sage
+                  - action:
+                      component:
+                        isPublic: true
+                        key: stop-execution
+                        version: 3
+                      key: stopExecution
+                    description: ''
+                    inputs:
+                      contentType:
+                        type: value
+                        value: application/json
+                      headers:
+                        type: complex
+                        value: []
+                      jsonBody:
+                        type: reference
+                        value: itemDoNoExistOnSage.results
+                      statusCode:
+                        type: value
+                        value: '400'
+                    name: Stop Execution 4
+            description: ''
+            inputs:
+              conditions:
+                type: complex
+                value:
+                  - name: Query Success
+                    type: complex
+                    value:
+                      - and
+                      - - equal
+                        - name: ''
+                          type: reference
+                          value: >-
+                            getItem.results.response.operation.0.result.0.status.0
+                        - name: ''
+                          type: value
+                          value: success
+            name: Success?
+      - action:
+          component:
+            isPublic: true
+            key: persist-data
+            version: 9
+          key: getInstanceValue
+        description: ''
+        inputs:
+          defaultValueInput:
+            type: value
+            value: ''
+          keyInput:
+            type: value
+            value: items
+        name: Get Items
+      - action:
+          component:
+            isPublic: true
+            key: collection-tools
+            version: 10
+          key: flatten
+        description: ''
+        inputs:
+          listInput:
+            type: reference
+            value: getItems.results
+        name: Flatten Items
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 8
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: |
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                const items = stepResults.flattenItems.results;
+                const flatten = items.join('')
+                return { data: flatten };
+              };
+        name: Parse Invoice Lines To XML
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 8
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: |
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                const invoiceCF = configVars["Invoice Custom Fields Mapping"] || [];
+                const payload = stepResults.getPayload?.results || {};
+
+                // Construye un bloque <customfield> por cada mapeo con valor
+                const xmlBlocks = invoiceCF
+                  .map((m) => {
+                    const billingKey = m["Billing Field"];
+                    const sageKey = m["Sage Field"];
+                    const value = payload?.[billingKey];
+
+                    // Si no hay valor, lo saltamos (cambialo si preferís incluirlos vacíos)
+                    if (value == null || value === "") return null;
+
+                    return (
+                      `<customfield>` +
+                        `<customfieldname>${sageKey}</customfieldname>` +
+                        `<customfieldvalue>${value}</customfieldvalue>` +
+                      `</customfield>`
+                    );
+                  })
+                  .filter(Boolean);
+
+                // Si querés que queden en líneas separadas, usá '\n' en lugar de ''.
+                const xmlString = xmlBlocks.join("");
+
+                // const xmlString = `<customfields>${xmlBlocks.join("")}</customfields>`;
+
+                // Devolvemos el XML ya listo para insertar
+                return { data: xmlString };
+              };
+        name: Invoice Custom Fields
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 8
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: |
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                const mapping = stepResults.loadInvoiceMappings.results;
+                const payload = stepResults.getPayload.results;
+                const invoiceLines = stepResults.parseInvoiceLinesToXml.results;
+                const invoiceCustomFields = stepResults.invoiceCustomFields.results;
+
+                // Mapear payload -> result según "Billing Field" -> "Sage Field"
+                const result = {};
+                mapping.forEach((m) => {
+                  const billingKey = m["Billing Field"];
+                  const sageKey = m["Sage Field"];
+                  result[sageKey] = payload?.[billingKey] ?? null;
+                });
+
+                // Construir fragmentos XML del invoice (solo si existen)
+                const invoice = {
+                  customerid: `<customerid>${stepResults.getCustomerId.results}</customerid>`,
+                };
+
+                if (result.datecreated) {
+                  const [month, day, year] = result.datecreated.split("/");
+                  invoice.datecreated = `
+                  <datecreated>
+                    <year>${year}</year>
+                    <month>${month}</month>
+                    <day>${day}</day>
+                  </datecreated>`;
+                }
+
+                if (true) {
+                  //const [month, day, year] = result.datedue.split("-");
+                  invoice.datedue = `
+                  <datedue>
+                    <year>${2025}</year>
+                    <month>${10}</month>
+                    <day>${3}</day>
+                  </datedue>`;
+                }
+
+                if (result.termname)
+                  invoice.termname = `<termname>${result.termname}</termname>`;
+                if (result.batchkey)
+                  invoice.batchkey = `<batchkey>${result.batchkey}</batchkey>`;
+                if (result.invoiceno)
+                  invoice.invoiceno = `<invoiceno>${result.invoiceno}</invoiceno>`;
+                if (result.ponumber)
+                  invoice.ponumber = `<ponumber>${result.ponumber}</ponumber>`;
+                if (result.description)
+                  invoice.description = `<description>${result.description}</description>`;
+                if (result.externalid)
+                  invoice.externalid = `<externalid>${result.externalid}</externalid>`;
+                if (result.currency) {
+                  invoice.basecurr = `<basecurr>${result.currency}</basecurr>`;
+                  invoice.currency = `<currency>${result.currency}</currency>`;
+                  invoice.exchratetype = "<exchratetype>Intacct Daily Rate</exchratetype>";
+                  invoice.taxsolution = `<taxsolutionid>${result.taxsolution}</taxsolutionid>`;
+                }
+
+                // Juntar todas las líneas del invoice que existan, en orden de inserción
+                const invoiceXml = Object.values(invoice).filter(Boolean).join("\n    ");
+
+                // XML final con los campos de invoice + las líneas
+                const xml = `
+                <create_invoice>
+                  ${invoiceXml}
+                  <invoiceitems>
+                    ${invoiceLines}
+                  </invoiceitems>
+                </create_invoice>
+                `;
+
+                //     <customfields>${invoiceCustomFields}</customfields>
+
+                // Devolver tanto el mapeo como el XML armado
+                return { data: xml };
+              };
+        name: Build Invoice Payload
+      - action:
+          component:
+            isPublic: true
+            key: sage-intacct
+            version: 15
+          key: rawRequest
+        description: ''
+        inputs:
+          connection:
+            type: configVar
+            value: Sage Intacct Connection
+          data:
+            type: reference
+            value: buildInvoicePayload.results
+          explicitArray:
+            type: value
+            value: 'true'
+          headers:
+            type: complex
+            value: []
+          maxRetries:
+            type: value
+            value: '0'
+          responseType:
+            type: value
+            value: json
+          retryAllErrors:
+            type: value
+            value: 'false'
+          retryDelayMS:
+            type: value
+            value: '0'
+          timeout:
+            type: value
+            value: ''
+          useExponentialBackoff:
+            type: value
+            value: 'false'
+        name: Create Invoice
+      - action:
+          component:
+            isPublic: true
+            key: branch
+            version: 3
+          key: branchOnExpression
+        branches:
+          - name: Success
+            steps:
+              - action:
+                  component:
+                    isPublic: true
+                    key: sage-intacct
+                    version: 15
+                  key: getInvoice
+                description: ''
+                inputs:
+                  connection:
+                    type: configVar
+                    value: Sage Intacct Connection
+                  fieldsInput:
+                    type: complex
+                    value:
+                      - type: value
+                        value: '*'
+                  recordNoInput:
+                    type: reference
+                    value: createInvoice.results.response.operation.0.result.0.key.0
+                name: Get Invoice
+              - action:
+                  component:
+                    isPublic: true
+                    key: code
+                    version: 8
+                  key: runCode
+                description: ''
+                inputs:
+                  code:
+                    type: value
+                    value: >
+                      module.exports = async ({ logger, configVars },
+                      stepResults) => {
+                        const invoiceId = stepResults.createInvoice.results.response.operation[0].result[0].key[0];
+                        const invoiceTranId = stepResults.getInvoice.results._data[0].RECORDID;
+
+                        const payload = {
+                          id: invoiceId,
+                          tranId: invoiceTranId
+                        }
+                        return { data: payload };
+                      };
+                name: Build on Success Callback
+              - action:
+                  component:
+                    isPublic: true
+                    key: stop-execution
+                    version: 3
+                  key: stopExecution
+                description: ''
+                inputs:
+                  contentType:
+                    type: value
+                    value: application/json
+                  headers:
+                    type: complex
+                    value: []
+                  jsonBody:
+                    type: reference
+                    value: buildOnSuccessCallback.results
+                  statusCode:
+                    type: value
+                    value: '200'
+                name: Stop Execution
+          - name: Else
+            steps:
+              - action:
+                  component:
+                    isPublic: true
+                    key: code
+                    version: 8
+                  key: runCode
+                description: ''
+                inputs:
+                  code:
+                    type: value
+                    value: >
+                      module.exports = async ({ logger, configVars },
+                      stepResults) => {
+                        const resp = stepResults?.createInvoice?.results?.response;
+
+                        // 1) Ruta "corta" (como en tu ejemplo)
+                        let errors =
+                          resp?.errormessage?.[0]?.error;
+
+                        // 2) Fallback a ruta "larga" (cuando viene envuelto en operation/result)
+                        if (!errors) {
+                          errors =
+                            resp?.operation?.[0]?.result?.[0]?.errormessage?.[0]?.error;
+                        }
+
+                        // Si no hay errores estructurados, devolvemos algo legible
+                        if (!errors) {
+                          const raw = JSON.stringify(stepResults?.createInvoice ?? {}, null, 2);
+                          return {
+                            data: {
+                              error:
+                                "Invoice was not created, but no structured error was found in the response.\nRaw:\n" +
+                                raw,
+                            },
+                          };
+                        }
+
+                        // Normalizar a array
+                        const errorsArr = Array.isArray(errors) ? errors : [errors].filter(Boolean);
+
+                        const errorMessage = errorsArr
+                          .map((err) => {
+                            const code = err?.errorno?.[0] ?? "";
+                            // description suele venir vacío; description2 trae el detalle útil
+                            const message = err?.description2?.[0] || err?.description?.[0] || "";
+                            const correction = err?.correction?.[0] || "";
+                            let line = code ? `[${code}] ${message}` : message;
+                            if (correction) line += ` | Suggestion: ${correction}`;
+                            return line || "(Unknown error)";
+                          })
+                          .join(" || ");
+
+                        const finalMessage = `Invoice was not created, errors: ${errorMessage}`;
+
+                        return { data: { error: finalMessage } };
+                      };
+                name: Get Errors
+              - action:
+                  component:
+                    isPublic: true
+                    key: stop-execution
+                    version: 3
+                  key: stopExecution
+                description: ''
+                inputs:
+                  contentType:
+                    type: value
+                    value: application/json
+                  headers:
+                    type: complex
+                    value: []
+                  jsonBody:
+                    type: reference
+                    value: getErrors.results
+                  statusCode:
+                    type: value
+                    value: '400'
+                name: Stop Execution 2
+        description: ''
+        inputs:
+          conditions:
+            type: complex
+            value:
+              - name: Success
+                type: complex
+                value:
+                  - and
+                  - - equal
+                    - name: ''
+                      type: reference
+                      value: >-
+                        createInvoice.results.response.operation.0.result.0.status.0
+                    - name: ''
+                      type: value
+                      value: success
+        name: Invoice Created?
+  - description: ''
+    endpointSecurityType: customer_optional
+    isAgentFlow: false
+    isSynchronous: true
+    name: Create Account on Sage
+    steps:
+      - action:
+          component:
+            isPublic: true
+            key: cross-flow
+            version: 2
+          key: crossFlow
+        description: ''
+        inputs: {}
+        isTrigger: true
+        name: Trigger
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 8
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: |
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                const customMapping = configVars["Customer Field Mapping"] || [];
+                return { data: customMapping };
+              };
+        name: Load Custom Mappings
+      - action:
+          component:
+            isPublic: false
+            key: dealhub-billing
+            version: 15
+          key: getAccount
+        description: ''
+        inputs:
+          accountExtIdInput:
+            type: reference
+            value: trigger.results.body.data.id
+          connectionInput:
+            type: configVar
+            value: Dealhub Billing Connection
+          debugInput:
+            type: value
+            value: 'true'
+        name: Get Account
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 8
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: |
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                const mapping = stepResults.loadCustomMappings.results;
+                const billingPayload = stepResults.getAccount.results;
+                const result = {};
+
+                mapping.forEach((m) => {
+                  const billingKey = m["Billing Field"];
+                  const sageKey = m["Sage Field"];
+                  result[sageKey] = billingPayload[billingKey] || null; // null si no existe en payload
+                });
+
+                return { data: result };
+              };
+        name: Build Customer Payload
+      - action:
+          component:
+            isPublic: true
+            key: sage-intacct
+            version: 15
+          key: createCustomer
+        description: ''
+        inputs:
+          activeInput:
+            type: value
+            value: ''
+          addressLine1Input:
+            type: reference
+            value: buildCustomerPayload.results.Address Line 1
+          addressLine2Input:
+            type: reference
+            value: buildCustomerPayload.results.Address Line 2
+          attachmentsIdInput:
+            type: value
+            value: ''
+          billToContactNameInput:
+            type: value
+            value: ''
+          cellularPhoneNoInput:
+            type: value
+            value: ''
+          cityInput:
+            type: reference
+            value: buildCustomerPayload.results.City
+          commentsInput:
+            type: value
+            value: ''
+          companyNameInput:
+            type: reference
+            value: buildCustomerPayload.results.Customer Name
+          connection:
+            type: configVar
+            value: Sage Intacct Connection
+          contactTaxGroupNameInput:
+            type: value
+            value: ''
+          countryInput:
+            type: reference
+            value: buildCustomerPayload.results.Country
+          creditLimitInput:
+            type: value
+            value: ''
+          customFieldsInput:
+            type: value
+            value: ''
+          customerIdInput:
+            type: reference
+            value: trigger.results.body.data.encodedId
+          customerNameInput:
+            type: reference
+            value: buildCustomerPayload.results.Customer Name
+          customerTypeIdInput:
+            type: value
+            value: ''
+          defaultCurrencyInput:
+            type: value
+            value: ''
+          defaultInvoiceMessageInput:
+            type: value
+            value: ''
+          defaultRevenueGlAccountNoInput:
+            type: value
+            value: ''
+          deliveryMethodInput:
+            type: value
+            value: ''
+          excludedFromContactListInput:
+            type: value
+            value: ''
+          faxNoInput:
+            type: value
+            value: ''
+          firstNameInput:
+            type: reference
+            value: buildCustomerPayload.results.First Name
+          glGroupNameInput:
+            type: value
+            value: ''
+          isoCountryCodeInput:
+            type: value
+            value: ''
+          lastNameInput:
+            type: reference
+            value: buildCustomerPayload.results.Last Name
+          middleNameInput:
+            type: value
+            value: ''
+          offsetArGlAccountNoInput:
+            type: value
+            value: ''
+          onHoldInput:
+            type: value
+            value: ''
+          oneTimeInput:
+            type: value
+            value: ''
+          pagerNoInput:
+            type: value
+            value: ''
+          parentCustomerIdInput:
+            type: value
+            value: ''
+          paymentTermInput:
+            type: value
+            value: ''
+          prefixInput:
+            type: value
+            value: ''
+          primaryContactNameInput:
+            type: value
+            value: ''
+          primaryEmailAddressInput:
+            type: reference
+            value: buildCustomerPayload.results.Primary Email Address
+          primaryPhoneNoInput:
+            type: reference
+            value: buildCustomerPayload.results.Primary Phone Number
+          primaryUrlInput:
+            type: value
+            value: ''
+          printAsInput:
+            type: reference
+            value: buildCustomerPayload.results.Customer Name
+          printOptionArInvoiceTemplateNameInput:
+            type: value
+            value: ''
+          printOptionOeAdjustmentTemplateNameInput:
+            type: value
+            value: ''
+          printOptionOeInvoiceTemplateNameInput:
+            type: value
+            value: ''
+          printOptionOeListTemplateNameInput:
+            type: value
+            value: ''
+          printOptionOeOrderTemplateNameInput:
+            type: value
+            value: ''
+          printOptionOeOtherTemplateNameInput:
+            type: value
+            value: ''
+          printOptionOeQuoteTemplateNameInput:
+            type: value
+            value: ''
+          resaleNumberInput:
+            type: value
+            value: ''
+          restrictedDepartmentsInput:
+            type: complex
+            value: []
+          restrictedLocationsInput:
+            type: complex
+            value: []
+          restrictionTypeInput:
+            type: value
+            value: ''
+          salesRepEmployeeIdInput:
+            type: value
+            value: ''
+          secondaryEmailAddressInput:
+            type: value
+            value: ''
+          secondaryPhoneNoInput:
+            type: value
+            value: ''
+          secondaryUrlInput:
+            type: value
+            value: ''
+          shipToContactNameInput:
+            type: value
+            value: ''
+          shippingMethodInput:
+            type: value
+            value: ''
+          stateProvinceInput:
+            type: reference
+            value: buildCustomerPayload.results.State
+          taxIdInput:
+            type: value
+            value: ''
+          taxableInput:
+            type: value
+            value: ''
+          territoryIdInput:
+            type: value
+            value: ''
+          zipPostalCodeInput:
+            type: reference
+            value: buildCustomerPayload.results.Zip
+        name: Create Customer
+      - action:
+          component:
+            isPublic: true
+            key: branch
+            version: 3
+          key: branchOnExpression
+        branches:
+          - name: Created
+            steps:
+              - action:
+                  component:
+                    isPublic: true
+                    key: code
+                    version: 8
+                  key: runCode
+                description: ''
+                inputs:
+                  code:
+                    type: value
+                    value: >
+                      module.exports = async ({ logger, configVars },
+                      stepResults) => {
+                        const customer = stepResults.createCustomer.results._data[0]
+                        const customerId = customer.CUSTOMERID;
+                        const customerRecordNo = customer.RECORDNO;
+                        const accountEncodedId = stepResults.trigger.results.body.data.encodedId;
+                        const entity = "ACCOUNT";
+
+                        const dealhubCallbackPayload = {
+                          erpSyncStatus: "SUCCESS",
+                          erpInternalId: customerRecordNo,
+                          erpExtId: customerId,
+                          erpSyncMessage: `Account created SUCCESSFULLY.`,
+                          erpLastSyncDate: new Date().toISOString(),
+                        };
+                        return {
+                          payload: dealhubCallbackPayload,
+                          entityId: accountEncodedId,
+                          entity: entity,
+                        };
+                      };
+                name: Build Callback Payload
+              - action:
+                  component:
+                    isPublic: false
+                    key: dealhub-billing
+                    version: 15
+                  key: dealhubCallback
+                description: ''
+                inputs:
+                  connectionInput:
+                    type: configVar
+                    value: Dealhub Billing Connection
+                  debugInput:
+                    type: value
+                    value: 'false'
+                  entity:
+                    type: value
+                    value: ACCOUNT
+                  entityData:
+                    type: reference
+                    value: buildCallbackPayload.results.payload
+                  entityId:
+                    type: reference
+                    value: trigger.results.body.data.encodedId
+                name: Dealhub Callback
+              - action:
+                  component:
+                    isPublic: true
+                    key: stop-execution
+                    version: 3
+                  key: stopExecution
+                description: ''
+                inputs:
+                  contentType:
+                    type: value
+                    value: application/json
+                  headers:
+                    type: complex
+                    value: []
+                  jsonBody:
+                    type: reference
+                    value: buildCallbackPayload.results.payload.erpExtId
+                  statusCode:
+                    type: value
+                    value: '200'
+                name: Stop Execution
+          - name: Else
+            steps:
+              - action:
+                  component:
+                    isPublic: true
+                    key: code
+                    version: 8
+                  key: runCode
+                description: ''
+                inputs:
+                  code:
+                    type: value
+                    value: >
+                      module.exports = async ({ logger, configVars },
+                      stepResults) => {
+                        throw new Error('Account Creation Failed')
+                      };
+                name: Throw Error on Creation Failed
+        description: ''
+        inputs:
+          conditions:
+            type: complex
+            value:
+              - name: Created
+                type: complex
+                value:
+                  - and
+                  - - greaterThan
+                    - name: ''
+                      type: reference
+                      value: createCustomer.results._count
+                    - name: ''
+                      type: value
+                      value: '0'
+        name: Customer Created?
+  - description: ''
+    endpointSecurityType: customer_optional
+    isAgentFlow: false
+    isSynchronous: false
+    name: Playground
+    steps:
+      - action:
+          component:
+            isPublic: true
+            key: webhook-triggers
+            version: 6
+          key: webhook
+        description: ''
+        inputs:
+          body:
+            type: value
+            value: ''
+          contentType:
+            type: value
+            value: ''
+          headers:
+            type: complex
+            value: []
+          statusCode:
+            type: value
+            value: ''
+        isTrigger: true
+        name: Playground Trigger
+      - action:
+          component:
+            isPublic: true
+            key: sage-intacct
+            version: 15
+          key: rawRequest
+        description: ''
+        inputs:
+          connection:
+            type: configVar
+            value: Sage Intacct Connection
+          data:
+            type: value
+            value: "<readByQuery>\r\n    <object>TAXSOLUTION</object>\r\n    <fields>*</fields>\r\n    <query></query>\r\n    <pagesize>10</pagesize>\r\n</readByQuery>"
+          explicitArray:
+            type: value
+            value: 'true'
+          headers:
+            type: complex
+            value: []
+          maxRetries:
+            type: value
+            value: '0'
+          responseType:
+            type: value
+            value: json
+          retryAllErrors:
+            type: value
+            value: 'false'
+          retryDelayMS:
+            type: value
+            value: '0'
+          timeout:
+            type: value
+            value: ''
+          useExponentialBackoff:
+            type: value
+            value: 'false'
+        name: Raw Request
+      - action:
+          component:
+            isPublic: true
+            key: stop-execution
+            version: 3
+          key: stopExecution
+        description: ''
+        inputs:
+          contentType:
+            type: value
+            value: application/json
+          headers:
+            type: complex
+            value: []
+          jsonBody:
+            type: value
+            value: ''
+          statusCode:
+            type: value
+            value: '200'
+        name: Stop Execution 6
+      - action:
+          component:
+            isPublic: true
+            key: stop-execution
+            version: 3
+          key: stopExecution
+        description: ''
+        inputs:
+          contentType:
+            type: value
+            value: application/json
+          headers:
+            type: complex
+            value: []
+          jsonBody:
+            type: value
+            value: ''
+          statusCode:
+            type: value
+            value: '200'
+        name: Stop Execution 5
+      - action:
+          component:
+            isPublic: true
+            key: sage-intacct
+            version: 15
+          key: rawRequest
+        description: ''
+        inputs:
+          connection:
+            type: configVar
+            value: Sage Intacct Connection
+          data:
+            type: value
+            value: |-
+              <create>
+                <ARPYMT>
+                  <CUSTOMERID>10000</CUSTOMERID>
+                  <CURRENCY>USD</CURRENCY>
+                  <RECEIPTDATE>09/05/2025</RECEIPTDATE>
+                  <ARPYMTDETAILS>
+                    <ARPYMTDETAIL>
+                      <RECORDKEY>1001</RECORDKEY>           <!-- RECORDNO de ARINVOICE -->
+                      <ADJUSTMENTKEY>1002</ADJUSTMENTKEY>   <!-- RECORDNO del ARADJUSTMENT (crédito) -->
+                      <TRX_ADJUSTMENTAMOUNT>4.00</TRX_ADJUSTMENTAMOUNT>
+                    </ARPYMTDETAIL>
+                  </ARPYMTDETAILS>
+                </ARPYMT>
+              </create>
+          explicitArray:
+            type: value
+            value: 'true'
+          headers:
+            type: complex
+            value: []
+          maxRetries:
+            type: value
+            value: '0'
+          responseType:
+            type: value
+            value: json
+          retryAllErrors:
+            type: value
+            value: 'false'
+          retryDelayMS:
+            type: value
+            value: '0'
+          timeout:
+            type: value
+            value: ''
+          useExponentialBackoff:
+            type: value
+            value: 'false'
+        name: Apply Adjustment to invoice
+      - action:
+          component:
+            isPublic: true
+            key: stop-execution
+            version: 3
+          key: stopExecution
+        description: ''
+        inputs:
+          contentType:
+            type: value
+            value: application/json
+          headers:
+            type: complex
+            value: []
+          jsonBody:
+            type: value
+            value: ''
+          statusCode:
+            type: value
+            value: '200'
+        name: Stop Execution 4
+      - action:
+          component:
+            isPublic: true
+            key: sage-intacct
+            version: 15
+          key: getARAdjustment
+        description: ''
+        inputs:
+          connection:
+            type: configVar
+            value: Sage Intacct Connection
+          fieldsInput:
+            type: complex
+            value:
+              - type: value
+                value: '*'
+          recordNoInput:
+            type: value
+            value: '1002'
+        name: Get AR Adjustment
+      - action:
+          component:
+            isPublic: true
+            key: sage-intacct
+            version: 15
+          key: rawRequest
+        description: ''
+        inputs:
+          connection:
+            type: configVar
+            value: Sage Intacct Connection
+          data:
+            type: value
+            value: |-
+              <create_aradjustment>
+                  <customerid>10000</customerid>
+                  <datecreated>
+                      <year>2025</year>
+                      <month>9</month>
+                      <day>5</day>
+                  </datecreated>
+                  <invoiceno>IN0051</invoiceno>
+                  <description>some description</description>
+                  <aradjustmentitems>
+                  <lineitem>
+                        <glaccountno>60340</glaccountno>
+                        <amount>3.00</amount>
+                        <locationid>110</locationid>
+                        <departmentid>100</departmentid>
+                        <itemid>60200</itemid>
+                </lineitem>
+                <lineitem>
+                  <glaccountno>60340</glaccountno>
+                  <amount>1.00</amount>
+                  <locationid>110</locationid>
+                  <departmentid>100</departmentid>
+                  <itemid>CSS1000</itemid>
+                </lineitem>
+                  </aradjustmentitems>
+              </create_aradjustment>
+          explicitArray:
+            type: value
+            value: 'true'
+          headers:
+            type: complex
+            value: []
+          maxRetries:
+            type: value
+            value: '0'
+          responseType:
+            type: value
+            value: json
+          retryAllErrors:
+            type: value
+            value: 'false'
+          retryDelayMS:
+            type: value
+            value: '0'
+          timeout:
+            type: value
+            value: ''
+          useExponentialBackoff:
+            type: value
+            value: 'false'
+        name: Ar Adjustment creation
+      - action:
+          component:
+            isPublic: true
+            key: stop-execution
+            version: 3
+          key: stopExecution
+        description: ''
+        inputs:
+          contentType:
+            type: value
+            value: application/json
+          headers:
+            type: complex
+            value: []
+          jsonBody:
+            type: value
+            value: ''
+          statusCode:
+            type: value
+            value: '200'
+        name: Stop Execution 3
+      - action:
+          component:
+            isPublic: true
+            key: stop-execution
+            version: 3
+          key: stopExecution
+        description: ''
+        inputs:
+          contentType:
+            type: value
+            value: application/json
+          headers:
+            type: complex
+            value: []
+          jsonBody:
+            type: value
+            value: ''
+          statusCode:
+            type: value
+            value: '200'
+        name: Stop Execution 2
+      - action:
+          component:
+            isPublic: true
+            key: sage-intacct
+            version: 15
+          key: getInvoice
+        description: ''
+        inputs:
+          connection:
+            type: configVar
+            value: Sage Intacct Connection
+          fieldsInput:
+            type: complex
+            value:
+              - type: value
+                value: '*'
+          recordNoInput:
+            type: value
+            value: '1003'
+        name: Get Invoice
+      - action:
+          component:
+            isPublic: true
+            key: stop-execution
+            version: 3
+          key: stopExecution
+        description: ''
+        inputs:
+          contentType:
+            type: value
+            value: application/json
+          headers:
+            type: complex
+            value: []
+          jsonBody:
+            type: value
+            value: ''
+          statusCode:
+            type: value
+            value: '200'
+        name: Stop Execution
+      - action:
+          component:
+            isPublic: true
+            key: sage-intacct
+            version: 15
+          key: queryAndList
+        description: ''
+        inputs:
+          connection:
+            type: configVar
+            value: Sage Intacct Connection
+          fieldsInput:
+            type: complex
+            value:
+              - type: value
+                value: '*'
+          objectNameInput:
+            type: value
+            value: CUSTOMER
+          queryInput:
+            type: value
+            value: NAME = 'Test Customer'
+        name: Query and List Records
+  - description: ''
+    endpointSecurityType: customer_optional
+    isAgentFlow: false
+    isSynchronous: false
+    name: Dealhub Callback
+    steps:
+      - action:
+          component:
+            isPublic: true
+            key: webhook-triggers
+            version: 6
+          key: webhook
+        description: ''
+        inputs:
+          body:
+            type: value
+            value: ''
+          contentType:
+            type: value
+            value: ''
+          headers:
+            type: complex
+            value: []
+          statusCode:
+            type: value
+            value: ''
+        isTrigger: true
+        name: Dealhub Callback Trigger
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 8
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: |
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                function extractDetailedError(rawError) {
+                  // Si ya es un objeto (caso 3), trabajar directamente con él
+                  if (typeof rawError === "object" && rawError !== null) {
+                    return (
+                      rawError?.data?.["o:errorDetails"]?.[0]?.detail ||
+                      rawError?.message ||
+                      JSON.stringify(rawError)
+                    );
+                  }
+
+                  // Si es un string, intentar parsear el contenido JSON que tenga
+                  if (typeof rawError === "string") {
+                    try {
+                      // Buscar primer `{` para intentar extraer el JSON
+                      const jsonStart = rawError.indexOf("{");
+                      if (jsonStart === -1) return rawError;
+
+                      const possibleJson = rawError.substring(jsonStart);
+                      const parsed = JSON.parse(possibleJson);
+
+                      // Caso 2: JSON con otro JSON embebido en la clave `error`
+                      if (parsed?.error && typeof parsed.error === "string") {
+                        try {
+                          const nested = JSON.parse(parsed.error);
+                          return (
+                            nested?.data?.["o:errorDetails"]?.[0]?.detail ||
+                            nested?.message ||
+                            parsed.error
+                          );
+                        } catch {
+                          return parsed?.error || rawError;
+                        }
+                      }
+
+                      // Caso 3: JSON válido directo (no embebido)
+                      return (
+                        parsed?.data?.["o:errorDetails"]?.[0]?.detail ||
+                        parsed?.message ||
+                        JSON.stringify(parsed)
+                      );
+                    } catch {
+                      // No se pudo parsear nada
+                      return rawError;
+                    }
+                  }
+
+                  // Si no es string ni objeto, lo devolvemos igual
+                  return rawError;
+                }
+                const errorMessage =
+                  stepResults.dealhubCallbackTrigger.results.body.data.payload.erpSyncMessage;
+                const finalError = extractDetailedError(errorMessage);
+                return { data: finalError };
+              };
+        name: Clean Message
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 8
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: |
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                const entityId =
+                  stepResults.dealhubCallbackTrigger.results.body.data.entityId;
+                const entity = stepResults.dealhubCallbackTrigger.results.body.data.entity;
+                const payload = stepResults.dealhubCallbackTrigger.results.body.data.payload;
+                const flowName =
+                  stepResults.dealhubCallbackTrigger.results.body.data.flowName;
+                const status = stepResults.dealhubCallbackTrigger.results.body.data.status;
+                const cleanMessage = stepResults.cleanMessage.results;
+
+                if (status === "FAILURE") {
+                  let finalMessage = `${flowName} execution FAILED, message: ${cleanMessage}`;
+                  if (finalMessage.length > 250) {
+                    finalMessage = finalMessage.substring(0, 247) + "...";
+                  }
+
+                  payload.erpSyncMessage = finalMessage;
+                }
+
+                return {
+                  data: {
+                    id: entityId,
+                    entity: entity,
+                    payload: payload,
+                  },
+                };
+              };
+        name: Parse DealHub Callback Data
+      - action:
+          component:
+            isPublic: false
+            key: dealhub-billing
+            version: 15
+          key: dealhubCallback
+        description: ''
+        inputs:
+          connectionInput:
+            type: configVar
+            value: Dealhub Billing Connection
+          debugInput:
+            type: value
+            value: 'false'
+          entity:
+            type: reference
+            value: parseDealhubCallbackData.results.entity
+          entityData:
+            type: reference
+            value: parseDealhubCallbackData.results.payload
+          entityId:
+            type: reference
+            value: parseDealhubCallbackData.results.id
+        name: Dealhub Callback
+  - description: ''
+    endpointSecurityType: customer_optional
+    isAgentFlow: false
+    isSynchronous: false
+    name: Invoice Cancelled
+    steps:
+      - action:
+          component:
+            isPublic: true
+            key: webhook-triggers
+            version: 6
+          key: webhook
+        description: ''
+        inputs:
+          body:
+            type: value
+            value: ''
+          contentType:
+            type: value
+            value: ''
+          headers:
+            type: complex
+            value: []
+          statusCode:
+            type: value
+            value: ''
+        isTrigger: true
+        name: Trigger
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 8
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: |
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                const invoice =
+                  stepResults.trigger.results.body.data.dataPayload;
+                  
+                return {
+                  data: {
+                    invoice: invoice,
+                  },
+                };
+              };
+        name: Get Payload
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 8
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: |
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                const account = stepResults.trigger.results.body.data.account;
+
+                return { data: account };
+              };
+        name: Get Account
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 8
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: |
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                const canceledInvoice = stepResults.trigger.results.body.data.canceledInvoice;
+
+                return {
+                  data: canceledInvoice,
+                };
+              };
+        name: Get Invoice Cancelled Payload
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 8
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: |-
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                const canceledInvoice = stepResults.getInvoiceCancelledPayload.results;
+                console.log(canceledInvoice)
+
+                const invoiceSageId= canceledInvoice.erpInternalId || ''
+
+                return { data: invoiceSageId };
+              };
+        name: Get Invoice Id
+      - action:
+          component:
+            isPublic: true
+            key: branch
+            version: 3
+          key: branchOnExpression
+        branches:
+          - name: Exist
+            steps:
+              - action:
+                  component:
+                    isPublic: true
+                    key: sage-intacct
+                    version: 15
+                  key: getInvoice
+                description: ''
+                inputs:
+                  connection:
+                    type: configVar
+                    value: Sage Intacct Connection
+                  fieldsInput:
+                    type: complex
+                    value:
+                      - type: value
+                        value: '*'
+                  recordNoInput:
+                    type: reference
+                    value: getInvoiceId.results
+                name: Get Invoice
+              - action:
+                  component:
+                    isPublic: true
+                    key: branch
+                    version: 3
+                  key: branchOnExpression
+                branches:
+                  - name: Exist
+                    steps:
+                      - action:
+                          component:
+                            isPublic: true
+                            key: code
+                            version: 8
+                          key: runCode
+                        description: ''
+                        inputs:
+                          code:
+                            type: value
+                            value: >
+                              module.exports = async ({ logger, configVars },
+                              stepResults) => {
+                                function buildLineItemsXML(items) {
+                                  return items
+                                    .map((it) => {
+                                      const glaccountno = String(it.GLACCOUNTNO ?? it.ACCOUNTNO ?? "").trim();
+                                      const amount = Number(it.AMOUNT ?? 0).toFixed(2);
+                                      const locationid = String(it.LOCATIONID ?? "").trim();
+                                      const departmentid = String(it.DEPARTMENTID ?? "").trim();
+                                      const itemid = String(it.ITEMID ?? "").trim();
+
+                                      return [
+                                        "<lineitem>",
+                                        `  <glaccountno>${glaccountno}</glaccountno>`,
+                                        `  <amount>-${amount}</amount>`,
+                                        `  <locationid>${locationid}</locationid>`,
+                                        `  <departmentid>${departmentid}</departmentid>`,
+                                        `  <itemid>${itemid}</itemid>`,
+                                        "</lineitem>",
+                                      ].join("\n");
+                                    })
+                                    .join("\n");
+                                }
+
+                                const payload = stepResults.getInvoice.results;
+
+                                const items = payload._data.flatMap(
+                                  (inv) => inv.ARINVOICEITEMS?.arinvoiceitem ?? [],
+                                );
+
+                                const xml = buildLineItemsXML(items);
+                                return { data: xml };
+                              };
+                        name: Format Items
+                      - action:
+                          component:
+                            isPublic: true
+                            key: code
+                            version: 8
+                          key: runCode
+                        description: ''
+                        inputs:
+                          code:
+                            type: value
+                            value: >
+                              module.exports = async ({ logger, configVars },
+                              stepResults) => {
+                                const customerId = stepResults.getAccount.results.erpExtId;
+                                const invoiceNo = stepResults.getInvoiceCancelledPayload.results.erpExtId;
+                                const description = "AR adjustment created through Prismatic - DealHub";
+                                const items = stepResults.formatItems.results;
+
+                                // Get today's date
+                                const now = new Date();
+                                const year = now.getFullYear();
+                                const month = String(now.getMonth() + 1).padStart(2, "0");
+                                const day = String(now.getDate()).padStart(2, "0");
+
+                                const arAdjustment = `
+                                <create_aradjustment>
+                                  <customerid>${customerId}</customerid>
+                                  <datecreated>
+                                      <year>${year}</year>
+                                      <month>${month}</month>
+                                      <day>${day}</day>
+                                  </datecreated>
+                                  <invoiceno>${invoiceNo}</invoiceno>
+                                  <description>${description}</description>
+                                  <aradjustmentitems>
+                                    ${items}
+                                  </aradjustmentitems>
+                              </create_aradjustment>
+                                `;
+                                return { data: arAdjustment };
+                              };
+                        name: Build Ar Adjustment Payload
+                      - action:
+                          component:
+                            isPublic: true
+                            key: sage-intacct
+                            version: 15
+                          key: rawRequest
+                        description: ''
+                        inputs:
+                          connection:
+                            type: configVar
+                            value: Sage Intacct Connection
+                          data:
+                            type: reference
+                            value: buildArAdjustmentPayload.results
+                          explicitArray:
+                            type: value
+                            value: 'true'
+                          headers:
+                            type: complex
+                            value: []
+                          maxRetries:
+                            type: value
+                            value: '0'
+                          responseType:
+                            type: value
+                            value: json
+                          retryAllErrors:
+                            type: value
+                            value: 'false'
+                          retryDelayMS:
+                            type: value
+                            value: '0'
+                          timeout:
+                            type: value
+                            value: ''
+                          useExponentialBackoff:
+                            type: value
+                            value: 'false'
+                        name: Create AR Adjustment
+                      - action:
+                          component:
+                            isPublic: true
+                            key: branch
+                            version: 3
+                          key: branchOnExpression
+                        branches:
+                          - name: Created
+                            steps:
+                              - action:
+                                  component:
+                                    isPublic: true
+                                    key: sage-intacct
+                                    version: 15
+                                  key: getARAdjustment
+                                description: ''
+                                inputs:
+                                  connection:
+                                    type: configVar
+                                    value: Sage Intacct Connection
+                                  fieldsInput:
+                                    type: complex
+                                    value:
+                                      - type: value
+                                        value: '*'
+                                  recordNoInput:
+                                    type: reference
+                                    value: >-
+                                      createArAdjustment.results.response.operation.0.result.0.key.0
+                                name: Get AR Adjustment
+                              - action:
+                                  component:
+                                    isPublic: true
+                                    key: code
+                                    version: 8
+                                  key: runCode
+                                description: ''
+                                inputs:
+                                  code:
+                                    type: value
+                                    value: >
+                                      module.exports = async ({ logger,
+                                      configVars }, stepResults) => {
+                                        const creditMemo = stepResults.getArAdjustment.results._data[0];
+
+                                        const payload = {
+                                          id: creditMemo.RECORDNO,
+                                          tranId: creditMemo.RECORDID
+                                        }
+                                        return { data: payload };
+                                      };
+                                name: >-
+                                  Build Credit Memo Created Successfully
+                                  Callback
+                              - action:
+                                  component:
+                                    isPublic: true
+                                    key: stop-execution
+                                    version: 3
+                                  key: stopExecution
+                                description: ''
+                                inputs:
+                                  contentType:
+                                    type: value
+                                    value: application/json
+                                  headers:
+                                    type: complex
+                                    value: []
+                                  jsonBody:
+                                    type: reference
+                                    value: >-
+                                      buildCreditMemoCreatedSuccessfullyCallback.results
+                                  statusCode:
+                                    type: value
+                                    value: '200'
+                                name: Happy Ending
+                          - name: Else
+                            steps: []
+                        description: ''
+                        inputs:
+                          conditions:
+                            type: complex
+                            value:
+                              - name: Created
+                                type: complex
+                                value:
+                                  - and
+                                  - - equal
+                                    - name: ''
+                                      type: reference
+                                      value: >-
+                                        createArAdjustment.results.response.operation.0.result.0.status.0
+                                    - name: ''
+                                      type: value
+                                      value: success
+                        name: Branch on Expression
+                  - name: Else
+                    steps:
+                      - action:
+                          component:
+                            isPublic: true
+                            key: code
+                            version: 8
+                          key: runCode
+                        description: ''
+                        inputs:
+                          code:
+                            type: value
+                            value: >
+                              module.exports = async ({ logger, configVars },
+                              stepResults) => {
+                                const recordno = stepResults.getAccount.results.erpInternalId;
+                                const errorMessage = `Acconunt with RECORDNO: ${recordno} do no exist on Sage`
+                                return { data: { error: errorMessage } };
+                              };
+                        name: Build Error Account do not exist on Sage
+                      - action:
+                          component:
+                            isPublic: true
+                            key: stop-execution
+                            version: 3
+                          key: stopExecution
+                        description: ''
+                        inputs:
+                          contentType:
+                            type: value
+                            value: application/json
+                          headers:
+                            type: complex
+                            value: []
+                          jsonBody:
+                            type: reference
+                            value: buildErrorAccountDoNotExistOnSage.results
+                          statusCode:
+                            type: value
+                            value: '400'
+                        name: Stop Execution 3
+                description: ''
+                inputs:
+                  conditions:
+                    type: complex
+                    value:
+                      - name: Exist
+                        type: complex
+                        value:
+                          - and
+                          - - greaterThan
+                            - name: ''
+                              type: reference
+                              value: getInvoice.results._count
+                            - name: ''
+                              type: value
+                              value: '0'
+                name: Invoice Exist on Sage?
+          - name: Else
+            steps:
+              - action:
+                  component:
+                    isPublic: true
+                    key: code
+                    version: 8
+                  key: runCode
+                description: ''
+                inputs:
+                  code:
+                    type: value
+                    value: >
+                      module.exports = async ({ logger, configVars },
+                      stepResults) => {
+                        const errorMessage = `erpInternalId is empty`
+                        return { data: { error: errorMessage } };
+                      };
+                name: Build erpInternalId is Empty Error
+              - action:
+                  component:
+                    isPublic: true
+                    key: stop-execution
+                    version: 3
+                  key: stopExecution
+                description: ''
+                inputs:
+                  contentType:
+                    type: value
+                    value: application/json
+                  headers:
+                    type: complex
+                    value: []
+                  jsonBody:
+                    type: reference
+                    value: buildErpinternalidIsEmptyError.results
+                  statusCode:
+                    type: value
+                    value: '400'
+                name: Stop Execution
+        description: ''
+        inputs:
+          conditions:
+            type: complex
+            value:
+              - name: Exist
+                type: complex
+                value:
+                  - and
+                  - - isNotEmpty
+                    - name: ''
+                      type: reference
+                      value: getInvoiceId.results
+                    - name: ''
+                      type: value
+                      value: ''
+        name: erpInternalId Exist?
+  - description: ''
+    endpointSecurityType: customer_optional
+    isAgentFlow: false
+    isSynchronous: true
+    name: Get Look Up
+    steps:
+      - action:
+          component:
+            isPublic: true
+            key: cross-flow
+            version: 2
+          key: crossFlow
+        description: ''
+        inputs: {}
+        isTrigger: true
+        name: Get Look Ups Trigger
+      - action:
+          component:
+            isPublic: true
+            key: persist-data
+            version: 9
+          key: saveInstanceValue
+        description: ''
+        inputs:
+          dynamicValues:
+            type: complex
+            value: []
+          keyInput:
+            type: value
+            value: lookUps
+          valueInput:
+            type: value
+            value: ''
+        name: Flow - Save Value
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 8
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: |
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                const lookUps = configVars["Invoice Lines Look Ups"]
+                return { data: lookUps };
+              };
+        name: Load Look Up Fields
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 8
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: |
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                const data = stepResults.getLookUpsTrigger.results.body.data
+                return { data: data };
+              };
+        name: Get Data
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 8
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: |
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                const lookups = stepResults.loadLookUpFields.results;
+                const data = stepResults.getData.results;
+
+                const toFind = lookups
+                  .filter((l) => data.hasOwnProperty(l["Look Up Field"]))
+                  .map((l) => ({ ...l, Value: data[l["Look Up Field"]] }));
+                return { data: toFind };
+              };
+        name: Look Ups To Find
+      - action:
+          component:
+            isPublic: true
+            key: loop
+            version: 3
+          key: loopOverItems
+        description: ''
+        inputs:
+          items:
+            type: reference
+            value: lookUpsToFind.results
+        name: Loop Over Items
+        steps:
+          - action:
+              component:
+                isPublic: true
+                key: code
+                version: 8
+              key: runCode
+            description: ''
+            inputs:
+              code:
+                type: value
+                value: >
+                  module.exports = async ({ logger, configVars }, stepResults)
+                  => {
+                    const item = stepResults.loopOverItems.currentItem;
+                    const query = `
+                    <readByQuery>
+                      <object>${item["Table Name"]}</object>
+                      <fields>*</fields>
+                      <query></query>
+                      <pagesize>100</pagesize>
+                    </readByQuery>
+                    `;
+                    return { data: query };
+                  };
+            name: Build Query
+          - action:
+              component:
+                isPublic: true
+                key: sage-intacct
+                version: 15
+              key: rawRequest
+            description: ''
+            inputs:
+              connection:
+                type: configVar
+                value: Sage Intacct Connection
+              data:
+                type: reference
+                value: buildQuery.results
+              explicitArray:
+                type: value
+                value: 'true'
+              headers:
+                type: complex
+                value: []
+              maxRetries:
+                type: value
+                value: '0'
+              responseType:
+                type: value
+                value: json
+              retryAllErrors:
+                type: value
+                value: 'false'
+              retryDelayMS:
+                type: value
+                value: '0'
+              timeout:
+                type: value
+                value: ''
+              useExponentialBackoff:
+                type: value
+                value: 'false'
+            name: Get Look Up
+          - action:
+              component:
+                isPublic: true
+                key: branch
+                version: 3
+              key: branchOnExpression
+            branches:
+              - name: Exist
+                steps:
+                  - action:
+                      component:
+                        isPublic: true
+                        key: code
+                        version: 8
+                      key: runCode
+                    description: ''
+                    inputs:
+                      code:
+                        type: value
+                        value: >
+                          module.exports = async ({ logger, configVars },
+                          stepResults) => {
+                            const tableName = stepResults.loopOverItems.currentItem["Table Name"].toLowerCase();
+                            const value = stepResults.getLookUp.results.response.operation[0].result[0].data[0][tableName]
+                            return { data: value };
+                          };
+                    name: Get Result
+                  - action:
+                      component:
+                        isPublic: true
+                        key: code
+                        version: 8
+                      key: runCode
+                    description: ''
+                    inputs:
+                      code:
+                        type: value
+                        value: >
+                          module.exports = async ({ logger, configVars },
+                          stepResults) => {
+                            const item = stepResults.loopOverItems.currentItem;
+                            const data = stepResults.getResult.results;
+                            const fieldName = item["Query Field"].toUpperCase();
+                            const fieldValue = item["Value"];
+                            const tableName = item["Table Name"].toUpperCase();
+
+                            const result = data.find(
+                              (obj) => obj[fieldName] && obj[fieldName][0] === fieldValue,
+                            );
+
+                            let id = 0;
+
+                            if(result){
+                              const field = tableName + 'ID';
+                              id = result[field][0]
+                            }
+                            
+                            return { data: id };
+                          };
+                    name: Get Value
+                  - action:
+                      component:
+                        isPublic: true
+                        key: branch
+                        version: 3
+                      key: branchOnExpression
+                    branches:
+                      - name: Not Exist
+                        steps:
+                          - action:
+                              component:
+                                isPublic: true
+                                key: code
+                                version: 8
+                              key: runCode
+                            description: ''
+                            inputs:
+                              code:
+                                type: value
+                                value: >
+                                  module.exports = async ({ logger, configVars
+                                  }, stepResults) => {
+                                    const item = stepResults.loopOverItems.currentItem;
+                                    const fieldValue = item["Value"];
+                                    const lookUpField = item["Look Up Field"];
+                                    const errorMessage = `LookUp ${lookUpField}: with value ${fieldValue} not found in Sage Intacct`;
+
+                                    return { data: { error: errorMessage } };
+                                  };
+                            name: Build Value do not exist in look up Error
+                          - action:
+                              component:
+                                isPublic: true
+                                key: stop-execution
+                                version: 3
+                              key: stopExecution
+                            description: ''
+                            inputs:
+                              contentType:
+                                type: value
+                                value: application/json
+                              headers:
+                                type: complex
+                                value: []
+                              jsonBody:
+                                type: reference
+                                value: buildValueDoNotExistInLookUpError.results
+                              statusCode:
+                                type: value
+                                value: '400'
+                            name: Stop Execution 2
+                      - name: Else
+                        steps:
+                          - action:
+                              component:
+                                isPublic: true
+                                key: code
+                                version: 8
+                              key: runCode
+                            description: ''
+                            inputs:
+                              code:
+                                type: value
+                                value: >
+                                  module.exports = async ({ logger, configVars
+                                  }, stepResults) => {
+                                    const item = stepResults.loopOverItems.currentItem;
+                                    const lookUpField = item["Look Up Field"];
+                                    const lookUpName = lookUpField.toLowerCase()+"id"
+                                    const value = stepResults.getValue.results;
+
+                                    const payload = {
+                                     [lookUpName]: value
+                                    }
+                                    return { data: payload };
+                                  };
+                            name: Build Value
+                          - action:
+                              component:
+                                isPublic: true
+                                key: persist-data
+                                version: 9
+                              key: appendInstanceValueToList
+                            description: ''
+                            inputs:
+                              keyInput:
+                                type: value
+                                value: lookUps
+                              valueInput:
+                                type: reference
+                                value: buildValue.results
+                            name: Add Look Up
+                    description: ''
+                    inputs:
+                      conditions:
+                        type: complex
+                        value:
+                          - name: Not Exist
+                            type: complex
+                            value:
+                              - and
+                              - - equal
+                                - name: ''
+                                  type: reference
+                                  value: getValue.results
+                                - name: ''
+                                  type: value
+                                  value: '0'
+                    name: Look Up Exist?
+              - name: Else
+                steps:
+                  - action:
+                      component:
+                        isPublic: true
+                        key: code
+                        version: 8
+                      key: runCode
+                    description: ''
+                    inputs:
+                      code:
+                        type: value
+                        value: >
+                          module.exports = async ({ logger, configVars },
+                          stepResults) => {
+                            const item = stepResults.loopOverItems.currentItem;
+                            const errorMessage = `Table with name ${item["Table Name"]} not found in Sage Intacct`;
+
+                            return { data: { error: errorMessage } };
+                          };
+                    name: Build Error Table Not Found in Sage
+                  - action:
+                      component:
+                        isPublic: true
+                        key: stop-execution
+                        version: 3
+                      key: stopExecution
+                    description: ''
+                    inputs:
+                      contentType:
+                        type: value
+                        value: application/json
+                      headers:
+                        type: complex
+                        value: []
+                      jsonBody:
+                        type: reference
+                        value: buildErrorTableNotFoundInSage.results
+                      statusCode:
+                        type: value
+                        value: '400'
+                    name: Stop Execution 3
+            description: ''
+            inputs:
+              conditions:
+                type: complex
+                value:
+                  - name: Exist
+                    type: complex
+                    value:
+                      - and
+                      - - equal
+                        - name: ''
+                          type: reference
+                          value: >-
+                            getLookUp.results.response.operation.0.result.0.status.0
+                        - name: ''
+                          type: value
+                          value: success
+            name: Look Up Exist On Sage
+      - action:
+          component:
+            isPublic: true
+            key: persist-data
+            version: 9
+          key: getInstanceValue
+        description: ''
+        inputs:
+          defaultValueInput:
+            type: value
+            value: ''
+          keyInput:
+            type: value
+            value: lookUps
+        name: Get Look Ups
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 8
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: |
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                const merge = stepResults.getLookUps.results;
+                const merged = Object.assign({}, ...merge);
+                
+                return { data: merged };
+              };
+        name: Merge Look Ups
+      - action:
+          component:
+            isPublic: true
+            key: stop-execution
+            version: 3
+          key: stopExecution
+        description: ''
+        inputs:
+          contentType:
+            type: value
+            value: application/json
+          headers:
+            type: complex
+            value: []
+          jsonBody:
+            type: reference
+            value: mergeLookUps.results
+          statusCode:
+            type: value
+            value: '200'
+        name: Stop Execution
+name: Sage Native
+requiredConfigVars:
+  - connection:
+      component:
+        isPublic: true
+        key: sage-intacct
+        version: 15
+      key: sageIntacctConnection
+    dataType: connection
+    inputs:
+      companyId:
+        type: value
+        value: ''
+      entityId:
+        type: value
+        value: ''
+      senderId:
+        type: value
+        value: ''
+      senderPassword:
+        type: value
+        value: ''
+      userId:
+        type: value
+        value: ''
+      userPassword:
+        type: value
+        value: ''
+    key: Sage Intacct Connection
+    meta:
+      isVisibleToCustomerDeployer: true
+      isVisibleToOrgDeployer: true
+    onPremiseConnectionConfig: disallowed
+    orgOnly: false
+  - dataSource:
+      component:
+        isPublic: true
+        key: code
+        version: 8
+      key: runCodeJsonForm
+    dataType: jsonForm
+    defaultValue: ''
+    inputs:
+      code:
+        meta:
+          orgOnly: true
+          visibleToCustomerDeployer: false
+          visibleToOrgDeployer: false
+        type: value
+        value: |
+          module.exports = async (context, { connection, contextValue }) => {
+            const username = connection.fields.userName;
+            const appkey = connection.fields.appKey;
+            const accesstoken = connection.fields.accessToken;
+            const baseUrl = connection.fields.baseUrl;
+
+          const sageFields = [
+            "Customer Name",
+            "One Time",
+            "Last Name",
+            "First Name",
+            "Company Name",
+            "Primary Phone Number",
+            "Secondary Phone Number",
+            "Primary Email Address",
+            "Secondary Email Address",
+            "Address Line 1",
+            "Address Line 2",
+            "City",
+            "State",
+            "Country",
+            "Postal Code",
+            "ISO Country Code",
+            "Customer Type ID",
+            "Payment Term",
+            "Resale Number",
+            "Tax ID",
+            "Zip",
+            "Credit Limit",
+            "Delivery Method",
+            "Default Currency",
+            "Comments"
+          ];
+
+            const fetchSchema = async () => {
+              const options = {
+                method: "GET",
+                headers: {
+                  "Content-Type": "application/json",
+                  accesstoken: accesstoken,
+                  username: username,
+                  appkey: appkey,
+                },
+              };
+
+              try {
+                const response = await fetch(`${baseUrl}/prismatic/schema?entity=ACCOUNT`, options);
+                const result = await response.json();
+
+                return result || null;
+              } catch (err) {
+                return [];
+              }
+            };
+
+            const accountSchema = await fetchSchema();
+
+          const billingFieldEnum = accountSchema?.properties
+            ? Object.keys(accountSchema.properties).sort((a, b) =>
+                a.toLowerCase().localeCompare(b.toLowerCase())
+              )
+            : [];
+
+
+            const schema = {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  "Billing Field": {
+                    type: "string",
+                    enum: billingFieldEnum,
+                  },
+                  "Sage Field": {
+                    type: "string",
+                    enum: sageFields
+                  },
+                },
+                required: ["Billing Field", "Sage Field"],
+              },
+            };
+            const uiSchema = {
+              type: "VerticalLayout",
+              elements: [
+                {
+                  type: "Control",
+                  scope: "#",
+                },
+              ],
+            };
+
+            const data = [];
+
+            return {
+              schema,
+              uiSchema,
+              data,
+            };
+          };
+      connection:
+        meta:
+          orgOnly: true
+          visibleToCustomerDeployer: false
+          visibleToOrgDeployer: false
+        type: configVar
+        value: Dealhub Billing Connection
+      contextValue:
+        meta:
+          orgOnly: true
+          visibleToCustomerDeployer: false
+          visibleToOrgDeployer: false
+        type: value
+        value: ''
+    key: Customer Field Mapping
+    orgOnly: false
+  - dataType: connection
+    key: Dealhub Billing Connection
+    meta:
+      visibleToCustomerDeployer: false
+      visibleToOrgDeployer: false
+    useScopedConfigVar: 270e4c63-3b8c-4822-8756-eef10a031267
+  - dataSource:
+      component:
+        isPublic: true
+        key: code
+        version: 8
+      key: runCodeJsonForm
+    dataType: jsonForm
+    defaultValue: ''
+    inputs:
+      code:
+        meta:
+          orgOnly: true
+          visibleToCustomerDeployer: false
+          visibleToOrgDeployer: false
+        type: value
+        value: |
+          module.exports = async (context, { connection, contextValue }) => {
+            const username = connection.fields.userName;
+            const appkey = connection.fields.appKey;
+            const accesstoken = connection.fields.accessToken;
+            const baseUrl = connection.fields.baseUrl;
+
+          const sageFields = [
+            "customerid",
+            "datecreated",
+            "datedue",
+            "termname",
+            "batchkey",
+            "invoiceno",
+            "ponumber",
+            "description",
+            "externalid",
+            "currency",
+            "taxsolution"
+          ];
+
+            const fetchSchema = async () => {
+              const options = {
+                method: "GET",
+                headers: {
+                  "Content-Type": "application/json",
+                  accesstoken: accesstoken,
+                  username: username,
+                  appkey: appkey,
+                },
+              };
+
+              try {
+                const response = await fetch(`${baseUrl}/prismatic/schema?entity=INVOICE`, options);
+                const result = await response.json();
+
+                return result || null;
+              } catch (err) {
+                return [];
+              }
+            };
+
+            const accountSchema = await fetchSchema();
+
+          const billingFieldEnum = accountSchema?.properties
+            ? Object.keys(accountSchema.properties).sort((a, b) =>
+                a.toLowerCase().localeCompare(b.toLowerCase())
+              )
+            : [];
+
+
+            const schema = {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  "Billing Field": {
+                    type: "string",
+                    enum: billingFieldEnum,
+                  },
+                  "Sage Field": {
+                    type: "string",
+                    enum: sageFields
+                  },
+                },
+                required: ["Billing Field", "Sage Field"],
+              },
+            };
+            const uiSchema = {
+              type: "VerticalLayout",
+              elements: [
+                {
+                  type: "Control",
+                  scope: "#",
+                },
+              ],
+            };
+
+            const data = [];
+
+            return {
+              schema,
+              uiSchema,
+              data,
+            };
+          };
+      connection:
+        meta:
+          orgOnly: true
+          visibleToCustomerDeployer: false
+          visibleToOrgDeployer: false
+        type: configVar
+        value: Dealhub Billing Connection
+      contextValue:
+        meta:
+          orgOnly: true
+          visibleToCustomerDeployer: false
+          visibleToOrgDeployer: false
+        type: value
+        value: ''
+    key: Invoice Field Mapping
+    orgOnly: false
+  - dataSource:
+      component:
+        isPublic: true
+        key: code
+        version: 8
+      key: runCodeJsonForm
+    dataType: jsonForm
+    defaultValue: ''
+    inputs:
+      code:
+        meta:
+          orgOnly: true
+          visibleToCustomerDeployer: false
+          visibleToOrgDeployer: false
+        type: value
+        value: |
+          module.exports = async (context, { connection, contextValue }) => {
+            const username = connection.fields.userName;
+            const appkey = connection.fields.appKey;
+            const accesstoken = connection.fields.accessToken;
+            const baseUrl = connection.fields.baseUrl;
+
+            const sageFields = [
+              "GLAccountNo",
+              "ItemId",
+              "Amount",
+              "Location",
+              "Department",
+              "Memo",
+              "Class",
+              "TotalPaid",
+              "Vat",
+              "TaxDetail"
+            ];
+
+            const fetchSchema = async () => {
+              const options = {
+                method: "GET",
+                headers: {
+                  "Content-Type": "application/json",
+                  accesstoken: accesstoken,
+                  username: username,
+                  appkey: appkey,
+                },
+              };
+
+              try {
+                const response = await fetch(
+                  `${baseUrl}/prismatic/schema?entity=INVOICE`,
+                  options,
+                );
+                const result = await response.json();
+
+                return result || null;
+              } catch (err) {
+                return [];
+              }
+            };
+
+            const invoiceSchema = await fetchSchema();
+
+            const billingFieldEnum = invoiceSchema?.properties
+              ? Object.keys(invoiceSchema.properties.InvoiceLines.items.properties).sort(
+                  (a, b) => a.toLowerCase().localeCompare(b.toLowerCase()),
+                )
+              : [];
+
+            const schema = {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  "Billing Field": {
+                    type: "string",
+                    enum: billingFieldEnum,
+                  },
+                  "Sage Field": {
+                    type: "string",
+                    enum: sageFields,
+                  },
+                },
+                required: ["Billing Field", "Sage Field"],
+              },
+            };
+            const uiSchema = {
+              type: "VerticalLayout",
+              elements: [
+                {
+                  type: "Control",
+                  scope: "#",
+                },
+              ],
+            };
+
+            const data = [];
+
+            return Promise.resolve({
+              schema,
+              uiSchema,
+              data,
+            });
+          };
+      connection:
+        meta:
+          orgOnly: true
+          visibleToCustomerDeployer: false
+          visibleToOrgDeployer: false
+        type: configVar
+        value: Dealhub Billing Connection
+      contextValue:
+        meta:
+          orgOnly: true
+          visibleToCustomerDeployer: false
+          visibleToOrgDeployer: false
+        type: value
+        value: ''
+    key: Invoice Lines Mapping
+    orgOnly: false
+  - dataSource:
+      component:
+        isPublic: true
+        key: code
+        version: 8
+      key: runCodeJsonForm
+    dataType: jsonForm
+    defaultValue: ''
+    inputs:
+      code:
+        meta:
+          orgOnly: true
+          visibleToCustomerDeployer: false
+          visibleToOrgDeployer: false
+        type: value
+        value: |
+          module.exports = async (context, { connection, contextValue }) => {
+            const schema = {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  "Look Up Field": {
+                    type: "string",
+                  },
+                  "Table Name": {
+                    type: "string",
+                  },
+                  "Query Field": {
+                    type: "string",
+                  },
+                },
+                required: ["Look Up Field", "Table Name", "Query Field"],
+              },
+            };
+            const uiSchema = {
+              type: "VerticalLayout",
+              elements: [
+                {
+                  type: "Control",
+                  scope: "#",
+                },
+              ],
+            };
+
+            const data = [
+              {
+                "Look Up Field": "Department",
+                "Table Name": "Departments",
+                "Query Field": "name",
+              },
+            ];
+
+            return Promise.resolve({
+              schema,
+              uiSchema,
+              data,
+            });
+          };
+      connection:
+        meta:
+          orgOnly: true
+          visibleToCustomerDeployer: false
+          visibleToOrgDeployer: false
+        type: configVar
+        value: ''
+      contextValue:
+        meta:
+          orgOnly: true
+          visibleToCustomerDeployer: false
+          visibleToOrgDeployer: false
+        type: value
+        value: ''
+    key: Invoice Lines Look Ups
+    orgOnly: false
+  - dataSource:
+      component:
+        isPublic: true
+        key: code
+        version: 8
+      key: runCodeJsonForm
+    dataType: jsonForm
+    defaultValue: ''
+    inputs:
+      code:
+        meta:
+          orgOnly: true
+          visibleToCustomerDeployer: false
+          visibleToOrgDeployer: false
+        type: value
+        value: |
+          module.exports = async (context, { connection, contextValue }) => {
+            const username = connection.fields.userName;
+            const appkey = connection.fields.appKey;
+            const accesstoken = connection.fields.accessToken;
+            const baseUrl = connection.fields.baseUrl;
+
+
+            const fetchSchema = async () => {
+              const options = {
+                method: "GET",
+                headers: {
+                  "Content-Type": "application/json",
+                  accesstoken: accesstoken,
+                  username: username,
+                  appkey: appkey,
+                },
+              };
+
+              try {
+                const response = await fetch(`${baseUrl}/prismatic/schema?entity=INVOICE`, options);
+                const result = await response.json();
+
+                return result || null;
+              } catch (err) {
+                return [];
+              }
+            };
+
+            const accountSchema = await fetchSchema();
+
+          const billingFieldEnum = accountSchema?.properties
+            ? Object.keys(accountSchema.properties).sort((a, b) =>
+                a.toLowerCase().localeCompare(b.toLowerCase())
+              )
+            : [];
+
+
+            const schema = {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  "Billing Field": {
+                    type: "string",
+                    enum: billingFieldEnum,
+                  },
+                  "Sage Field": {
+                    type: "string",
+                  },
+                },
+                required: ["Billing Field", "Sage Field"],
+              },
+            };
+            const uiSchema = {
+              type: "VerticalLayout",
+              elements: [
+                {
+                  type: "Control",
+                  scope: "#",
+                },
+              ],
+            };
+
+            const data = [];
+
+            return {
+              schema,
+              uiSchema,
+              data,
+            };
+          };
+      connection:
+        meta:
+          orgOnly: true
+          visibleToCustomerDeployer: false
+          visibleToOrgDeployer: false
+        type: configVar
+        value: Dealhub Billing Connection
+      contextValue:
+        meta:
+          orgOnly: true
+          visibleToCustomerDeployer: false
+          visibleToOrgDeployer: false
+        type: value
+        value: ''
+    key: Invoice Custom Fields Mapping
+    orgOnly: false
+  - dataSource:
+      component:
+        isPublic: true
+        key: code
+        version: 8
+      key: runCodeJsonForm
+    dataType: jsonForm
+    defaultValue: ''
+    inputs:
+      code:
+        meta:
+          orgOnly: true
+          visibleToCustomerDeployer: false
+          visibleToOrgDeployer: false
+        type: value
+        value: |
+          module.exports = async (context, { connection, contextValue }) => {
+            const username = connection.fields.userName;
+            const appkey = connection.fields.appKey;
+            const accesstoken = connection.fields.accessToken;
+            const baseUrl = connection.fields.baseUrl;
+
+            const fetchSchema = async () => {
+              const options = {
+                method: "GET",
+                headers: {
+                  "Content-Type": "application/json",
+                  accesstoken: accesstoken,
+                  username: username,
+                  appkey: appkey,
+                },
+              };
+
+              try {
+                const response = await fetch(
+                  `${baseUrl}/prismatic/schema?entity=INVOICE`,
+                  options,
+                );
+                const result = await response.json();
+
+                return result || null;
+              } catch (err) {
+                return [];
+              }
+            };
+
+            const invoiceSchema = await fetchSchema();
+
+            const billingFieldEnum = invoiceSchema?.properties
+              ? Object.keys(invoiceSchema.properties.InvoiceLines.items.properties).sort(
+                  (a, b) => a.toLowerCase().localeCompare(b.toLowerCase()),
+                )
+              : [];
+
+            const schema = {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  "Billing Field": {
+                    type: "string",
+                    enum: billingFieldEnum,
+                  },
+                  "Sage Field": {
+                    type: "string",
+                  },
+                },
+                required: ["Billing Field", "Sage Field"],
+              },
+            };
+            const uiSchema = {
+              type: "VerticalLayout",
+              elements: [
+                {
+                  type: "Control",
+                  scope: "#",
+                },
+              ],
+            };
+
+            const data = [];
+
+            return Promise.resolve({
+              schema,
+              uiSchema,
+              data,
+            });
+          };
+      connection:
+        meta:
+          orgOnly: true
+          visibleToCustomerDeployer: false
+          visibleToOrgDeployer: false
+        type: configVar
+        value: Dealhub Billing Connection
+      contextValue:
+        meta:
+          orgOnly: true
+          visibleToCustomerDeployer: false
+          visibleToOrgDeployer: false
+        type: value
+        value: ''
+    key: Invoice Lines Custom Fields Mapping
+    orgOnly: false
