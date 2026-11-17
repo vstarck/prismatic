@@ -96,6 +96,9 @@ All from the spec. Lists take `limit` and `cursor`. `sort_by` sorts **descending
 - **Create (observed, sandbox, 2026-11-17):** `POST /customers` with `name`, `external_references` and one `MAIN_SENDER`
   email answers `200` with the customer; omitted fields come back defaulted (`payment_terms: 0`, empty address lists).
   The new customer is found at once by `GET /customers?external_reference_type&external_reference_id`.
+- **Create from Prismatic (observed, sandbox, 2026-11-17, integration "Rillet" test run 1):** `send_invoices_automatically:
+  false` and `send_payment_reminders: false` are accepted and stored as sent; `allow_online_payments` (not sent) defaults to
+  `false`. The billing address comes back with its own `id`. Customer `01a1ea86-aa73-7534-aa53-337e45e55ddc` (`dealhub`/`ACCT-1`).
 
 ## Invoices
 
