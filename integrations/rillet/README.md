@@ -10,7 +10,8 @@ The DealHub Subskribe → Rillet integration. Arc 0005. What and why: `TARGET.md
 | Component | `rillet` v5 (private, `external/prismatic/components/rillet`) |
 | Endpoint configuration | **Instance and Flow Specific** (`flow_specific`): the router looks up each flow's own URL |
 | Flow security | **Secured by Customer (optional)** on every flow, as in Xero: the router posts with no `Api-Key` header and ignores errors, so a secured flow would fail silently (TARGET Q14) |
-| Status | MVP (happy paths, fixed mapping). Importable YAML: `rillet.yml`. Export: _not yet_ |
+| Integration ID | `SW50ZWdyYXRpb246NjA0MDQ5YTItMTMzYS00ZmU1LThiYjEtOWVmNDQ4YWUwNzA3` (imported from `rillet.yml`, 2026-11-17) |
+| Status | MVP (happy paths, fixed mapping). Importable YAML: `rillet.yml`. Export: `rillet-export.yml` (right after the import: parses identical to `rillet.yml`, only line folding differs) |
 
 **Import:** `rillet.yml` is generated from this page and `steps/` by `node integrations/rillet/build-yaml.mjs --write`
 (never edit it by hand; `npm test` fails when it is stale). `prism integrations validate-yaml` passes on it (DEV,
