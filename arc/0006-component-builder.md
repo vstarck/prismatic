@@ -21,7 +21,7 @@ the checks (that's each component's own arc).
 - [ ] `check`, `surface`, `status` and `publish` work as designed, with tests and sanitized fixtures
 - [ ] The builder holds no consumer-specific names (component, company, org) in code, tests, fixtures or defaults
 - [x] A first consumer config in `components/<key>/` runs `check` end to end (passing or failing for real reasons)
-- [ ] One `publish` to a dev org, with the maintainer's approval, writes `published/<org>.json`
+- [x] One `publish` to a dev org, with the maintainer's approval, writes `published/<org>.json` (rillet v1, 2026-11-16)
 
 ## Tasks
 - [x] Implementation plan: `tools/builder/PLAN.md` (10 tasks)
@@ -52,3 +52,6 @@ the checks (that's each component's own arc).
   `dist:phone` (2) in the shipped `index.js`, likely bundled dependency code, to triage. Fixes are tasks in arc 0005.
   The component's repo was not touched. Still open: the first `publish` to a dev org (needs the org name, the prism
   profile, a commit in the component's repo and the maintainer's approval).
+- 2026-11-16: `components/rillet/` passes `check` (surface `healthCheck`, 4 dist hits allowed per hit). Learned: `allow` reasons must not quote the matched value, or our own repo scanner flags `builder.json`. The first `publish` still waits on the org name, prism profile and login, a commit in the component's repo, and approval.
+- 2026-11-16: First real publish: rillet v1 to dev; `status` shows record = live. Bug found on the way: nvm lookup failed under `npm run` with a non-bash-nvm Node (`npm_config_prefix`); fixed (bf02207).
+- 2026-11-16: prism 10.6.0 (npx) → 11.4.0 (exact devDependency). prism 11's agent mode (auto under CLAUDECODE) ignores `--output json`; the builder now passes `--no-agent --format json`, `--read-only` on reads, `--commit-hash`/`--yes` on publish (30cec88). The publish path on 11 is untested until the next publish.

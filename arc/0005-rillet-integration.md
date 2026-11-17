@@ -24,16 +24,27 @@ Bills, vendors, journal entries, reports (unless the target doc changes).
 - [ ] Export committed in `integrations/rillet/` with README (ids, region, status)
 
 ## Prep before kickoff (blockers have lead time)
-- [ ] **Ask Rillet to enable API access** on a sandbox org, then create an API key (lead time unknown)
+- [x] **Ask Rillet to enable API access** on a sandbox org, then create an API key (lead time unknown). Key works (2026-11-04)
 - [ ] Get DealHub stage access, and confirm with the DealHub config owner how events and `eventType` names are set
 - [ ] Capture real DealHub payloads for customer, invoice-created and invoice-cancelled (listening mode on the NetSuite sandbox instance)
 - [ ] Export the NetSuite sandbox **instance** config (mapping config var values) as the mapping baseline
-- [ ] Download Rillet's OpenAPI spec into `docs/apps/rillet/` (or confirm the agent can use Rillet's MCP / `.md` docs)
+- [x] Download Rillet's OpenAPI spec into `docs/apps/rillet/` (or confirm the agent can use Rillet's MCP / `.md` docs)
+- [ ] Dev-only Prismatic smoke test calling the Rillet API (`integrations/rillet-dev/`, integration renamed "DEV – Rillet" on 2026-11-09): code step written and verified locally; build in the designer, export, commit
 - [ ] Send TARGET §11 questions 1, 2, 4, 6, 7, 9 to the client before kickoff
 
 ## Tasks (after kickoff)
 - [ ] Fill TARGET §5 (field mapping) from OpenAPI + NetSuite mappings
 - [ ] Shared Rillet request helper for code steps (auth, version, 429 backoff, idempotency, pagination)
+- [x] Rillet component (ADR 0006/0007): scaffold `components/rillet/` in DealHub's repo (branch DEV-51920), connection + client + one read-only action with offline tests (2026-11-12, uncommitted)
+- [x] Component: stop `detail` reaching error messages (`client.ts` interceptor): `pii-in-error` from `builder check rillet` (2026-11-16)
+- [ ] Component: replace Spectral's `createClient({ debug })` body logging with a debug mode that logs method, path, status and timing only: `pii-in-console` (only actions with a `debug` input; not in the MVP surface)
+- [x] Component: triage `dist:assigned-secret`, `dist:email`, `dist:phone` in the bundle: all dependency code (Spectral `testing.js`, date-fns JSDoc), allowed per hit in `components/rillet/builder.json` (2026-11-16)
+- [x] Component MVP (maintainer, 2026-11-16): scaffold + `healthCheck` action (`GET /api-key`); builder surface = `healthCheck` only; `builder check rillet` passes (2026-11-16)
+- [x] Component MVP: first publish to the DEV org: `rillet` v1 in "DealHub - EU - Dev" (2026-11-16)
+- [x] Component MVP: run Health Check in the DEV org: scratch integration "DEV – Rillet - Scratch" (webhook → Health Check → Stop Execution), sandbox connection → `{ connected: true, environment: "sandbox" }`, 1106 ms (2026-11-16)
+- [x] Component: replace the template description "Rillet Integration" (`src/index.ts`): "Rillet accounting API: customers, invoices and payments" (v2, 2026-11-16)
+- [x] Component: `findInvoiceByExternalReference` (read-only), published as `rillet` v2 to "DealHub - EU - Dev" (2026-11-16)
+- [ ] Grow the surface (order in the log's "Next (component)"; `pii-in-console` fix before any action with a debug input ships)
 - [ ] Router: replace the fixed 40 s sleep with a bounded poll-until-complete loop; single callback path (router only)
 - [ ] Customer, Invoice Created, Invoice Cancelled flows
 - [ ] (P1) Rillet webhook router with HMAC verification + dedup
@@ -45,3 +56,21 @@ Bills, vendors, journal entries, reports (unless the target doc changes).
   format is incompatible with Prismatic's HMAC trigger (verify in a code step); the existing router sleeps a fixed
   40 s then polls once. Keep polling, since it catches any callee failure, but loop until complete instead of a fixed wait (sync
   Invoke Flow is capped at ~30 s, too short for invoice flows). DealHub targets flows by **name**.
+- 2026-11-02: Reviewed DealHub's PRD "DH -> Rillet Integration (Account, Invoice, Invoice Line, Payment)" (kept out of
+  git in `stuff/`). It answers most TARGET §11 questions but widens scope (payments outbound/inbound/bidirectional) and
+  drops cancellation. Blockers raised: payments on `REVENUE_RECOGNITION_ONLY` invoices, pre-existing Rillet customers
+  without external references, the unknown V2 DealHub contract, duplicate invoices around approval proposals.
+  Committed Rillet's OpenAPI spec (`docs/apps/rillet/openapi.json`) and rewrote `docs/apps/rillet.md` against it.
+  Findings that affect TARGET: idempotency exists only for invoice approval proposals (TARGET §4 assumes a header on
+  every POST), DealHub ids go in external references (answers Q5), API version is 4. TARGET not updated yet.
+- 2026-11-12: ADR 0006 accepted (target-agnostic Rillet component, local first). Component task added; Q21 in TARGET.
+- 2026-11-12: ADR 0007 (component in DealHub's repo, `components/rillet/`). Scaffold done: `findCustomerByExternalReference`, 15 mocked tests, 1 live read-only test passing against the sandbox. Not committed.
+- 2026-11-12: Component on Node 22 (Prismatic runner). README scope rewritten as a ✅/⬜ list. Spec: `GET /invoices` filters by external reference; `GET /invoice-payments` takes `updated.gt`.
+- 2026-11-13: Component action surface specced from the PRD stories (component README, table: name, description, endpoints). Approach: one action per endpoint plus Rillet-quirk helpers (merge update, paging). Not implemented.
+- Next (component): pagination → test connection (`GET /organizations/self`) → raw request → customer get/create/update → products/lookups + data sources → invoices → payments → webhook trigger. Fix TARGET §4 (idempotency only on invoice creation proposals, not every POST).
+- 2026-11-13: `builder check rillet` (components/rillet/, tools/builder) fails as expected: `pii-in-error`, `pii-in-console` (debug on), and 4 `dist:*` scanner hits in the bundle. Fix tasks added above.
+- 2026-11-16: Maintainer: the MVP is the component scaffold + a health check action; grow it once publishing works. Added `healthCheck` (`GET /api-key` → `{ connected, environment }`, `AUTH_FAILED` on 401), test-first; error messages no longer carry Rillet's `detail` (kept on `body`). Builder surface narrowed to `healthCheck` with a probe; the 4 bundle hits triaged as dependency code and allowed per hit. `builder check rillet` exit 0; component 18/18 tests, typecheck, lint, build, secret scans clean. Nothing committed; not published.
+- 2026-11-16: Published `rillet` v1 (surface `healthCheck`) to "DealHub - EU - Dev" via `builder publish` (component commit 24e6e9b, record `components/rillet/published/dev.json`). `status`: record = live v1; `surface --org dev`: no changes. Not yet run inside Prismatic.
+- 2026-11-16: MVP verified in Prismatic: Health Check ran in "DealHub - EU - Dev" (instance "DEV – Rillet - Scratch") against the Rillet sandbox: `connected: true`, `environment: sandbox`, 1106 ms. Deploy path proven end to end (source → builder check → publish → runner).
+- 2026-11-16: Published `rillet` v2 to "DealHub - EU - Dev" (surface `healthCheck` + `findInvoiceByExternalReference`; component commit 45a1f9b, record c4e4b90). First publish through prism 11. `status`: record = live v2; `surface --org dev`: no changes. Not yet run inside Prismatic.
+- 2026-11-16: v2 verified in Prismatic: Find Invoice by External Reference in "DEV – Rillet - Scratch" (type `Customer_Custom`, id `INV-TEST-1794081727182`) → `found: true`, invoice `a2604e11-…`. Rillet external reference types: one org-wide type `dealhub` (created in the sandbox UI) for every entity; invoice UI has no reference field (API only). Search: type case-insensitive, id exact (`docs/apps/rillet.md`).
