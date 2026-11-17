@@ -29,7 +29,8 @@ HTTP component steps or code steps (`fetch` is built in), or build a custom conn
 - **Guide:** an `Idempotency-Key` header on every POST, responses kept 24 h, a concurrent duplicate gets `409`
   ([Getting started](https://docs.api.rillet.com/docs/getting-started)).
 - **Spec:** no `Idempotency-Key` header is defined anywhere. Only `POST /invoices` and `POST /contracts` take an
-  `idempotency_key` **query** parameter (uuid). On invoices it is described as: *"Stable key for retries of an approval
+  `idempotency_key` **query** parameter (uuid; **enforced**: a non-UUID gets 400 `IllegalArgumentException` *"Invalid UUID
+  string"* before anything is created, observed from Prismatic, sandbox, 2026-11-17). On invoices it is described as: *"Stable key for retries of an approval
   proposal. Ignored when approvals are disabled or the invoice belongs to a contract. Use a new key for a distinct
   proposal."*
 - `POST /customers` and `POST /invoices/{invoice_id}/payments` have no idempotency parameter in the spec.
@@ -98,7 +99,8 @@ All from the spec. Lists take `limit` and `cursor`. `sort_by` sorts **descending
   The new customer is found at once by `GET /customers?external_reference_type&external_reference_id`.
 - **Create from Prismatic (observed, sandbox, 2026-11-17, integration "Rillet" test run 1):** `send_invoices_automatically:
   false` and `send_payment_reminders: false` are accepted and stored as sent; `allow_online_payments` (not sent) defaults to
-  `false`. The billing address comes back with its own `id`. Customer `01a1ea86-aa73-7534-aa53-337e45e55ddc` (`dealhub`/`ACCT-1`).
+  `false`. The billing address comes back with its own `id`. Rillet also fills `name_on_invoice` (= `name`) and `address`
+  (= the billing address), which we don't send. Customer `01a1ea86-aa73-7534-aa53-337e45e55ddc` (`dealhub`/`ACCT-1`).
 
 ## Invoices
 

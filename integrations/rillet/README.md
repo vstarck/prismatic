@@ -61,7 +61,7 @@ Webhook trigger, asynchronous (the router reads the last step's result itself). 
 | 4 | Find Invoice | rillet → Find Invoice by External Reference | `connection` = cv Rillet Connection · `externalReferenceType` = `CUSTOMER_CUSTOM` · `externalReferenceId` = ref `getInvoicePayload.results.invoiceId` |
 | 5 | Invoice Exists | branch → If Condition is Met | branch "Yes": `isTrue(ref findInvoice.results.found)`; else branch "Else" |
 | 5.Else.1 | Build Invoice | code | `steps/build-invoice.cjs` |
-| 5.Else.2 | Create Invoice | rillet → Create Invoice | `connection` = cv Rillet Connection · `invoice` = ref `buildInvoice.results` · `idempotencyKey` = ref `getInvoicePayload.results.invoiceId` (TARGET §4, maintainer 2026-11-17: Find Invoice can't see proposals, so this stops a re-sent event for a held invoice from creating a second one) |
+| 5.Else.2 | Create Invoice | rillet → Create Invoice | `connection` = cv Rillet Connection · `invoice` = ref `buildInvoice.results` · `idempotencyKey` = ref `getInvoicePayload.results.idempotencyKey`: a UUID v5 derived from the DealHub invoice id (Rillet requires a UUID). TARGET §4, maintainer 2026-11-17: Find Invoice can't see proposals, so this stops a re-sent event for a held invoice from creating a second one |
 | 6 | Build Invoice Response | code | `steps/build-invoice-response.cjs` |
 | 7 | Return Invoice Response | stop-execution → Stop Execution | `statusCode` `200` · `contentType` `application/json` · `jsonBody` = ref `buildInvoiceResponse.results` |
 
@@ -100,7 +100,7 @@ Dealhub Callback: the body the router posts:
 `{"payload": {"customerExternalId": "TENANT-0001", "status": "SUCCESS", "internalId": "<Rillet invoice id>", "externalId": "INV-TEST-1"}, "entityId": "INV-ID-1", "entity": "INVOICE", "flowName": "Invoice Posted", "status": "SUCCESS", "entityType": "invoice"}`
 
 To check after each run: Create Account returns `{ id, tranId: "ACCT-N" }`; Invoice Posted returns `{ id, tranId: "INV-TEST-N" }`,
-and **note the shape of `syncAccount.results`** (plain `{ id, tranId }` or wrapped in `data`: plan Review Focus 4).
+and `syncAccount.results` is plain `{ id, tranId }` (observed, run 3, 2026-11-17; not wrapped in `data`).
 
 ## Hand-off to DealHub (end-to-end test)
 

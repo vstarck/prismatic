@@ -44,11 +44,11 @@ test('branch names stay strings under YAML 1.1', () => {
 });
 
 // A re-sent event for an invoice held for approval must not create a second proposal (TARGET §4).
-test('Create Invoice uses the DealHub invoice id as idempotency key', () => {
+test('Create Invoice uses the key derived from the DealHub invoice id as idempotency key', () => {
   const doc = parse(render());
   const exists = doc.flows[0].steps.find((s) => s.name === 'Invoice Exists');
   const create = exists.branches.find((b) => b.name === 'Else').steps.find((s) => s.name === 'Create Invoice');
-  assert.deepEqual(create.inputs.idempotencyKey, { type: 'reference', value: 'getInvoicePayload.results.invoiceId' });
+  assert.deepEqual(create.inputs.idempotencyKey, { type: 'reference', value: 'getInvoicePayload.results.idempotencyKey' });
 });
 
 test('flows match the router contract', () => {

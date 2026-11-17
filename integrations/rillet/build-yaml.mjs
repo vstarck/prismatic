@@ -72,7 +72,7 @@ const invoicePosted = flow('Invoice Posted', 'Subskribe Generic Router event: re
     code('Build Invoice', 'build-invoice.cjs'),
     step(C.rillet, 'createInvoice', 'Create Invoice', {
       connection: cv('Rillet Connection'),
-      idempotencyKey: ref('getInvoicePayload.results.invoiceId'), // held invoices: no second proposal (TARGET §4)
+      idempotencyKey: ref('getInvoicePayload.results.idempotencyKey'), // UUID from the invoice id: no second proposal for a held invoice (TARGET §4)
       invoice: ref('buildInvoice.results'),
     }),
   ]),

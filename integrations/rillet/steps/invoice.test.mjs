@@ -23,6 +23,23 @@ test('getInvoicePayload builds the account flow input', async () => {
   assert.equal(p.accountFlowInput.account.name, 'Acme Test Inc.');
 });
 
+// Rillet's idempotency_key must be a UUID (400 "Invalid UUID string: INV-ID-1", designer run 3, 2026-11-17).
+const UUID_V5 = /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+test('uuidV5 matches the RFC 4122 test vector', () => {
+  assert.equal(getInvoicePayload.uuidV5('www.example.com', '6ba7b810-9dad-11d1-80b4-00c04fd430c8'), '2ed6657d-e927-568b-95e1-2665a8aea6a2');
+});
+
+test('getInvoicePayload derives a stable UUID idempotency key from the invoice id', async () => {
+  const a = await payload();
+  const again = await payload();
+  const other = await payload((b) => ({ ...b, entityId: 'INV-ID-0002' }));
+  assert.match(a.idempotencyKey, UUID_V5);
+  assert.equal(a.idempotencyKey, again.idempotencyKey);
+  assert.notEqual(a.idempotencyKey, other.idempotencyKey);
+  assert.equal(a.idempotencyKey, getInvoicePayload.uuidV5('INV-ID-0001', '73619983-8d91-407e-a934-1e43713d6253'));
+});
+
 test('getInvoicePayload fails without an invoice', async () => {
   await assert.rejects(
     payload((b) => {
