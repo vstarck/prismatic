@@ -56,7 +56,7 @@ Out of scope (proposed): bills, vendors, journal entries, reports, bank.
   External Reference). See `docs/apps/rillet.md` → Idempotency.
 - **Find before create has a gap:** an invoice held for approval (`202`, creation proposal) is not an invoice yet, so Find
   Invoice returns `found: false` and a retry would create a second proposal. Invoice Posted must also check pending
-  proposals (`GET /invoices/creation-proposals/{id}`) or derive `idempotency_key` from the DealHub invoice. `DECISION NEEDED`.
+  proposals (`GET /invoices/creation-proposals/{id}`) or derive `idempotency_key` from the DealHub invoice. **Decided (maintainer, 2026-11-17):** `idempotency_key` = the DealHub invoice id.
   Two more ways Find can say `found: false` wrongly: an **unknown external reference type** (Rillet answers `200` with an
   empty list, observed on customers) and, UNVERIFIED, voided invoices still listed under the same reference (→ "several").
   The flow must create the reference type up front (wizard) and treat "several" as a stop, not a retry.
@@ -188,3 +188,4 @@ RFC 9457 `type`/`detail` in `erpSyncMessage`.
 - 2026-11-10: Open questions 10-13 added (product resolution, DealHub value lists, DealHub connection, dimensions) after reviewing the mapping config of NetSuite, Sage and Xero.
 - 2026-11-16: §4 idempotency corrected (query param on invoice proposals only, no header); find-before-create gap for held invoices (`DECISION NEEDED`).
 - 2026-11-17: MVP scoped (spec `docs/superpowers/specs/2026-11-17-rillet-mvp-design.md`): new integration "Rillet" with Invoice Posted, Create Account Rillet, Dealhub Callback; fixed mapping. Invoices/lines reference `CUSTOMER_CUSTOM`, customers `dealhub` (ADR 0009). Build sheet: `README.md`.
+- 2026-11-17: `rillet.yml` imported into DEV. Decided: idempotency key = DealHub invoice id (§4); customers are created with `send_invoices_automatically`/`send_payment_reminders` false. Open with DealHub: invoice `externalId` = number or id.

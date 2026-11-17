@@ -55,6 +55,8 @@ test('buildCustomer maps name, reference, address and email', async () => {
       { line1: '100 Test Avenue', city: 'Testville', state: 'CA', zip_code: '90000', country: 'US' },
     ],
     emails: [{ email: 'billing@example.com', type: 'MAIN_SENDER' }],
+    send_invoices_automatically: false,
+    send_payment_reminders: false,
   });
 });
 

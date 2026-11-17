@@ -96,7 +96,8 @@ Customer (`POST /customers`):
 | `external_references` | `[{ type: <ref type>, id: account.id }]` |
 | `billing_addresses[0]` | `invoice.billingContact.address`: `streetAddressLine1` → line 1, `city`, `zipcode` → postal code, `country` → country code, `state` (US). Omitted when street, city, postal code or country is missing |
 | `emails[0]` | `billingContact.email`, type `MAIN_SENDER`. Omitted when empty |
-| send/remind/online-payment flags | not sent (Rillet defaults) |
+| `send_invoices_automatically`, `send_payment_reminders` | `false` (amended 2026-11-17, maintainer: unverified whether Rillet emails these customers; DealHub owns invoicing) |
+| online-payment flag | not sent (Rillet default) |
 
 Invoice (`POST /invoices`, `scope: REVENUE_RECOGNITION_ONLY`):
 | Rillet | From |

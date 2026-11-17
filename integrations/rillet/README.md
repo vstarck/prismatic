@@ -61,7 +61,7 @@ Webhook trigger, asynchronous (the router reads the last step's result itself). 
 | 4 | Find Invoice | rillet → Find Invoice by External Reference | `connection` = cv Rillet Connection · `externalReferenceType` = `CUSTOMER_CUSTOM` · `externalReferenceId` = ref `getInvoicePayload.results.invoiceId` |
 | 5 | Invoice Exists | branch → If Condition is Met | branch "Yes": `isTrue(ref findInvoice.results.found)`; else branch "Else" |
 | 5.Else.1 | Build Invoice | code | `steps/build-invoice.cjs` |
-| 5.Else.2 | Create Invoice | rillet → Create Invoice | `connection` = cv Rillet Connection · `invoice` = ref `buildInvoice.results` · `idempotencyKey`: **DECISION NEEDED** (TARGET §4). Empty: a re-sent event for an invoice held for approval creates a second proposal (Find Invoice can't see proposals). Proposed: ref `getInvoicePayload.results.invoiceId` |
+| 5.Else.2 | Create Invoice | rillet → Create Invoice | `connection` = cv Rillet Connection · `invoice` = ref `buildInvoice.results` · `idempotencyKey` = ref `getInvoicePayload.results.invoiceId` (TARGET §4, maintainer 2026-11-17: Find Invoice can't see proposals, so this stops a re-sent event for a held invoice from creating a second one) |
 | 6 | Build Invoice Response | code | `steps/build-invoice-response.cjs` |
 | 7 | Return Invoice Response | stop-execution → Stop Execution | `statusCode` `200` · `contentType` `application/json` · `jsonBody` = ref `buildInvoiceResponse.results` |
 
@@ -116,3 +116,5 @@ DealHub publishes the integration in its marketplace and runs the end-to-end tes
 - The **`dealhub`** external reference type created in their Rillet org (Settings; slug `dealhub`). `CUSTOMER_CUSTOM` needs nothing.
 - Success = the invoice in Rillet, and DealHub shows SUCCESS with ERP ids on the invoice and on the account.
 - Their real Invoice Posted payload, sanitized, becomes our next fixture.
+- **Question for DealHub:** which value should the invoice's `externalId` hold in DealHub: the invoice **number** (what we send
+  today, e.g. `INV-1001`) or DealHub's invoice **id** (PRD "identifier value")? One line in `build-invoice-response.cjs`.

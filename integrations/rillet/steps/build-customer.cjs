@@ -1,6 +1,7 @@
 // Code step "Build Customer" (flow "Create Account Rillet"). Paste this whole file into the code step.
 // Maps the account from "Get Account Input" into Rillet's POST /customers body. Fixed mapping (MVP, option A):
 // name, the DealHub account id as external reference, the billing contact's address and email.
+// Rillet's own invoice and reminder emails are switched off: DealHub owns invoicing (maintainer, 2026-11-17).
 // "Create Customer" sends what this step returns.
 
 const INPUT_STEP = "getAccountInput";
@@ -16,6 +17,8 @@ module.exports = async ({ logger, configVars }, stepResults) => {
   const body = {
     name: input.name,
     external_references: [{ type: referenceType, id: input.accountId }],
+    send_invoices_automatically: false,
+    send_payment_reminders: false,
   };
 
   const billing = toAddress(input.billingContact, "billing", logger);
