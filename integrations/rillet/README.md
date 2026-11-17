@@ -105,6 +105,10 @@ and **note the shape of `syncAccount.results`** (plain `{ id, tranId }` or wrapp
 ## Hand-off to DealHub (end-to-end test)
 
 DealHub publishes the integration in its marketplace and runs the end-to-end test. Before it:
+- **Environments (assumed by the maintainer, 2026-11-17, not confirmed by DealHub):** an all-sandbox chain: Subskribe
+  sandbox → the Subskribe Generic Router in **DealHub DEV** (Prismatic) → **our Rillet sandbox** (which already has the
+  `dealhub` reference type). If DealHub runs it elsewhere, `rillet.yml` must be regenerated for that org (component
+  versions, scoped Billy connection id) and the `dealhub` type created in that Rillet org first.
 - **Only the Rillet instance live on the test customer.** The router sends each event to every live instance of the customer
   whose `externalId` = `CustomerExternalId`, and each instance's callback overwrites DealHub's sync status.
 - The scoped **"Dealhub Billy Connection"** set for that customer (or every callback fails, silently: the steps ignore errors).
