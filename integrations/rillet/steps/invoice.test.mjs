@@ -65,6 +65,36 @@ test('buildInvoice maps the fixture', async () => {
   assert.equal('revenue' in body.items[1], false);
 });
 
+// Subskribe dates are tenant-local midnights: 08:00 UTC in US winter, 07:00 in US summer (the fixture's period end),
+// 22:00 UTC the day before for UTC+2.
+test('buildInvoice keeps tenant-local dates east of UTC', async () => {
+  const localMidnight = (y, m, d, offsetHours) => Date.UTC(y, m - 1, d) / 1000 - offsetHours * 3600;
+  const body = await build({
+    change: (b) => {
+      const inv = b.dataPayload.invoice;
+      inv.invoiceDate = localMidnight(2026, 12, 1, 2);
+      inv.dueDate = localMidnight(2026, 12, 31, 2);
+      inv.invoiceItems[0].periodStartDate = localMidnight(2026, 12, 1, 2);
+      inv.invoiceItems[0].periodEndDate = localMidnight(2027, 12, 1, 2);
+      return b;
+    },
+  });
+  assert.equal(body.invoice_date, '2026-12-01');
+  assert.equal(body.due_date, '2026-12-31');
+  assert.deepEqual(body.items[0].revenue, { period: { start: '2026-12-01', end: '2027-11-30' } });
+});
+
+test('buildInvoice keeps a period that starts and ends on the same day', async () => {
+  const body = await build({
+    change: (b) => {
+      const line = b.dataPayload.invoice.invoiceItems[0];
+      line.periodEndDate = line.periodStartDate;
+      return b;
+    },
+  });
+  assert.deepEqual(body.items[0].revenue, { period: { start: '2026-11-06', end: '2026-11-06' } });
+});
+
 test('buildInvoice rounds per currency', async () => {
   const body = await build({
     change: (b) => {

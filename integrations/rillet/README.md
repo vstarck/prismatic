@@ -8,6 +8,8 @@ The DealHub Subskribe → Rillet integration. Arc 0005. What and why: `TARGET.md
 | Name / category | "Rillet" / "Accounting & Finance" |
 | Org / stack | "DealHub - EU - Dev", `https://app.eu-west-2.prismatic.io` |
 | Component | `rillet` v5 (private, `external/prismatic/components/rillet`) |
+| Endpoint configuration | **Instance and Flow Specific** (`flow_specific`): the router looks up each flow's own URL |
+| Flow security | **Secured by Customer (optional)** on every flow, as in Xero: the router posts with no `Api-Key` header and ignores errors, so a secured flow would fail silently (TARGET Q14) |
 | Status | MVP being built in the designer (happy paths, fixed mapping). Export: _not yet_ |
 
 **Build sheet:** the integration is built by hand in the designer from this page. Code steps: paste the whole file
@@ -52,7 +54,7 @@ Webhook trigger, asynchronous (the router reads the last step's result itself). 
 | 4 | Find Invoice | rillet → Find Invoice by External Reference | `connection` = cv Rillet Connection · `externalReferenceType` = `CUSTOMER_CUSTOM` · `externalReferenceId` = ref `getInvoicePayload.results.invoiceId` |
 | 5 | Invoice Exists | branch → If Condition is Met | branch "Yes": `isTrue(ref findInvoice.results.found)`; else branch "Else" |
 | 5.Else.1 | Build Invoice | code | `steps/build-invoice.cjs` |
-| 5.Else.2 | Create Invoice | rillet → Create Invoice | `connection` = cv Rillet Connection · `invoice` = ref `buildInvoice.results` · `idempotencyKey` empty |
+| 5.Else.2 | Create Invoice | rillet → Create Invoice | `connection` = cv Rillet Connection · `invoice` = ref `buildInvoice.results` · `idempotencyKey`: **DECISION NEEDED** (TARGET §4). Empty: a re-sent event for an invoice held for approval creates a second proposal (Find Invoice can't see proposals). Proposed: ref `getInvoicePayload.results.invoiceId` |
 | 6 | Build Invoice Response | code | `steps/build-invoice-response.cjs` |
 | 7 | Return Invoice Response | stop-execution → Stop Execution | `statusCode` `200` · `contentType` `application/json` · `jsonBody` = ref `buildInvoiceResponse.results` |
 

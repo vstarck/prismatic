@@ -4,8 +4,9 @@
 // "Create Invoice" sends what this step returns.
 // - References: exactly one CUSTOMER_CUSTOM per invoice and per line; Rillet rejects other types here (ADR 0009).
 // - Tax: on the lines only. Rillet sums them; an invoice-level tax_amount as well counts it twice.
-// - Dates: Subskribe sends Unix seconds; converted as UTC dates. Period ends are exclusive in Subskribe and
-//   inclusive in Rillet, so one day is taken off. Both UNVERIFIED on real tenants (spec §8).
+// - Dates: Subskribe sends Unix seconds at the tenant's local midnight (sample: 08:00 or 07:00 UTC for US Pacific).
+//   Rounding to the nearest UTC midnight gives the tenant's date for any offset within ±12 h. Period ends are exclusive
+//   in Subskribe and inclusive in Rillet, so one day is taken off (never before the start). UNVERIFIED on real tenants.
 
 const PAYLOAD_STEP = "getInvoicePayload";
 const ACCOUNT_STEP = "syncAccount"; // Invoke Flow → "Create Account Rillet"
@@ -40,7 +41,9 @@ module.exports = async ({ logger, configVars }, stepResults) => {
       tax_amount: money(line.taxAmount || 0, currency),
     };
     if (line.periodStartDate && line.periodEndDate) {
-      item.revenue = { period: { start: toDate(line.periodStartDate), end: toDate(line.periodEndDate - DAY) } };
+      const start = toDate(line.periodStartDate);
+      const end = toDate(line.periodEndDate - DAY);
+      item.revenue = { period: { start, end: end < start ? start : end } };
     }
     item.external_references = [{ type: REFERENCE_TYPE, id: line.id }];
     return item;
@@ -89,10 +92,10 @@ function currencyDecimals(currency) {
   return new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits;
 }
 
-// Unix seconds → "YYYY-MM-DD" in UTC.
+// Unix seconds at a local midnight → "YYYY-MM-DD": the nearest UTC midnight's date.
 function toDate(seconds) {
   assert(Number.isFinite(seconds), "MAPPING_INCOMPLETE: a date is not a Unix timestamp.");
-  return new Date(seconds * 1000).toISOString().slice(0, 10);
+  return new Date(Math.round(seconds / DAY) * DAY * 1000).toISOString().slice(0, 10);
 }
 
 // Throws with `message` when `condition` is falsy. The message becomes the HTTP 400 body of a synchronous flow.

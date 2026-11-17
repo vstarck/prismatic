@@ -104,7 +104,7 @@ Invoice (`POST /invoices`, `scope: REVENUE_RECOGNITION_ONLY`):
 | `customer_id` | account flow result |
 | `subsidiary_id` | config var (one subsidiary for every invoice) |
 | `invoice_number` | `invoice.invoiceNumber` |
-| `invoice_date` / `due_date` | `invoice.invoiceDate` / `invoice.dueDate`: Unix seconds → UTC date (my call; timezone UNVERIFIED) |
+| `invoice_date` / `due_date` | `invoice.invoiceDate` / `invoice.dueDate`: Unix seconds at the tenant's local midnight → date of the nearest UTC midnight (correct for offsets within ±12 h; amended 2026-11-17 after review: plain UTC shifted EU dates a day early) |
 | `external_references` | `[{ type: "CUSTOMER_CUSTOM", id: entityId }]` (ADR 0009) |
 | `tax_amount` | **not sent** (line level only; avoids the suspected double count) |
 | item `product_id` | config var (one product for every line) |
@@ -112,7 +112,7 @@ Invoice (`POST /invoices`, `scope: REVENUE_RECOGNITION_ONLY`):
 | item `quantity` | `quantity` |
 | item `total_amount` | `{ amount: String(amount), currency: invoice.currency }`; `amount` is the post-discount line amount, ex tax (UNVERIFIED: check against `listAmount`/`discountAmount` on a real payload) |
 | item `tax_amount` | `{ amount: String(taxAmount), currency: invoice.currency }` |
-| item `revenue.period` | `periodStartDate` → `periodEndDate` − 1 day, as UTC dates (my call: treat DealHub's end as exclusive, Rillet's as inclusive; check on the end-to-end run) |
+| item `revenue.period` | `periodStartDate` → `periodEndDate` − 1 day, never before the start, dates as above (my call: treat DealHub's end as exclusive, Rillet's as inclusive; check on the end-to-end run) |
 | item `external_references` | `[{ type: "CUSTOMER_CUSTOM", id: invoiceItems[].id }]` (ADR 0009) |
 
 Date formats Rillet expects are taken from the OpenAPI schemas during planning.

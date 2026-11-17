@@ -114,7 +114,7 @@
           "functionalAmount": 1200,
           "functionalTaxAmount": 103.95,
           "periodStartDate": 1793952000,
-          "periodEndDate": 1825488000,
+          "periodEndDate": 1825484400,
           "taxRate": { "id": "TAXRATE-0001", "name": "Test tax 8.6625%", "description": "invented", "taxPercentage": 0.086625, "taxInclusive": false, "status": "ACTIVE" }
         },
         {
