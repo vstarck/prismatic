@@ -345,8 +345,8 @@ flows:
                     type: configVar
                     value: Rillet Connection
                   idempotencyKey:
-                    type: value
-                    value: ''
+                    type: reference
+                    value: getInvoicePayload.results.invoiceId
                   invoice:
                     type: reference
                     value: buildInvoice.results
@@ -582,6 +582,9 @@ flows:
                       // name, the DealHub account id as external reference, the
                       billing contact's address and email.
 
+                      // Rillet's own invoice and reminder emails are switched
+                      off: DealHub owns invoicing (maintainer, 2026-11-17).
+
                       // "Create Customer" sends what this step returns.
 
 
@@ -600,6 +603,8 @@ flows:
                         const body = {
                           name: input.name,
                           external_references: [{ type: referenceType, id: input.accountId }],
+                          send_invoices_automatically: false,
+                          send_payment_reminders: false,
                         };
 
                         const billing = toAddress(input.billingContact, "billing", logger);
