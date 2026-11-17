@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { BuilderError } from './lib/errors.mjs';
 import { loadConfig } from './lib/config.mjs';
 import { resolveComponentNode } from './lib/exec.mjs';
+import { assertNodeVersion } from './lib/node.mjs';
 import { buildStage } from './lib/stages/build.mjs';
 import { loadDefinition } from './lib/definition.mjs';
 import { runCheck } from './lib/pipeline.mjs';
@@ -95,7 +96,7 @@ const fail = (text) => ({ text: `builder: ${text}`, code: 2, stream: 'stderr' })
 
 /**
  * @param {string[]} argv
- * @param {Partial<import('./lib/types.mjs').Deps> & { repoRoot?: string }} [deps]
+ * @param {Partial<import('./lib/types.mjs').Deps> & { repoRoot?: string, nodeVersion?: string }} [deps]
  * @returns {Promise<{ text: string, code: 0|1|2, stream?: 'stderr' }>}
  */
 export async function run(argv, deps = {}) {
@@ -122,6 +123,7 @@ export async function run(argv, deps = {}) {
   if (key === undefined) return fail(`${command} needs a <key>. Run with --help.`);
   const repoRoot = deps.repoRoot ?? DEFAULT_ROOT;
   try {
+    assertNodeVersion(repoRoot, deps.nodeVersion ?? process.version);
     const config = loadConfig(repoRoot, key);
     if (command === 'check') return checkCommand(config, opts, deps, repoRoot);
     if (command === 'surface') return await surfaceCommand(config, opts, deps, repoRoot);

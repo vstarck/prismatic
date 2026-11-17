@@ -43,6 +43,10 @@ Everything the builder generates goes to `.tmp/builder/<key>/` (git-ignored). Th
 the component's source folder. The component's own toolchain, run by `check` (`npm run lint`, `typecheck`, `test`),
 may write its usual caches under the component's `node_modules/`; that is the component's doing, not the builder's.
 
+The builder itself runs on this repo's Node: every command except `--help` first checks the running Node against
+`package.json` `engines.node` and exits `2` (`run: nvm use`) when it is outside, before anything runs. Ranges are
+space-separated comparators (`>=26.13.0 <27`), read as npm reads them.
+
 Requirement: probes run on the component's Node (its `.nvmrc`) with nock 15, so that Node must be **22.20 or later**.
 The component's Node is resolved with bash nvm (`$NVM_DIR`, default `~/.nvm`), whatever Node runs the builder itself
 (e.g. nvm.fish): install the component's version there.
