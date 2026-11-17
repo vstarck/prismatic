@@ -116,6 +116,17 @@ All from the spec. Lists take `limit` and `cursor`. `sort_by` sorts **descending
 - **Not documented:** whether payments can be recorded on a `REVENUE_RECOGNITION_ONLY` invoice, and whether its status
   and `amount_due` move. The payment endpoint only says "against an open invoice".
 
+- **Observed on a created `REVENUE_RECOGNITION_ONLY` invoice (Prismatic, component v5, sandbox, 2026-11-17, invoice
+  `acbb32b8-…`):**
+  - Tax sent on items only: invoice `taxed_amount` = sum of item taxes, `total` = net + tax. Not doubled (the Nov 16
+    double count came from sending both invoice- and item-level `tax_amount`).
+  - Item `total_amount` is the **line total**, not a unit price (quantity 2, `0.30` → net `0.30`). In the **response**,
+    item `total_amount` is net **plus** tax and the net is `gross_rate`: don't compare request and response amounts directly.
+  - No `revenue.period` → Rillet uses the invoice date as start and end. `pattern` and `account_code` default to the product's.
+  - `payment_terms` derived from `due_date − invoice_date` (30). `status: UNPAID`, `amount_due` = total, so payments
+    have something to apply to (still untested).
+  - `email_selection.mode: ALL_CUSTOMER_EMAILS`, no `sent_at`. UNVERIFIED that Rillet never emails these invoices.
+
 ### Approval workflow
 - When the organization's approval rules match, `POST /invoices` returns **`202`**: *"Creation is held for approval.
   No invoice, accounting, or sending has occurred."* The body is `InvoiceCreationProposal`: `invoice_id`,
