@@ -219,3 +219,25 @@ test('the real DEV payload maps as in the end-to-end test', async () => {
   assert.deepEqual(body.items[0].total_amount, { amount: '1000.00', currency: 'USD' });
   assert.deepEqual(body.items[0].revenue, { period: { start: '2026-11-18', end: '2026-12-17' } });
 });
+
+// Second end-to-end invoice (2026-11-18, same account, sanitized): 11 monthly lines billed up front, across the US
+// daylight-saving change (period starts move from 08:00 to 07:00 UTC in March), and the accountSyncData DealHub kept
+// from our account callback.
+test('the real DEV payload with monthly lines maps contiguous periods across daylight saving', async () => {
+  const body = fixture('invoice-posted-dev-2');
+  assert.equal(body.dataPayload.accountSyncData.erpSyncStatus, 'SUCCESS');
+  const p = await run(getInvoicePayload, trigger(body));
+  const invoice = await run(buildInvoice, {
+    getInvoicePayload: { results: p },
+    getCustomerId: { results: { found: true, customerId: 'CUS-1' } },
+  });
+  const periods = invoice.items.map((i) => i.revenue.period);
+  assert.equal(periods.length, 11);
+  assert.deepEqual(periods[0], { start: '2026-12-18', end: '2027-01-17' });
+  assert.deepEqual(periods[3], { start: '2027-03-18', end: '2027-04-17' }); // first period after the March change
+  assert.deepEqual(periods[10], { start: '2027-10-18', end: '2027-11-17' });
+  for (let i = 1; i < periods.length; i++) {
+    const dayAfter = new Date(Date.parse(periods[i - 1].end) + 86400000).toISOString().slice(0, 10);
+    assert.equal(periods[i].start, dayAfter, `line ${i + 1} starts the day after line ${i} ends`);
+  }
+});

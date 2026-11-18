@@ -1,0 +1,472 @@
+{
+  "dataPayload": {
+    "invoice": {
+      "entityId": "ENT-WNKGYB2",
+      "invoiceNumber": "INV-000002",
+      "postedDate": 1795012620,
+      "invoiceDate": 1794988800,
+      "dueDate": 1797580800,
+      "currency": "USD",
+      "paymentTerm": "NET30",
+      "totalDiscount": 0,
+      "subTotal": 11000,
+      "taxTotal": 0,
+      "total": 11000,
+      "subscriptionId": "SUB-EBDYEK0",
+      "accountId": "gBa4OcQGCuy7SGLO",
+      "invoiceItems": [
+        {
+          "id": "c9a5c1e0-7c4d-4720-9f00-cafb3e070da6",
+          "planId": "PLAN-J4H9ZDV",
+          "chargeId": "RH-ENTERPISE",
+          "orderId": "PWx9Xp6fvZm3pPF5",
+          "orderLineItemId": "JZW49GVJoDwIMh7X",
+          "invoiceLineNumber": "1",
+          "subscriptionChargeId": "4c5c72a5-b174-4159-94d7-ae5f87bc4b1d",
+          "subscriptionChargeGroupId": "0b643e7d-4623-4691-80d7-a46cb714ed7f",
+          "listAmount": 1000,
+          "discountAmount": 0,
+          "amount": 1000,
+          "taxAmount": 0,
+          "listUnitPrice": 100,
+          "sellUnitPrice": 100,
+          "quantity": 1,
+          "precisionQuantity": 10,
+          "periodStartDate": 1797580800,
+          "periodEndDate": 1800259200
+        },
+        {
+          "id": "9897a90f-472b-4fc8-be50-4d5f97588bd8",
+          "planId": "PLAN-J4H9ZDV",
+          "chargeId": "RH-ENTERPISE",
+          "orderId": "PWx9Xp6fvZm3pPF5",
+          "orderLineItemId": "JZW49GVJoDwIMh7X",
+          "invoiceLineNumber": "2",
+          "subscriptionChargeId": "4c5c72a5-b174-4159-94d7-ae5f87bc4b1d",
+          "subscriptionChargeGroupId": "0b643e7d-4623-4691-80d7-a46cb714ed7f",
+          "listAmount": 1000,
+          "discountAmount": 0,
+          "amount": 1000,
+          "taxAmount": 0,
+          "listUnitPrice": 100,
+          "sellUnitPrice": 100,
+          "quantity": 1,
+          "precisionQuantity": 10,
+          "periodStartDate": 1800259200,
+          "periodEndDate": 1802937600
+        },
+        {
+          "id": "50bfce2b-5204-4e15-a38b-a8de8acf5753",
+          "planId": "PLAN-J4H9ZDV",
+          "chargeId": "RH-ENTERPISE",
+          "orderId": "PWx9Xp6fvZm3pPF5",
+          "orderLineItemId": "JZW49GVJoDwIMh7X",
+          "invoiceLineNumber": "3",
+          "subscriptionChargeId": "4c5c72a5-b174-4159-94d7-ae5f87bc4b1d",
+          "subscriptionChargeGroupId": "0b643e7d-4623-4691-80d7-a46cb714ed7f",
+          "listAmount": 1000,
+          "discountAmount": 0,
+          "amount": 1000,
+          "taxAmount": 0,
+          "listUnitPrice": 100,
+          "sellUnitPrice": 100,
+          "quantity": 1,
+          "precisionQuantity": 10,
+          "periodStartDate": 1802937600,
+          "periodEndDate": 1805353200
+        },
+        {
+          "id": "cb1d2486-4201-4762-a999-8e75bc517cfe",
+          "planId": "PLAN-J4H9ZDV",
+          "chargeId": "RH-ENTERPISE",
+          "orderId": "PWx9Xp6fvZm3pPF5",
+          "orderLineItemId": "JZW49GVJoDwIMh7X",
+          "invoiceLineNumber": "4",
+          "subscriptionChargeId": "4c5c72a5-b174-4159-94d7-ae5f87bc4b1d",
+          "subscriptionChargeGroupId": "0b643e7d-4623-4691-80d7-a46cb714ed7f",
+          "listAmount": 1000,
+          "discountAmount": 0,
+          "amount": 1000,
+          "taxAmount": 0,
+          "listUnitPrice": 100,
+          "sellUnitPrice": 100,
+          "quantity": 1,
+          "precisionQuantity": 10,
+          "periodStartDate": 1805353200,
+          "periodEndDate": 1808031600
+        },
+        {
+          "id": "55a8c0c1-8654-488d-b778-85e9cbc0f380",
+          "planId": "PLAN-J4H9ZDV",
+          "chargeId": "RH-ENTERPISE",
+          "orderId": "PWx9Xp6fvZm3pPF5",
+          "orderLineItemId": "JZW49GVJoDwIMh7X",
+          "invoiceLineNumber": "5",
+          "subscriptionChargeId": "4c5c72a5-b174-4159-94d7-ae5f87bc4b1d",
+          "subscriptionChargeGroupId": "0b643e7d-4623-4691-80d7-a46cb714ed7f",
+          "listAmount": 1000,
+          "discountAmount": 0,
+          "amount": 1000,
+          "taxAmount": 0,
+          "listUnitPrice": 100,
+          "sellUnitPrice": 100,
+          "quantity": 1,
+          "precisionQuantity": 10,
+          "periodStartDate": 1808031600,
+          "periodEndDate": 1810623600
+        },
+        {
+          "id": "ef37b224-dca4-42ff-902a-08bdd117dea5",
+          "planId": "PLAN-J4H9ZDV",
+          "chargeId": "RH-ENTERPISE",
+          "orderId": "PWx9Xp6fvZm3pPF5",
+          "orderLineItemId": "JZW49GVJoDwIMh7X",
+          "invoiceLineNumber": "6",
+          "subscriptionChargeId": "4c5c72a5-b174-4159-94d7-ae5f87bc4b1d",
+          "subscriptionChargeGroupId": "0b643e7d-4623-4691-80d7-a46cb714ed7f",
+          "listAmount": 1000,
+          "discountAmount": 0,
+          "amount": 1000,
+          "taxAmount": 0,
+          "listUnitPrice": 100,
+          "sellUnitPrice": 100,
+          "quantity": 1,
+          "precisionQuantity": 10,
+          "periodStartDate": 1810623600,
+          "periodEndDate": 1813302000
+        },
+        {
+          "id": "140f1b22-88da-4e95-afa8-9ccd3fe640f3",
+          "planId": "PLAN-J4H9ZDV",
+          "chargeId": "RH-ENTERPISE",
+          "orderId": "PWx9Xp6fvZm3pPF5",
+          "orderLineItemId": "JZW49GVJoDwIMh7X",
+          "invoiceLineNumber": "7",
+          "subscriptionChargeId": "4c5c72a5-b174-4159-94d7-ae5f87bc4b1d",
+          "subscriptionChargeGroupId": "0b643e7d-4623-4691-80d7-a46cb714ed7f",
+          "listAmount": 1000,
+          "discountAmount": 0,
+          "amount": 1000,
+          "taxAmount": 0,
+          "listUnitPrice": 100,
+          "sellUnitPrice": 100,
+          "quantity": 1,
+          "precisionQuantity": 10,
+          "periodStartDate": 1813302000,
+          "periodEndDate": 1815894000
+        },
+        {
+          "id": "da785ed1-e570-4789-9ab8-f2211ec95809",
+          "planId": "PLAN-J4H9ZDV",
+          "chargeId": "RH-ENTERPISE",
+          "orderId": "PWx9Xp6fvZm3pPF5",
+          "orderLineItemId": "JZW49GVJoDwIMh7X",
+          "invoiceLineNumber": "8",
+          "subscriptionChargeId": "4c5c72a5-b174-4159-94d7-ae5f87bc4b1d",
+          "subscriptionChargeGroupId": "0b643e7d-4623-4691-80d7-a46cb714ed7f",
+          "listAmount": 1000,
+          "discountAmount": 0,
+          "amount": 1000,
+          "taxAmount": 0,
+          "listUnitPrice": 100,
+          "sellUnitPrice": 100,
+          "quantity": 1,
+          "precisionQuantity": 10,
+          "periodStartDate": 1815894000,
+          "periodEndDate": 1818572400
+        },
+        {
+          "id": "407af3ee-837b-44eb-9138-676ee94d2e32",
+          "planId": "PLAN-J4H9ZDV",
+          "chargeId": "RH-ENTERPISE",
+          "orderId": "PWx9Xp6fvZm3pPF5",
+          "orderLineItemId": "JZW49GVJoDwIMh7X",
+          "invoiceLineNumber": "9",
+          "subscriptionChargeId": "4c5c72a5-b174-4159-94d7-ae5f87bc4b1d",
+          "subscriptionChargeGroupId": "0b643e7d-4623-4691-80d7-a46cb714ed7f",
+          "listAmount": 1000,
+          "discountAmount": 0,
+          "amount": 1000,
+          "taxAmount": 0,
+          "listUnitPrice": 100,
+          "sellUnitPrice": 100,
+          "quantity": 1,
+          "precisionQuantity": 10,
+          "periodStartDate": 1818572400,
+          "periodEndDate": 1821250800
+        },
+        {
+          "id": "abbd7c1d-b0b0-4263-8c51-6853bae5f28f",
+          "planId": "PLAN-J4H9ZDV",
+          "chargeId": "RH-ENTERPISE",
+          "orderId": "PWx9Xp6fvZm3pPF5",
+          "orderLineItemId": "JZW49GVJoDwIMh7X",
+          "invoiceLineNumber": "10",
+          "subscriptionChargeId": "4c5c72a5-b174-4159-94d7-ae5f87bc4b1d",
+          "subscriptionChargeGroupId": "0b643e7d-4623-4691-80d7-a46cb714ed7f",
+          "listAmount": 1000,
+          "discountAmount": 0,
+          "amount": 1000,
+          "taxAmount": 0,
+          "listUnitPrice": 100,
+          "sellUnitPrice": 100,
+          "quantity": 1,
+          "precisionQuantity": 10,
+          "periodStartDate": 1821250800,
+          "periodEndDate": 1823842800
+        },
+        {
+          "id": "34bdfbf3-a55d-4417-b9fe-2c05216a4e71",
+          "planId": "PLAN-J4H9ZDV",
+          "chargeId": "RH-ENTERPISE",
+          "orderId": "PWx9Xp6fvZm3pPF5",
+          "orderLineItemId": "JZW49GVJoDwIMh7X",
+          "invoiceLineNumber": "11",
+          "subscriptionChargeId": "4c5c72a5-b174-4159-94d7-ae5f87bc4b1d",
+          "subscriptionChargeGroupId": "0b643e7d-4623-4691-80d7-a46cb714ed7f",
+          "listAmount": 1000,
+          "discountAmount": 0,
+          "amount": 1000,
+          "taxAmount": 0,
+          "listUnitPrice": 100,
+          "sellUnitPrice": 100,
+          "quantity": 1,
+          "precisionQuantity": 10,
+          "periodStartDate": 1823842800,
+          "periodEndDate": 1826524800
+        }
+      ],
+      "billingContact": {
+        "id": "BJ12ieuqbDkEZYUB-gBa4OcQGCuy7SGLO",
+        "accountId": "gBa4OcQGCuy7SGLO",
+        "firstName": "Test",
+        "lastName": "Billing",
+        "email": "billing@example.com",
+        "phoneNumber": "+1 555 0100",
+        "title": "Billing",
+        "address": {
+          "streetAddressLine1": "100 Test Avenue",
+          "city": "Testville",
+          "country": "DE",
+          "zipcode": "90000"
+        },
+        "fullName": "Test Billing",
+        "eventObjectId": "BJ12ieuqbDkEZYUB-gBa4OcQGCuy7SGLO"
+      },
+      "shippingContact": {
+        "id": "BJ12ieuqbDkEZYUB-gBa4OcQGCuy7SGLO",
+        "accountId": "gBa4OcQGCuy7SGLO",
+        "firstName": "Test",
+        "lastName": "Shipping",
+        "email": "shipping@example.com",
+        "phoneNumber": "+1 555 0100",
+        "title": "Billing",
+        "address": {
+          "streetAddressLine1": "100 Test Avenue",
+          "city": "Testville",
+          "country": "DE",
+          "zipcode": "90000"
+        },
+        "fullName": "Test Shipping",
+        "eventObjectId": "BJ12ieuqbDkEZYUB-gBa4OcQGCuy7SGLO"
+      },
+      "status": "POSTED",
+      "purchaseOrderRequired": false,
+      "emailNotifiersList": {},
+      "generationMethod": "API_INITIATED",
+      "generatedBy": "user@example.com"
+    },
+    "plans": {
+      "PLAN-J4H9ZDV": {
+        "id": "PLAN-J4H9ZDV",
+        "entityIds": [
+          "*"
+        ],
+        "name": "Plan 1",
+        "displayName": "Plan 1",
+        "description": "",
+        "status": "ACTIVE",
+        "productId": "PROD-KW52PGZ",
+        "charges": [
+          {
+            "id": "RH-ENTERPISE",
+            "name": "Charge 1.1",
+            "displayName": "Charge 1.1",
+            "isRenewable": false,
+            "isCreditable": false,
+            "isListPriceEditable": false,
+            "recognitionRuleId": "RCRL-4TK8QQD",
+            "planId": "PLAN-J4H9ZDV",
+            "type": "RECURRING",
+            "chargeModel": "PER_UNIT",
+            "recurrence": {
+              "cycle": "YEAR",
+              "step": 1
+            },
+            "isDrawdown": false,
+            "isCustom": true,
+            "isEventBased": false,
+            "isDiscount": false,
+            "billingTerm": "UP_FRONT",
+            "billingCycle": "DEFAULT",
+            "shouldTrackArr": true,
+            "customFields": {
+              "CF-K1XM6HBF": {
+                "type": "STRING",
+                "name": "custom_field",
+                "label": "Custom Field",
+                "value": "",
+                "required": false,
+                "source": "USER"
+              },
+              "CF-P1J8ZFT5": {
+                "type": "STRING",
+                "name": "custom_field",
+                "label": "Custom Field",
+                "value": "",
+                "required": false,
+                "source": "USER"
+              }
+            },
+            "custom": true,
+            "eventObjectId": "RH-ENTERPISE",
+            "drawdown": false,
+            "eventBased": false,
+            "creditable": false
+          }
+        ],
+        "currency": "USD",
+        "externalId": "RH-ENTERPISE",
+        "updatedOn": 1795008718,
+        "eventObjectId": "PLAN-J4H9ZDV"
+      }
+    },
+    "products": {
+      "PROD-KW52PGZ": {
+        "id": "PROD-KW52PGZ",
+        "entityIds": [
+          "*"
+        ],
+        "name": "Product 1",
+        "displayName": "Product 1",
+        "inUse": false,
+        "sku": "SKU-1",
+        "updatedOn": 1795008718,
+        "externalId": "RH-ENTERPISE",
+        "eventObjectId": "PROD-KW52PGZ"
+      }
+    },
+    "subscription": {
+      "id": "SUB-EBDYEK0",
+      "version": 1,
+      "entityId": "ENT-WNKGYB2",
+      "accountId": "gBa4OcQGCuy7SGLO",
+      "shippingContactId": "BJ12ieuqbDkEZYUB-gBa4OcQGCuy7SGLO",
+      "billingContactId": "BJ12ieuqbDkEZYUB-gBa4OcQGCuy7SGLO",
+      "state": "ACTIVE",
+      "startDate": 1794988800,
+      "endDate": 1826524800,
+      "billingCycle": {
+        "cycle": "MONTH",
+        "step": 1
+      },
+      "paymentTerm": "NET30",
+      "billingTerm": "UP_FRONT",
+      "charges": [
+        {
+          "id": "4c5c72a5-b174-4159-94d7-ae5f87bc4b1d",
+          "groupId": "0b643e7d-4623-4691-80d7-a46cb714ed7f",
+          "accountId": "gBa4OcQGCuy7SGLO",
+          "chargeId": "RH-ENTERPISE",
+          "quantity": 1,
+          "precisionQuantity": 10,
+          "isRamp": false,
+          "listUnitPrice": 100,
+          "sellUnitPrice": 100,
+          "discountAmount": 0,
+          "startDate": 1794988800,
+          "endDate": 1826524800,
+          "orderLines": [
+            "JZW49GVJoDwIMh7X"
+          ],
+          "customFields": {}
+        }
+      ],
+      "orders": [
+        "PWx9Xp6fvZm3pPF5"
+      ],
+      "purchaseOrders": [],
+      "purchaseOrderRequiredForInvoicing": false,
+      "creationTime": 1795008840,
+      "autoRenew": false,
+      "customFields": {}
+    },
+    "account": {
+      "id": "gBa4OcQGCuy7SGLO",
+      "name": "Acme Test Inc.",
+      "currency": "USD",
+      "isReseller": false,
+      "hasAutomaticPayment": false,
+      "excludeFromBatchOperations": false,
+      "excludeFromDunning": false,
+      "supportedPaymentTypes": [
+        "ACH",
+        "WIRE",
+        "CARD",
+        "CHECK"
+      ],
+      "updatedOn": 1795009336,
+      "entityIds": [
+        "*"
+      ]
+    },
+    "accountSyncData": {
+      "objectType": "ACCOUNT",
+      "objectId": "gBa4OcQGCuy7SGLO",
+      "erpExternalId": "gBa4OcQGCuy7SGLO",
+      "erpInternalId": "01a1eedf-94c9-7657-8d85-7249a9c18ec7",
+      "erpSyncStatus": "SUCCESS",
+      "erpSyncMessage": "Rillet customer created.",
+      "erpLastSyncDate": [
+        2026,
+        11,
+        18,
+        13,
+        36,
+        33,
+        342006000
+      ]
+    },
+    "entity": {
+      "entityId": "ENT-WNKGYB2",
+      "displayId": "ENT-1",
+      "name": "Test Entity",
+      "prorationScheme": "CALENDAR_DAYS",
+      "prorationMode": "NORMALIZED",
+      "invoiceConfigId": "e7b73dbc-f055-44f4-a170-55d202644da8",
+      "functionalCurrency": "USD"
+    }
+  },
+  "account": {
+    "id": "gBa4OcQGCuy7SGLO",
+    "name": "Acme Test Inc.",
+    "currency": "USD",
+    "isReseller": false,
+    "hasAutomaticPayment": false,
+    "excludeFromBatchOperations": false,
+    "excludeFromDunning": false,
+    "supportedPaymentTypes": [
+      "ACH",
+      "WIRE",
+      "CARD",
+      "CHECK"
+    ],
+    "updatedOn": 1795009336,
+    "entityIds": [
+      "*"
+    ]
+  },
+  "entityId": "INV-000002",
+  "entity": "INVOICE",
+  "customerExternalId": "TENANT-DEV-0001"
+}
