@@ -1,14 +1,15 @@
 #!/usr/bin/env node
 // Builds rillet.yml, the importable YAML of the "Rillet" integration (MVP), from the build sheet (README.md)
-// and the tested code steps in steps/. The step files are embedded unchanged, so the YAML never drifts from `npm test`.
+// and the tested code steps in steps/. The step files are embedded without their comment lines (stripComments; the
+// tests run the same stripped code), so the YAML never drifts from `npm test`.
 //
 //   node integrations/rillet/build-yaml.mjs           print the YAML
 //   node integrations/rillet/build-yaml.mjs --write   write rillet.yml
 //   node integrations/rillet/build-yaml.mjs --check   exit 1 if rillet.yml is stale
 //
 // Shapes and keys: copied from DealHub DEV exports (examples/dealhub-dev/dev-rillet-export.yml for the public
-// component versions, xero-export.yml for dealhub-billy and the scoped Billy connection) and from the rillet
-// component's published surface (components/rillet/published/dev.json). Versions checked live in DEV on 2026-11-17.
+// component shapes, xero-export.yml for dealhub-billy and the scoped Billy connection) and from the rillet
+// component's published surface (components/rillet/published/dev.json). Public versions: the latest in DEV on 2026-11-18.
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -17,12 +18,12 @@ import { stringify } from 'yaml';
 export const OUT_FILE = fileURLToPath(new URL('./rillet.yml', import.meta.url));
 
 const C = {
-  webhook: { isPublic: true, key: 'webhook-triggers', version: 8 },
-  code: { isPublic: true, key: 'code', version: 10 },
+  webhook: { isPublic: true, key: 'webhook-triggers', version: 9 },
+  code: { isPublic: true, key: 'code', version: 11 },
   branch: { isPublic: true, key: 'branch', version: 7 },
-  crossFlow: { isPublic: true, key: 'cross-flow', version: 3 },
+  crossFlow: { isPublic: true, key: 'cross-flow', version: 4 },
   stop: { isPublic: true, key: 'stop-execution', version: 5 },
-  rillet: { isPublic: false, key: 'rillet', version: 5 },
+  rillet: { isPublic: false, key: 'rillet', version: 6 },
   billy: { isPublic: false, key: 'dealhub-billy', version: 5 },
 };
 
@@ -36,15 +37,25 @@ const IGNORE_ERRORS = {
   errorConfig: { delaySeconds: null, errorHandlerType: 'ignore', ignoreFinalError: null, maxAttempts: null, usesExponentialBackoff: null },
 };
 
+/** The code without its whole-line comments and repeated blank lines (the source files keep the comments). */
+export const stripComments = (src) =>
+  src
+    .split('\n')
+    .filter((line) => !/^\s*\/\//.test(line))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .replace(/^\n+/, '');
+
 const step = (component, key, name, inputs, extra = {}) => ({ action: { component, key }, description: '', inputs, name, ...extra });
 const code = (name, file) =>
-  step(C.code, 'runCode', name, { code: value(readFileSync(new URL(`./steps/${file}`, import.meta.url), 'utf8')) });
+  step(C.code, 'runCode', name, { code: value(stripComments(readFileSync(new URL(`./steps/${file}`, import.meta.url), 'utf8'))) });
 const webhookTrigger = (name) =>
   step(C.webhook, 'webhook', name, { body: value(''), contentType: value(''), headers: { type: 'complex', value: [] }, statusCode: value('') }, { isTrigger: true });
-const respond = (name, jsonBody) =>
-  step(C.stop, 'stopExecution', name, { contentType: value('application/json'), headers: { type: 'complex', value: [] }, jsonBody: ref(jsonBody), statusCode: value('200') });
-// "If Condition is Met" with one branch "Yes" (isTrue(found)) and the Else branch.
-const ifFound = (name, foundRef, yesSteps, elseSteps) => ({
+// Stop Execution: the flow's response, or an early return. The router reads `error` in its body as FAILURE.
+const respond = (name, jsonBody, statusCode = '200') =>
+  step(C.stop, 'stopExecution', name, { contentType: value('application/json'), headers: { type: 'complex', value: [] }, jsonBody: ref(jsonBody), statusCode: value(statusCode) });
+// "If Condition is Met" with one branch "Yes" (isTrue(ref)) and the Else branch.
+const ifTrue = (name, foundRef, yesSteps, elseSteps) => ({
   ...step(C.branch, 'branchOnExpression', name, {
     conditions: {
       type: 'complex',
@@ -59,25 +70,40 @@ const flow = (name, description, isSynchronous, steps) => ({
   description, endpointSecurityType: 'customer_optional', isAgentFlow: false, isSynchronous, name, steps,
 });
 
+// Early returns (review 2026-11-18): no customer → 404, invoice already in Rillet → 200, held for approval → 202.
+// No stop step name may contain "account": the router would label the event an account.
 const invoicePosted = flow('Invoice Posted', 'Subskribe Generic Router event: records a posted DealHub invoice in Rillet (revenue recognition only).', false, [
   webhookTrigger('Invoice Posted Trigger'),
   code('Get Invoice Payload', 'get-invoice-payload.cjs'),
-  step(C.crossFlow, 'invokeFlow', 'Sync Account', { data: ref('getInvoicePayload.results.accountFlowInput'), flowName: value('Create Account Rillet') }),
+  step(C.rillet, 'findCustomerByExternalReference', 'Find Customer', {
+    connection: cv('Rillet Connection'),
+    externalReferenceId: ref('getInvoicePayload.results.accountId'),
+    externalReferenceType: cv('External Reference Type'),
+  }),
+  ifTrue('Customer Exists', 'findCustomer.results.found', [], [
+    step(C.crossFlow, 'invokeFlow', 'Sync Account', { data: ref('getInvoicePayload.results.accountFlowInput'), flowName: value('Create Account Rillet') }),
+  ]),
+  code('Get Customer Id', 'get-customer-id.cjs'),
+  ifTrue('Has Customer', 'getCustomerId.results.found', [], [respond('Return Customer Error', 'getCustomerId.results.response', '404')]),
   step(C.rillet, 'findInvoiceByExternalReference', 'Find Invoice', {
     connection: cv('Rillet Connection'),
     externalReferenceId: ref('getInvoicePayload.results.invoiceId'),
     externalReferenceType: value('CUSTOMER_CUSTOM'),
   }),
-  ifFound('Invoice Exists', 'findInvoice.results.found', [], [
+  ifTrue('Invoice Exists', 'findInvoice.results.found', [
+    code('Build Existing Invoice Response', 'build-invoice-response.cjs'),
+    respond('Return Existing Invoice', 'buildExistingInvoiceResponse.results.response'),
+  ], [
     code('Build Invoice', 'build-invoice.cjs'),
     step(C.rillet, 'createInvoice', 'Create Invoice', {
       connection: cv('Rillet Connection'),
-      idempotencyKey: ref('getInvoicePayload.results.idempotencyKey'), // UUID from the invoice id: no second proposal for a held invoice (TARGET §4)
+      idempotencyKey: ref('getInvoicePayload.results.invoiceId'), // rillet v6 sends it as a UUID v5 (TARGET §4)
       invoice: ref('buildInvoice.results'),
     }),
   ]),
   code('Build Invoice Response', 'build-invoice-response.cjs'),
-  respond('Return Invoice Response', 'buildInvoiceResponse.results'),
+  ifTrue('Held For Approval', 'buildInvoiceResponse.results.held', [respond('Return Approval Pending', 'buildInvoiceResponse.results.response', '202')], []),
+  respond('Return Invoice Response', 'buildInvoiceResponse.results.response'),
 ]);
 
 const createAccount = flow('Create Account Rillet', 'Finds or creates the Rillet customer for a DealHub account. Invoked by Invoice Posted.', true, [
@@ -88,11 +114,12 @@ const createAccount = flow('Create Account Rillet', 'Finds or creates the Rillet
     externalReferenceId: ref('getAccountInput.results.accountId'),
     externalReferenceType: cv('External Reference Type'),
   }),
-  ifFound('Customer Exists', 'findCustomer.results.found', [], [
+  ifTrue('Customer Exists', 'findCustomer.results.found', [], [
     code('Build Customer', 'build-customer.cjs'),
     step(C.rillet, 'createCustomer', 'Create Customer', { connection: cv('Rillet Connection'), customer: ref('buildCustomer.results') }),
   ]),
   code('Build Account Response', 'build-account-response.cjs'),
+  ifTrue('Has Customer', 'buildAccountResponse.results.found', [], [respond('Return Customer Error', 'buildAccountResponse.results.response', '404')]),
   callback('Send Account Callback', {
     customerExternalId: ref('getAccountInput.results.customerExternalId'),
     entity: value('ACCOUNT'),

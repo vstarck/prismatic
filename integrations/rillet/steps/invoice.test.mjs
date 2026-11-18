@@ -4,6 +4,7 @@ import { fixture, loadStep, run } from './_harness.mjs';
 
 const getInvoicePayload = loadStep('get-invoice-payload.cjs');
 const buildInvoice = loadStep('build-invoice.cjs');
+const getCustomerId = loadStep('get-customer-id.cjs');
 const buildInvoiceResponse = loadStep('build-invoice-response.cjs');
 
 const trigger = (data) => ({ invoicePostedTrigger: { results: { body: { data } } } });
@@ -13,6 +14,7 @@ const payload = async (change = (b) => b) =>
 test('getInvoicePayload builds the account flow input', async () => {
   const p = await payload();
   assert.equal(p.invoiceId, 'INV-ID-0001');
+  assert.equal(p.accountId, 'ACCT-0001');
   assert.equal(p.customerExternalId, 'TENANT-0001');
   assert.equal(p.invoice.invoiceNumber, 'INV-1001');
   assert.equal(p.charges['CHRG-1'], 'Enterprise Plan');
@@ -23,21 +25,9 @@ test('getInvoicePayload builds the account flow input', async () => {
   assert.equal(p.accountFlowInput.account.name, 'Acme Test Inc.');
 });
 
-// Rillet's idempotency_key must be a UUID (400 "Invalid UUID string: INV-ID-1", designer run 3, 2026-11-17).
-const UUID_V5 = /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-
-test('uuidV5 matches the RFC 4122 test vector', () => {
-  assert.equal(getInvoicePayload.uuidV5('www.example.com', '6ba7b810-9dad-11d1-80b4-00c04fd430c8'), '2ed6657d-e927-568b-95e1-2665a8aea6a2');
-});
-
-test('getInvoicePayload derives a stable UUID idempotency key from the invoice id', async () => {
-  const a = await payload();
-  const again = await payload();
-  const other = await payload((b) => ({ ...b, entityId: 'INV-ID-0002' }));
-  assert.match(a.idempotencyKey, UUID_V5);
-  assert.equal(a.idempotencyKey, again.idempotencyKey);
-  assert.notEqual(a.idempotencyKey, other.idempotencyKey);
-  assert.equal(a.idempotencyKey, getInvoicePayload.uuidV5('INV-ID-0001', '73619983-8d91-407e-a934-1e43713d6253'));
+// Create Invoice (rillet v6) turns the invoice id into the UUID Rillet requires.
+test('getInvoicePayload leaves the idempotency key to Create Invoice', async () => {
+  assert.equal('idempotencyKey' in (await payload()), false);
 });
 
 test('getInvoicePayload fails without an invoice', async () => {
@@ -50,10 +40,10 @@ test('getInvoicePayload fails without an invoice', async () => {
   );
 });
 
-const build = async ({ change, syncAccount = { id: 'CUS-1', tranId: 'ACCT-0001' } } = {}) =>
+const build = async ({ change, customerId = 'CUS-1' } = {}) =>
   run(buildInvoice, {
     getInvoicePayload: { results: await payload(change) },
-    syncAccount: { results: syncAccount },
+    getCustomerId: { results: { found: true, customerId } },
   });
 
 test('buildInvoice maps the fixture', async () => {
@@ -135,22 +125,46 @@ test('buildInvoice rounds float noise in USD', async () => {
   assert.equal(body.items[1].total_amount.amount, '0.30');
 });
 
-// The shape Invoke Flow returns is UNVERIFIED (plan Review Focus 4).
-test('buildInvoice reads the customer id from a wrapped invoke result', async () => {
-  const body = await build({ syncAccount: { data: { id: 'CUS-1', tranId: 'ACCT-0001' } } });
-  assert.equal(body.customer_id, 'CUS-1');
+const customerFrom = async (findCustomer, syncAccount) =>
+  run(getCustomerId, {
+    getInvoicePayload: { results: await payload() },
+    findCustomer: { results: findCustomer },
+    ...(syncAccount === undefined ? {} : { syncAccount: { results: syncAccount } }),
+  });
+
+test('getCustomerId uses the found customer', async () => {
+  const result = await customerFrom({ found: true, customer: { id: 'CUS-1' } });
+  assert.deepEqual(result, { found: true, customerId: 'CUS-1' });
+});
+
+// Invoke Flow returns the account flow's Stop Execution body as is (designer run 3, 2026-11-17).
+test('getCustomerId uses the customer the account flow returned', async () => {
+  const result = await customerFrom({ found: false, customer: null }, { id: 'CUS-1', tranId: 'ACCT-0001' });
+  assert.deepEqual(result, { found: true, customerId: 'CUS-1' });
+});
+
+test('getCustomerId returns an early-return error when there is no customer', async () => {
+  for (const sync of [undefined, null, {}, { error: 'CUSTOMER_CREATE_FAILED: no Rillet customer for account ACCT-0001.' }]) {
+    const result = await customerFrom({ found: false, customer: null }, sync);
+    assert.equal(result.found, false);
+    assert.match(result.response.error, /^CUSTOMER_NOT_FOUND_IN_ERP: .*INV-1001/);
+  }
+});
+
+test('getCustomerId keeps the account flow error in its message', async () => {
+  const result = await customerFrom({ found: false, customer: null }, { error: 'CUSTOMER_CREATE_FAILED: boom' });
+  assert.match(result.response.error, /CUSTOMER_CREATE_FAILED: boom/);
 });
 
 test('buildInvoice fails without a customer id', async () => {
-  await assert.rejects(build({ syncAccount: {} }), /^Error: CUSTOMER_NOT_FOUND_IN_ERP:/);
-  await assert.rejects(build({ syncAccount: null }), /^Error: CUSTOMER_NOT_FOUND_IN_ERP:/);
+  await assert.rejects(build({ customerId: null }), /^Error: CUSTOMER_NOT_FOUND_IN_ERP:/);
 });
 
 test('buildInvoice fails on an empty config var', async () => {
   await assert.rejects(
     run(
       buildInvoice,
-      { getInvoicePayload: { results: await payload() }, syncAccount: { results: { id: 'CUS-1' } } },
+      { getInvoicePayload: { results: await payload() }, getCustomerId: { results: { found: true, customerId: 'CUS-1' } } },
       { 'Rillet Subsidiary Id': ' ', 'Rillet Product Id': 'PROD-1' },
     ),
     /^Error: MAPPING_INCOMPLETE:.*Rillet Subsidiary Id/,
@@ -166,19 +180,22 @@ const respond = async (found, created) =>
 
 test('buildInvoiceResponse uses the found invoice', async () => {
   const result = await respond({ found: true, invoice: { id: 'RIN-1' } });
-  assert.deepEqual(result, { id: 'RIN-1', tranId: 'INV-1001' });
+  assert.deepEqual(result, { held: false, response: { id: 'RIN-1', tranId: 'INV-1001' } });
 });
 
 test('buildInvoiceResponse uses the created invoice', async () => {
   const result = await respond({ found: false, invoice: null }, { held: false, invoice: { id: 'RIN-1' } });
-  assert.deepEqual(result, { id: 'RIN-1', tranId: 'INV-1001' });
+  assert.deepEqual(result, { held: false, response: { id: 'RIN-1', tranId: 'INV-1001' } });
 });
 
-test('buildInvoiceResponse refuses a held invoice', async () => {
-  await assert.rejects(
-    respond({ found: false, invoice: null }, { held: true, proposal: { invoice_id: 'RIN-1', status: 'PENDING' } }),
-    /^Error: INVOICE_PENDING_APPROVAL_IN_ERP:/,
+// A held invoice is not an invoice yet: an early return with an error, never SUCCESS.
+test('buildInvoiceResponse returns an early-return error for a held invoice', async () => {
+  const result = await respond(
+    { found: false, invoice: null },
+    { held: true, proposal: { invoice_id: 'RIN-1', status: 'PENDING' } },
   );
+  assert.equal(result.held, true);
+  assert.match(result.response.error, /^INVOICE_PENDING_APPROVAL_IN_ERP: .*INV-1001/);
 });
 
 test('buildInvoiceResponse fails when there is no invoice id', async () => {

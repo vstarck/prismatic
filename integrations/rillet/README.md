@@ -7,20 +7,20 @@ The DealHub Subskribe → Rillet integration. Arc 0005. What and why: `TARGET.md
 |---|---|
 | Name / category | "Rillet" / "Accounting & Finance" |
 | Org / stack | "DealHub - EU - Dev", `https://app.eu-west-2.prismatic.io` |
-| Component | `rillet` v5 (private, `external/prismatic/components/rillet`) |
+| Component | `rillet` v6 (private, `external/prismatic/components/rillet`) |
 | Endpoint configuration | **Instance and Flow Specific** (`flow_specific`): the router looks up each flow's own URL |
 | Flow security | **Secured by Customer (optional)** on every flow, as in Xero: the router posts with no `Api-Key` header and ignores errors, so a secured flow would fail silently (TARGET Q14) |
 | Integration ID | `SW50ZWdyYXRpb246NjA0MDQ5YTItMTMzYS00ZmU1LThiYjEtOWVmNDQ4YWUwNzA3` (imported from `rillet.yml`, 2026-11-17) |
-| Status | MVP (happy paths, fixed mapping). **Mocked runs 1–5 pass in DEV (2026-11-17)**; Billy callbacks untested (no connection on the test customer). Importable YAML: `rillet.yml`. Export: `rillet-export.yml` (right after the import: parses identical to `rillet.yml`, only line folding differs) |
+| Status | MVP (happy paths, fixed mapping). **Mocked runs 1–5 pass in DEV (2026-11-17)**; restructured after the review (2026-11-18), to re-import and re-run; Billy callbacks untested (no connection on the test customer). Importable YAML: `rillet.yml`. Export: `rillet-export.yml` (right after the import: parses identical to `rillet.yml`, only line folding differs) |
 
 **Import:** `rillet.yml` is generated from this page and `steps/` by `node integrations/rillet/build-yaml.mjs --write`
 (never edit it by hand; `npm test` fails when it is stale). `prism integrations validate-yaml` passes on it (DEV,
 2026-11-17). Import it in the UI (YAML importer, as a **new** integration) or with `prism integrations import --path`.
-It pins `rillet` v5, `dealhub-billy` v5 and the org's scoped Billy connection (id copied from the Xero export), so it
+It pins `rillet` v6, `dealhub-billy` v5, the latest public components (code 11, webhook-triggers 9, cross-flow 4, branch 7, stop-execution 5) and the org's scoped Billy connection (id copied from the Xero export), so it
 imports into DealHub DEV only.
 
-**Build sheet:** the tables below are what `rillet.yml` contains, and the manual fallback. Code steps: paste the whole file
-from `steps/`, unchanged (the files are the source of truth, tested with `npm test`). Step **names** must be exactly as
+**Build sheet:** the tables below are what `rillet.yml` contains, and the manual fallback. Code steps: the file from `steps/`
+without its comment lines (`stripComments` in `build-yaml.mjs`; the tests run that same stripped code). Step **names** must be exactly as
 written: they set the step ids the code reads (`Get Account Input` → `getAccountInput`).
 
 ## Config vars (page "Configuration")
@@ -46,24 +46,40 @@ Webhook trigger, **Response type: Synchronous** (Invoice Posted reads its result
 | 4.Else.1 | Build Customer | code | `steps/build-customer.cjs` |
 | 4.Else.2 | Create Customer | rillet → Create Customer | `connection` = cv Rillet Connection · `customer` = ref `buildCustomer.results` |
 | 5 | Build Account Response | code | `steps/build-account-response.cjs` |
-| 6 | Send Account Callback | dealhub-billy → Dealhub Callback | `connectionInput` = cv Dealhub Billy Connection · `customerExternalId` = ref `getAccountInput.results.customerExternalId` · `entity` = `ACCOUNT` · `entityId` = ref `getAccountInput.results.accountId` · `entityData` = ref `buildAccountResponse.results.callback` · `debugInput` = `false`. **Step error handling: ignore** |
-| 7 | Return Account Response | stop-execution → Stop Execution | `statusCode` `200` · `contentType` `application/json` · `jsonBody` = ref `buildAccountResponse.results.response` |
+| 6 | Has Customer | branch → If Condition is Met | branch "Yes": `isTrue(ref buildAccountResponse.results.found)`; else branch "Else" |
+| 6.Else.1 | Return Customer Error | stop-execution → Stop Execution | `statusCode` `404` · `jsonBody` = ref `buildAccountResponse.results.response` (`{ error }`): early return |
+| 7 | Send Account Callback | dealhub-billy → Dealhub Callback | `connectionInput` = cv Dealhub Billy Connection · `customerExternalId` = ref `getAccountInput.results.customerExternalId` · `entity` = `ACCOUNT` · `entityId` = ref `getAccountInput.results.accountId` · `entityData` = ref `buildAccountResponse.results.callback` · `debugInput` = `false`. **Step error handling: ignore** |
+| 8 | Return Account Response | stop-execution → Stop Execution | `statusCode` `200` · `contentType` `application/json` · `jsonBody` = ref `buildAccountResponse.results.response` |
 
 ## Flow "Invoice Posted"
 
 Webhook trigger, asynchronous (the router reads the last step's result itself). Name must stay "Invoice Posted" (= `EventType`).
+Early returns (review 2026-11-18): a Stop Execution per case; the router reads `error` in the last step's body as FAILURE
+and ignores the status code. No stop step name may contain "account" (the router would label the event an account).
 
 | # | Step name | Component → action | Inputs |
 |---|---|---|---|
 | 1 | Invoice Posted Trigger | webhook-triggers → Universal Webhook | defaults |
 | 2 | Get Invoice Payload | code | `steps/get-invoice-payload.cjs` |
-| 3 | Sync Account | cross-flow → Invoke Flow | `flowName` = `Create Account Rillet` · `data` = ref `getInvoicePayload.results.accountFlowInput` |
-| 4 | Find Invoice | rillet → Find Invoice by External Reference | `connection` = cv Rillet Connection · `externalReferenceType` = `CUSTOMER_CUSTOM` · `externalReferenceId` = ref `getInvoicePayload.results.invoiceId` |
-| 5 | Invoice Exists | branch → If Condition is Met | branch "Yes": `isTrue(ref findInvoice.results.found)`; else branch "Else" |
-| 5.Else.1 | Build Invoice | code | `steps/build-invoice.cjs` |
-| 5.Else.2 | Create Invoice | rillet → Create Invoice | `connection` = cv Rillet Connection · `invoice` = ref `buildInvoice.results` · `idempotencyKey` = ref `getInvoicePayload.results.idempotencyKey`: a UUID v5 derived from the DealHub invoice id (Rillet requires a UUID). TARGET §4, maintainer 2026-11-17: Find Invoice can't see proposals, so this stops a re-sent event for a held invoice from creating a second one |
-| 6 | Build Invoice Response | code | `steps/build-invoice-response.cjs` |
-| 7 | Return Invoice Response | stop-execution → Stop Execution | `statusCode` `200` · `contentType` `application/json` · `jsonBody` = ref `buildInvoiceResponse.results` |
+| 3 | Find Customer | rillet → Find Customer by External Reference | `connection` = cv Rillet Connection · `externalReferenceType` = cv External Reference Type · `externalReferenceId` = ref `getInvoicePayload.results.accountId` |
+| 4 | Customer Exists | branch → If Condition is Met | branch "Yes": `isTrue(ref findCustomer.results.found)`; else branch "Else" |
+| 4.Else.1 | Sync Account | cross-flow → Invoke Flow | `flowName` = `Create Account Rillet` · `data` = ref `getInvoicePayload.results.accountFlowInput` |
+| 5 | Get Customer Id | code | `steps/get-customer-id.cjs` |
+| 6 | Has Customer | branch → If Condition is Met | branch "Yes": `isTrue(ref getCustomerId.results.found)`; else branch "Else" |
+| 6.Else.1 | Return Customer Error | stop-execution → Stop Execution | `statusCode` `404` · `jsonBody` = ref `getCustomerId.results.response` (`{ error: "CUSTOMER_NOT_FOUND_IN_ERP: …" }`) |
+| 7 | Find Invoice | rillet → Find Invoice by External Reference | `connection` = cv Rillet Connection · `externalReferenceType` = `CUSTOMER_CUSTOM` · `externalReferenceId` = ref `getInvoicePayload.results.invoiceId` |
+| 8 | Invoice Exists | branch → If Condition is Met | branch "Yes": `isTrue(ref findInvoice.results.found)`; else branch "Else" |
+| 8.Yes.1 | Build Existing Invoice Response | code | `steps/build-invoice-response.cjs` |
+| 8.Yes.2 | Return Existing Invoice | stop-execution → Stop Execution | `statusCode` `200` · `jsonBody` = ref `buildExistingInvoiceResponse.results.response` (`{ id, tranId }`) |
+| 8.Else.1 | Build Invoice | code | `steps/build-invoice.cjs` |
+| 8.Else.2 | Create Invoice | rillet → Create Invoice | `connection` = cv Rillet Connection · `invoice` = ref `buildInvoice.results` · `idempotencyKey` = ref `getInvoicePayload.results.invoiceId`: rillet v6 sends it as a UUID v5 (Rillet requires a UUID). TARGET §4, maintainer 2026-11-17: Find Invoice can't see proposals, so this stops a re-sent event for a held invoice from creating a second one |
+| 9 | Build Invoice Response | code | `steps/build-invoice-response.cjs` |
+| 10 | Held For Approval | branch → If Condition is Met | branch "Yes": `isTrue(ref buildInvoiceResponse.results.held)`; else branch "Else" |
+| 10.Yes.1 | Return Approval Pending | stop-execution → Stop Execution | `statusCode` `202` · `jsonBody` = ref `buildInvoiceResponse.results.response` (`{ error: "INVOICE_PENDING_APPROVAL_IN_ERP: …" }`) |
+| 11 | Return Invoice Response | stop-execution → Stop Execution | `statusCode` `200` · `contentType` `application/json` · `jsonBody` = ref `buildInvoiceResponse.results.response` |
+
+Validation errors in code steps (`MAPPING_INCOMPLETE`) and Rillet errors from the component still throw: the router
+reports those as FAILURE too.
 
 ## Flow "Dealhub Callback"
 
@@ -99,8 +115,10 @@ jq --arg n "$N" '.dataPayload as $p | {id: "ACCT-\($n)", encodedId: "ACCT-\($n)"
 Dealhub Callback: the body the router posts:
 `{"payload": {"customerExternalId": "TENANT-0001", "status": "SUCCESS", "internalId": "<Rillet invoice id>", "externalId": "INV-TEST-1"}, "entityId": "INV-ID-1", "entity": "INVOICE", "flowName": "Invoice Posted", "status": "SUCCESS", "entityType": "invoice"}`
 
-To check after each run: Create Account returns `{ id, tranId: "ACCT-N" }`; Invoice Posted returns `{ id, tranId: "INV-TEST-N" }`,
-and `syncAccount.results` is plain `{ id, tranId }` (observed, run 3, 2026-11-17; not wrapped in `data`).
+To check after each run: Create Account returns `{ id, tranId: "ACCT-N" }`; Invoice Posted returns `{ id, tranId: "INV-TEST-N" }`
+(from "Return Invoice Response", or "Return Existing Invoice" on a re-sent tag), and `syncAccount.results` is plain
+`{ id, tranId }` (observed, run 3, 2026-11-17; not wrapped in `data`). Since 2026-11-18 Invoice Posted runs "Sync Account"
+only when "Find Customer" finds nothing.
 
 ## Hand-off to DealHub (end-to-end test)
 

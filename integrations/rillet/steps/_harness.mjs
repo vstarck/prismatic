@@ -1,9 +1,9 @@
 // Test helpers for the code-step files in this folder (not pasted into Prismatic).
 // A step file is `module.exports = async ({ logger, configVars }, stepResults) => ({ data })`.
 import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-
-const require = createRequire(import.meta.url);
+import Module from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { stripComments } from '../build-yaml.mjs';
 
 export const CONFIG_VARS = {
   'External Reference Type': 'dealhub',
@@ -13,8 +13,15 @@ export const CONFIG_VARS = {
 
 const silent = { info() {}, warn() {}, error() {}, debug() {} };
 
-/** Loads a step file (CommonJS), relative to this folder. */
-export const loadStep = (relPath) => require(`./${relPath}`);
+/** Loads a step file (CommonJS), relative to this folder, without its comments: the code rillet.yml ships. */
+export const loadStep = (relPath) => {
+  const file = fileURLToPath(new URL(`./${relPath}`, import.meta.url));
+  const step = new Module(file);
+  step.filename = file;
+  step.paths = Module._nodeModulePaths(file);
+  step._compile(stripComments(readFileSync(file, 'utf8')), file);
+  return step.exports;
+};
 
 /** A deep copy of `../fixtures/<name>.json`, so tests can change it freely. */
 export const fixture = (name) =>

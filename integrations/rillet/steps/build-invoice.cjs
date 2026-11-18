@@ -1,4 +1,4 @@
-// Code step "Build Invoice" (flow "Invoice Posted"). Paste this whole file into the code step.
+// Code step "Build Invoice" (flow "Invoice Posted").
 // Maps the Subskribe invoice into Rillet's POST /invoices body, recorded as issued by another system
 // (scope REVENUE_RECOGNITION_ONLY). Fixed mapping (MVP, option A): one subsidiary and one product from config vars.
 // "Create Invoice" sends what this step returns.
@@ -8,21 +8,17 @@
 //   Rounding to the nearest UTC midnight gives the tenant's date for any offset within ±12 h. Period ends are exclusive
 //   in Subskribe and inclusive in Rillet, so one day is taken off (never before the start). UNVERIFIED on real tenants.
 
-const PAYLOAD_STEP = "getInvoicePayload";
-const ACCOUNT_STEP = "syncAccount"; // Invoke Flow → "Create Account Rillet"
 const REFERENCE_TYPE = "CUSTOMER_CUSTOM";
 const DAY = 86400;
 
 module.exports = async ({ logger, configVars }, stepResults) => {
-  const payload = stepResults[PAYLOAD_STEP] && stepResults[PAYLOAD_STEP].results;
-  assert(payload && payload.invoice, `MAPPING_INCOMPLETE: no invoice in step "${PAYLOAD_STEP}".`);
-  const { invoice, invoiceId, charges } = payload;
+  const { invoice, invoiceId, charges } = stepResults.getInvoicePayload.results;
   const number = invoice.invoiceNumber;
   const currency = invoice.currency;
   assert(number, "MAPPING_INCOMPLETE: the invoice has no invoiceNumber.");
   assert(currency, `MAPPING_INCOMPLETE: invoice ${number} has no currency.`);
 
-  const customerId = customerIdFrom(stepResults[ACCOUNT_STEP] && stepResults[ACCOUNT_STEP].results);
+  const customerId = stepResults.getCustomerId.results.customerId;
   assert(customerId, `CUSTOMER_NOT_FOUND_IN_ERP: no Rillet customer came back for invoice ${number}.`);
   const subsidiaryId = configVar(configVars, "Rillet Subsidiary Id");
   const productId = configVar(configVars, "Rillet Product Id");
@@ -63,13 +59,6 @@ module.exports = async ({ logger, configVars }, stepResults) => {
   logger.info(`Mapped invoice ${number}: ${items.length} line(s), ${currency}`);
   return { data: body };
 };
-
-// The account flow's Stop Execution body is { id, tranId }. Whether Invoke Flow returns it as is or wrapped in
-// `data` is UNVERIFIED, so both are read.
-function customerIdFrom(results) {
-  if (!results || typeof results !== "object") return null;
-  return results.id || (results.data && results.data.id) || null;
-}
 
 function configVar(configVars, name) {
   const value = String(configVars[name] || "").trim();

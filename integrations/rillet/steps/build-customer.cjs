@@ -1,14 +1,11 @@
-// Code step "Build Customer" (flow "Create Account Rillet"). Paste this whole file into the code step.
+// Code step "Build Customer" (flow "Create Account Rillet").
 // Maps the account from "Get Account Input" into Rillet's POST /customers body. Fixed mapping (MVP, option A):
 // name, the DealHub account id as external reference, the billing contact's address and email.
 // Rillet's own invoice and reminder emails are switched off: DealHub owns invoicing (maintainer, 2026-11-17).
 // "Create Customer" sends what this step returns.
 
-const INPUT_STEP = "getAccountInput";
-
 module.exports = async ({ logger, configVars }, stepResults) => {
-  const input = stepResults[INPUT_STEP] && stepResults[INPUT_STEP].results;
-  assert(input && input.accountId, `MAPPING_INCOMPLETE: no account in step "${INPUT_STEP}".`);
+  const input = stepResults.getAccountInput.results;
   assert(input.name, `MAPPING_INCOMPLETE: account ${input.accountId} has no name. Rillet requires one.`);
 
   const referenceType = String(configVars["External Reference Type"] || "").trim();

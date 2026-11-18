@@ -99,6 +99,7 @@ const responseFrom = async (found, created) =>
 
 test('buildAccountResponse uses the found customer', async () => {
   const result = await responseFrom({ found: true, customer: { id: 'CUS-1' } });
+  assert.equal(result.found, true);
   assert.deepEqual(result.response, { id: 'CUS-1', tranId: 'ACCT-0001' });
   assert.deepEqual(result.callback, {
     customerExternalId: 'TENANT-0001',
@@ -111,11 +112,14 @@ test('buildAccountResponse uses the found customer', async () => {
 
 test('buildAccountResponse uses the created customer', async () => {
   const result = await responseFrom({ found: false, customer: null }, { id: 'CUS-1' });
+  assert.equal(result.found, true);
   assert.deepEqual(result.response, { id: 'CUS-1', tranId: 'ACCT-0001' });
   assert.equal(result.callback.status, 'SUCCESS');
   assert.equal(result.callback.message, 'Rillet customer created.');
 });
 
-test('buildAccountResponse fails when there is no customer id', async () => {
-  await assert.rejects(responseFrom({ found: false, customer: null }), /^Error: CUSTOMER_CREATE_FAILED:/);
+test('buildAccountResponse returns an early-return error when there is no customer id', async () => {
+  const result = await responseFrom({ found: false, customer: null });
+  assert.equal(result.found, false);
+  assert.match(result.response.error, /^CUSTOMER_CREATE_FAILED: .*ACCT-0001/);
 });

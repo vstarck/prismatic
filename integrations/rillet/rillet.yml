@@ -26,10 +26,10 @@ flows:
     name: Invoice Posted
     steps:
       - action:
-          component: &a3
+          component: &a5
             isPublic: true
             key: webhook-triggers
-            version: 8
+            version: 9
           key: webhook
         description: ""
         inputs:
@@ -51,31 +51,16 @@ flows:
           component: &a1
             isPublic: true
             key: code
-            version: 10
+            version: 11
           key: runCode
         description: ""
         inputs:
           code:
             type: value
             value: |
-              // Code step "Get Invoice Payload" (flow "Invoice Posted"). Paste this whole file into the code step.
-              // Reads the body the Subskribe Generic Router posts: { dataPayload, account, entityId, entity, customerExternalId }
-              // (dataPayload = Subskribe's Payload: invoice, account, entity, plans, …). Returns:
-              // - invoiceId (the DealHub invoice id, router `entityId`), customerExternalId, invoice;
-              // - idempotencyKey: a UUID derived from invoiceId (Rillet's idempotency_key must be a UUID; same invoice, same key);
-              // - charges: { chargeId: display name } from dataPayload.plans, for the line descriptions;
-              // - accountFlowInput: the body for Invoke Flow → "Create Account Rillet" (same shape Xero sends its account flow).
-
-              const crypto = require("crypto");
-
-              const TRIGGER_STEP = "invoicePostedTrigger";
-              // Fixed namespace for idempotency keys. Never change it: re-sent events must get the same key as the first one.
-              const IDEMPOTENCY_NAMESPACE = "73619983-8d91-407e-a934-1e43713d6253";
-
               module.exports = async ({ logger, configVars }, stepResults) => {
-                const trigger = stepResults[TRIGGER_STEP] && stepResults[TRIGGER_STEP].results;
-                const data = trigger && trigger.body && trigger.body.data;
-                assert(data && typeof data === "object", `MAPPING_INCOMPLETE: no body data in step "${TRIGGER_STEP}".`);
+                const data = stepResults.invoicePostedTrigger.results.body.data;
+                assert(data && typeof data === "object", "MAPPING_INCOMPLETE: the event has no body.");
 
                 const dataPayload = data.dataPayload || {};
                 const invoice = dataPayload.invoice;
@@ -94,7 +79,7 @@ flows:
                 return {
                   data: {
                     invoiceId: data.entityId,
-                    idempotencyKey: uuidV5(String(data.entityId), IDEMPOTENCY_NAMESPACE),
+                    accountId: account.id,
                     customerExternalId: data.customerExternalId || null,
                     invoice,
                     charges,
@@ -110,45 +95,138 @@ flows:
                 };
               };
 
-              // Name-based UUID, version 5 (RFC 4122 §4.3): SHA-1 of namespace + name, with the version and variant bits set.
-              function uuidV5(name, namespace) {
-                const hash = crypto
-                  .createHash("sha1")
-                  .update(Buffer.from(namespace.replace(/-/g, ""), "hex"))
-                  .update(name, "utf8")
-                  .digest();
-                hash[6] = (hash[6] & 0x0f) | 0x50;
-                hash[8] = (hash[8] & 0x3f) | 0x80;
-                const hex = hash.subarray(0, 16).toString("hex");
-                return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-              }
-              module.exports.uuidV5 = uuidV5; // for the tests; Prismatic only calls module.exports
-
-              // Throws with `message` when `condition` is falsy. The message becomes the HTTP 400 body of a synchronous flow.
               function assert(condition, message) {
                 if (!condition) throw new Error(message);
               }
         name: Get Invoice Payload
       - action:
-          component: &a6
-            isPublic: true
-            key: cross-flow
-            version: 3
-          key: invokeFlow
-        description: ""
-        inputs:
-          data:
-            type: reference
-            value: getInvoicePayload.results.accountFlowInput
-          flowName:
-            type: value
-            value: Create Account Rillet
-        name: Sync Account
-      - action:
-          component: &a2
+          component: &a3
             isPublic: false
             key: rillet
-            version: 5
+            version: 6
+          key: findCustomerByExternalReference
+        description: ""
+        inputs:
+          connection:
+            type: configVar
+            value: Rillet Connection
+          externalReferenceId:
+            type: reference
+            value: getInvoicePayload.results.accountId
+          externalReferenceType:
+            type: configVar
+            value: External Reference Type
+        name: Find Customer
+      - action:
+          component: &a2
+            isPublic: true
+            key: branch
+            version: 7
+          key: branchOnExpression
+        branches:
+          - name: "Yes"
+            steps: []
+          - name: Else
+            steps:
+              - action:
+                  component: &a6
+                    isPublic: true
+                    key: cross-flow
+                    version: 4
+                  key: invokeFlow
+                description: ""
+                inputs:
+                  data:
+                    type: reference
+                    value: getInvoicePayload.results.accountFlowInput
+                  flowName:
+                    type: value
+                    value: Create Account Rillet
+                name: Sync Account
+        description: ""
+        inputs:
+          conditions:
+            type: complex
+            value:
+              - name: "Yes"
+                type: complex
+                value:
+                  - and
+                  - - isTrue
+                    - name: ""
+                      type: reference
+                      value: findCustomer.results.found
+        name: Customer Exists
+      - action:
+          component: *a1
+          key: runCode
+        description: ""
+        inputs:
+          code:
+            type: value
+            value: |
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                const number = stepResults.getInvoicePayload.results.invoice.invoiceNumber;
+                const found = stepResults.findCustomer.results;
+                const synced = stepResults.syncAccount && stepResults.syncAccount.results;
+
+                const customerId = found && found.found ? found.customer.id : synced && synced.id;
+                if (customerId) return { data: { found: true, customerId } };
+
+                const reason = synced && synced.error ? ` ${synced.error}` : "";
+                return {
+                  data: {
+                    found: false,
+                    response: { error: `CUSTOMER_NOT_FOUND_IN_ERP: no Rillet customer for invoice ${number}.${reason}` },
+                  },
+                };
+              };
+        name: Get Customer Id
+      - action:
+          component: *a2
+          key: branchOnExpression
+        branches:
+          - name: "Yes"
+            steps: []
+          - name: Else
+            steps:
+              - action:
+                  component: &a4
+                    isPublic: true
+                    key: stop-execution
+                    version: 5
+                  key: stopExecution
+                description: ""
+                inputs:
+                  contentType:
+                    type: value
+                    value: application/json
+                  headers:
+                    type: complex
+                    value: []
+                  jsonBody:
+                    type: reference
+                    value: getCustomerId.results.response
+                  statusCode:
+                    type: value
+                    value: "404"
+                name: Return Customer Error
+        description: ""
+        inputs:
+          conditions:
+            type: complex
+            value:
+              - name: "Yes"
+                type: complex
+                value:
+                  - and
+                  - - isTrue
+                    - name: ""
+                      type: reference
+                      value: getCustomerId.results.found
+        name: Has Customer
+      - action:
+          component: *a3
           key: findInvoiceByExternalReference
         description: ""
         inputs:
@@ -163,14 +241,58 @@ flows:
             value: CUSTOMER_CUSTOM
         name: Find Invoice
       - action:
-          component: &a4
-            isPublic: true
-            key: branch
-            version: 7
+          component: *a2
           key: branchOnExpression
         branches:
           - name: "Yes"
-            steps: []
+            steps:
+              - action:
+                  component: *a1
+                  key: runCode
+                description: ""
+                inputs:
+                  code:
+                    type: value
+                    value: |
+                      module.exports = async ({ logger, configVars }, stepResults) => {
+                        const number = stepResults.getInvoicePayload.results.invoice.invoiceNumber;
+                        const found = stepResults.findInvoice.results;
+                        const created = stepResults.createInvoice && stepResults.createInvoice.results;
+
+                        if (!(found && found.found) && created && created.held) {
+                          const error = `INVOICE_PENDING_APPROVAL_IN_ERP: invoice ${number} waits for approval in Rillet.`;
+                          return { data: { held: true, response: { error } } };
+                        }
+                        const invoice = found && found.found ? found.invoice : created && created.invoice;
+                        const id = invoice && invoice.id;
+                        assert(id, `INVOICE_CREATE_FAILED: no Rillet invoice for invoice ${number}.`);
+
+                        logger.info(`Invoice ${number}: ${found && found.found ? "found" : "created"} in Rillet (${id})`);
+                        return { data: { held: false, response: { id, tranId: number } } };
+                      };
+
+                      function assert(condition, message) {
+                        if (!condition) throw new Error(message);
+                      }
+                name: Build Existing Invoice Response
+              - action:
+                  component: *a4
+                  key: stopExecution
+                description: ""
+                inputs:
+                  contentType:
+                    type: value
+                    value: application/json
+                  headers:
+                    type: complex
+                    value: []
+                  jsonBody:
+                    type: reference
+                    value: buildExistingInvoiceResponse.results.response
+                  statusCode:
+                    type: value
+                    value: "200"
+                name: Return Existing Invoice
           - name: Else
             steps:
               - action:
@@ -181,31 +303,17 @@ flows:
                   code:
                     type: value
                     value: |
-                      // Code step "Build Invoice" (flow "Invoice Posted"). Paste this whole file into the code step.
-                      // Maps the Subskribe invoice into Rillet's POST /invoices body, recorded as issued by another system
-                      // (scope REVENUE_RECOGNITION_ONLY). Fixed mapping (MVP, option A): one subsidiary and one product from config vars.
-                      // "Create Invoice" sends what this step returns.
-                      // - References: exactly one CUSTOMER_CUSTOM per invoice and per line; Rillet rejects other types here (ADR 0009).
-                      // - Tax: on the lines only. Rillet sums them; an invoice-level tax_amount as well counts it twice.
-                      // - Dates: Subskribe sends Unix seconds at the tenant's local midnight (sample: 08:00 or 07:00 UTC for US Pacific).
-                      //   Rounding to the nearest UTC midnight gives the tenant's date for any offset within ±12 h. Period ends are exclusive
-                      //   in Subskribe and inclusive in Rillet, so one day is taken off (never before the start). UNVERIFIED on real tenants.
-
-                      const PAYLOAD_STEP = "getInvoicePayload";
-                      const ACCOUNT_STEP = "syncAccount"; // Invoke Flow → "Create Account Rillet"
                       const REFERENCE_TYPE = "CUSTOMER_CUSTOM";
                       const DAY = 86400;
 
                       module.exports = async ({ logger, configVars }, stepResults) => {
-                        const payload = stepResults[PAYLOAD_STEP] && stepResults[PAYLOAD_STEP].results;
-                        assert(payload && payload.invoice, `MAPPING_INCOMPLETE: no invoice in step "${PAYLOAD_STEP}".`);
-                        const { invoice, invoiceId, charges } = payload;
+                        const { invoice, invoiceId, charges } = stepResults.getInvoicePayload.results;
                         const number = invoice.invoiceNumber;
                         const currency = invoice.currency;
                         assert(number, "MAPPING_INCOMPLETE: the invoice has no invoiceNumber.");
                         assert(currency, `MAPPING_INCOMPLETE: invoice ${number} has no currency.`);
 
-                        const customerId = customerIdFrom(stepResults[ACCOUNT_STEP] && stepResults[ACCOUNT_STEP].results);
+                        const customerId = stepResults.getCustomerId.results.customerId;
                         assert(customerId, `CUSTOMER_NOT_FOUND_IN_ERP: no Rillet customer came back for invoice ${number}.`);
                         const subsidiaryId = configVar(configVars, "Rillet Subsidiary Id");
                         const productId = configVar(configVars, "Rillet Product Id");
@@ -247,26 +355,17 @@ flows:
                         return { data: body };
                       };
 
-                      // The account flow's Stop Execution body is { id, tranId }. Whether Invoke Flow returns it as is or wrapped in
-                      // `data` is UNVERIFIED, so both are read.
-                      function customerIdFrom(results) {
-                        if (!results || typeof results !== "object") return null;
-                        return results.id || (results.data && results.data.id) || null;
-                      }
-
                       function configVar(configVars, name) {
                         const value = String(configVars[name] || "").trim();
                         assert(value, `MAPPING_INCOMPLETE: config var "${name}" is empty.`);
                         return value;
                       }
 
-                      // Rillet money: { amount: "1234.50", currency }, rounded to the currency's decimals (2 for USD, 0 for JPY).
                       function money(value, currency) {
                         const decimals = currencyDecimals(currency);
                         return { amount: (toMinor(value, decimals) / 10 ** decimals).toFixed(decimals), currency };
                       }
 
-                      // Amount in minor units (cents) as an integer, so float noise (0.1 + 0.2) rounds away.
                       function toMinor(value, decimals) {
                         return Math.round(Number(value) * 10 ** decimals);
                       }
@@ -275,19 +374,17 @@ flows:
                         return new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits;
                       }
 
-                      // Unix seconds at a local midnight → "YYYY-MM-DD": the nearest UTC midnight's date.
                       function toDate(seconds) {
                         assert(Number.isFinite(seconds), "MAPPING_INCOMPLETE: a date is not a Unix timestamp.");
                         return new Date(Math.round(seconds / DAY) * DAY * 1000).toISOString().slice(0, 10);
                       }
 
-                      // Throws with `message` when `condition` is falsy. The message becomes the HTTP 400 body of a synchronous flow.
                       function assert(condition, message) {
                         if (!condition) throw new Error(message);
                       }
                 name: Build Invoice
               - action:
-                  component: *a2
+                  component: *a3
                   key: createInvoice
                 description: ""
                 inputs:
@@ -296,7 +393,7 @@ flows:
                     value: Rillet Connection
                   idempotencyKey:
                     type: reference
-                    value: getInvoicePayload.results.idempotencyKey
+                    value: getInvoicePayload.results.invoiceId
                   invoice:
                     type: reference
                     value: buildInvoice.results
@@ -323,45 +420,69 @@ flows:
           code:
             type: value
             value: |
-              // Code step "Build Invoice Response" (flow "Invoice Posted"). Paste this whole file into the code step.
-              // Picks the Rillet invoice (found, or just created) and returns { id, tranId } for the Stop Execution step
-              // "Return Invoice Response". The router reads it: internalId = id (Rillet invoice id), externalId = tranId
-              // (the DealHub invoice number, which Rillet keeps).
-              // A held invoice (approval workflow, 202) is not an invoice yet: it fails rather than report SUCCESS.
-
-              const PAYLOAD_STEP = "getInvoicePayload";
-              const FIND_STEP = "findInvoice";
-              const CREATE_STEP = "createInvoice";
-
               module.exports = async ({ logger, configVars }, stepResults) => {
-                const payload = stepResults[PAYLOAD_STEP] && stepResults[PAYLOAD_STEP].results;
-                assert(payload && payload.invoice, `MAPPING_INCOMPLETE: no invoice in step "${PAYLOAD_STEP}".`);
-                const number = payload.invoice.invoiceNumber;
-
-                const found = stepResults[FIND_STEP] && stepResults[FIND_STEP].results;
-                const created = stepResults[CREATE_STEP] && stepResults[CREATE_STEP].results;
+                const number = stepResults.getInvoicePayload.results.invoice.invoiceNumber;
+                const found = stepResults.findInvoice.results;
+                const created = stepResults.createInvoice && stepResults.createInvoice.results;
 
                 if (!(found && found.found) && created && created.held) {
-                  throw new Error(`INVOICE_PENDING_APPROVAL_IN_ERP: invoice ${number} waits for approval in Rillet.`);
+                  const error = `INVOICE_PENDING_APPROVAL_IN_ERP: invoice ${number} waits for approval in Rillet.`;
+                  return { data: { held: true, response: { error } } };
                 }
                 const invoice = found && found.found ? found.invoice : created && created.invoice;
                 const id = invoice && invoice.id;
                 assert(id, `INVOICE_CREATE_FAILED: no Rillet invoice for invoice ${number}.`);
 
                 logger.info(`Invoice ${number}: ${found && found.found ? "found" : "created"} in Rillet (${id})`);
-                return { data: { id, tranId: number } };
+                return { data: { held: false, response: { id, tranId: number } } };
               };
 
-              // Throws with `message` when `condition` is falsy. The message becomes the HTTP 400 body of a synchronous flow.
               function assert(condition, message) {
                 if (!condition) throw new Error(message);
               }
         name: Build Invoice Response
       - action:
-          component: &a5
-            isPublic: true
-            key: stop-execution
-            version: 5
+          component: *a2
+          key: branchOnExpression
+        branches:
+          - name: "Yes"
+            steps:
+              - action:
+                  component: *a4
+                  key: stopExecution
+                description: ""
+                inputs:
+                  contentType:
+                    type: value
+                    value: application/json
+                  headers:
+                    type: complex
+                    value: []
+                  jsonBody:
+                    type: reference
+                    value: buildInvoiceResponse.results.response
+                  statusCode:
+                    type: value
+                    value: "202"
+                name: Return Approval Pending
+          - name: Else
+            steps: []
+        description: ""
+        inputs:
+          conditions:
+            type: complex
+            value:
+              - name: "Yes"
+                type: complex
+                value:
+                  - and
+                  - - isTrue
+                    - name: ""
+                      type: reference
+                      value: buildInvoiceResponse.results.held
+        name: Held For Approval
+      - action:
+          component: *a4
           key: stopExecution
         description: ""
         inputs:
@@ -373,7 +494,7 @@ flows:
             value: []
           jsonBody:
             type: reference
-            value: buildInvoiceResponse.results
+            value: buildInvoiceResponse.results.response
           statusCode:
             type: value
             value: "200"
@@ -385,7 +506,7 @@ flows:
     name: Create Account Rillet
     steps:
       - action:
-          component: *a3
+          component: *a5
           key: webhook
         description: ""
         inputs:
@@ -411,18 +532,9 @@ flows:
           code:
             type: value
             value: |
-              // Code step "Get Account Input" (flow "Create Account Rillet"). Paste this whole file into the code step.
-              // Returns the account to sync, from the trigger body. Two callers:
-              // - Invoice Posted, through Invoke Flow: { id, encodedId, account, billingContact, shippingContact, customerExternalId }
-              // - a direct call (NetSuite Subskribe's account flow shape): the same keys without id, plus entity.
-              // Returns { accountId, name, customerExternalId, billingContact, shippingContact }.
-
-              const TRIGGER_STEP = "createAccountRilletTrigger";
-
               module.exports = async ({ logger, configVars }, stepResults) => {
-                const trigger = stepResults[TRIGGER_STEP] && stepResults[TRIGGER_STEP].results;
-                const data = trigger && trigger.body && trigger.body.data;
-                assert(data && typeof data === "object", `MAPPING_INCOMPLETE: no body data in step "${TRIGGER_STEP}".`);
+                const data = stepResults.createAccountRilletTrigger.results.body.data;
+                assert(data && typeof data === "object", "MAPPING_INCOMPLETE: the request has no body.");
 
                 const account = data.account || {};
                 assert(account.id, "MAPPING_INCOMPLETE: the event has no account id.");
@@ -438,13 +550,12 @@ flows:
                 };
               };
 
-              // Throws with `message` when `condition` is falsy. The message becomes the HTTP 400 body of a synchronous flow.
               function assert(condition, message) {
                 if (!condition) throw new Error(message);
               }
         name: Get Account Input
       - action:
-          component: *a2
+          component: *a3
           key: findCustomerByExternalReference
         description: ""
         inputs:
@@ -459,7 +570,7 @@ flows:
             value: External Reference Type
         name: Find Customer
       - action:
-          component: *a4
+          component: *a2
           key: branchOnExpression
         branches:
           - name: "Yes"
@@ -474,17 +585,8 @@ flows:
                   code:
                     type: value
                     value: |
-                      // Code step "Build Customer" (flow "Create Account Rillet"). Paste this whole file into the code step.
-                      // Maps the account from "Get Account Input" into Rillet's POST /customers body. Fixed mapping (MVP, option A):
-                      // name, the DealHub account id as external reference, the billing contact's address and email.
-                      // Rillet's own invoice and reminder emails are switched off: DealHub owns invoicing (maintainer, 2026-11-17).
-                      // "Create Customer" sends what this step returns.
-
-                      const INPUT_STEP = "getAccountInput";
-
                       module.exports = async ({ logger, configVars }, stepResults) => {
-                        const input = stepResults[INPUT_STEP] && stepResults[INPUT_STEP].results;
-                        assert(input && input.accountId, `MAPPING_INCOMPLETE: no account in step "${INPUT_STEP}".`);
+                        const input = stepResults.getAccountInput.results;
                         assert(input.name, `MAPPING_INCOMPLETE: account ${input.accountId} has no name. Rillet requires one.`);
 
                         const referenceType = String(configVars["External Reference Type"] || "").trim();
@@ -506,8 +608,6 @@ flows:
                         return { data: body };
                       };
 
-                      // Subskribe contact address → Rillet Address. Rillet requires line1, city, zip_code and a two-letter country
-                      // (US: also a state). An incomplete address is left out (logged), rather than failing the customer.
                       function toAddress(contact, label, logger) {
                         const a = contact && contact.address;
                         if (!a) return null;
@@ -534,13 +634,12 @@ flows:
                         return String(value || "").trim();
                       }
 
-                      // Throws with `message` when `condition` is falsy. The message becomes the HTTP 400 body of a synchronous flow.
                       function assert(condition, message) {
                         if (!condition) throw new Error(message);
                       }
                 name: Build Customer
               - action:
-                  component: *a2
+                  component: *a3
                   key: createCustomer
                 description: ""
                 inputs:
@@ -572,32 +671,24 @@ flows:
         inputs:
           code:
             type: value
-            value: |
-              // Code step "Build Account Response" (flow "Create Account Rillet"). Paste this whole file into the code step.
-              // Picks the Rillet customer (found, or just created) and returns:
-              // - response: { id, tranId } for the Stop Execution step "Return Account Response" (what callers read);
-              // - callback: the ACCOUNT payload for the "Send Account Callback" step (dealhub-billy, entityData).
-              // Rillet customers have no number, so externalId/tranId = the DealHub account id (spec §5.1).
-
-              const INPUT_STEP = "getAccountInput";
-              const FIND_STEP = "findCustomer";
-              const CREATE_STEP = "createCustomer";
-
+            value: |+
               module.exports = async ({ logger, configVars }, stepResults) => {
-                const input = stepResults[INPUT_STEP] && stepResults[INPUT_STEP].results;
-                assert(input && input.accountId, `MAPPING_INCOMPLETE: no account in step "${INPUT_STEP}".`);
-
-                const found = stepResults[FIND_STEP] && stepResults[FIND_STEP].results;
-                const created = stepResults[CREATE_STEP] && stepResults[CREATE_STEP].results;
+                const input = stepResults.getAccountInput.results;
+                const found = stepResults.findCustomer.results;
+                const created = stepResults.createCustomer && stepResults.createCustomer.results;
                 const customer = found && found.found ? found.customer : created;
                 const id = customer && customer.id;
-                assert(id, `CUSTOMER_CREATE_FAILED: no Rillet customer for account ${input.accountId}.`);
+                if (!id) {
+                  const error = `CUSTOMER_CREATE_FAILED: no Rillet customer for account ${input.accountId}.`;
+                  return { data: { found: false, response: { error } } };
+                }
 
                 const message = found && found.found ? "Rillet customer found." : "Rillet customer created.";
                 logger.info(`Account ${input.accountId}: ${message} (${id})`);
 
                 return {
                   data: {
+                    found: true,
                     response: { id, tranId: input.accountId },
                     callback: {
                       customerExternalId: input.customerExternalId,
@@ -610,11 +701,47 @@ flows:
                 };
               };
 
-              // Throws with `message` when `condition` is falsy. The message becomes the HTTP 400 body of a synchronous flow.
-              function assert(condition, message) {
-                if (!condition) throw new Error(message);
-              }
         name: Build Account Response
+      - action:
+          component: *a2
+          key: branchOnExpression
+        branches:
+          - name: "Yes"
+            steps: []
+          - name: Else
+            steps:
+              - action:
+                  component: *a4
+                  key: stopExecution
+                description: ""
+                inputs:
+                  contentType:
+                    type: value
+                    value: application/json
+                  headers:
+                    type: complex
+                    value: []
+                  jsonBody:
+                    type: reference
+                    value: buildAccountResponse.results.response
+                  statusCode:
+                    type: value
+                    value: "404"
+                name: Return Customer Error
+        description: ""
+        inputs:
+          conditions:
+            type: complex
+            value:
+              - name: "Yes"
+                type: complex
+                value:
+                  - and
+                  - - isTrue
+                    - name: ""
+                      type: reference
+                      value: buildAccountResponse.results.found
+        name: Has Customer
       - action:
           component: &a7
             isPublic: false
@@ -649,7 +776,7 @@ flows:
             value: getAccountInput.results.accountId
         name: Send Account Callback
       - action:
-          component: *a5
+          component: *a4
           key: stopExecution
         description: ""
         inputs:
@@ -687,19 +814,9 @@ flows:
           code:
             type: value
             value: |
-              // Code step "Parse Callback" (flow "Dealhub Callback"). Paste this whole file into the code step.
-              // The Subskribe router posts here after every routed flow:
-              // { payload: { customerExternalId, status, message | internalId, externalId }, entityId, entity, flowName, status, entityType }.
-              // Returns the inputs of the "Dealhub Callback" step (dealhub-billy): { id, entity, customerExternalId, payload }.
-              // On FAILURE the message names the flow, as in the Xero and NetSuite integrations. Port of Xero's
-              // parseDealhubCallbackData without its Xero-specific error parsing.
-
-              const TRIGGER_STEP = "dealhubCallbackTrigger";
-
               module.exports = async ({ logger, configVars }, stepResults) => {
-                const trigger = stepResults[TRIGGER_STEP] && stepResults[TRIGGER_STEP].results;
-                const data = trigger && trigger.body && trigger.body.data;
-                assert(data && typeof data === "object", `MAPPING_INCOMPLETE: no body data in step "${TRIGGER_STEP}".`);
+                const data = stepResults.dealhubCallbackTrigger.results.body.data;
+                assert(data && typeof data === "object", "MAPPING_INCOMPLETE: the callback has no body.");
                 assert(data.entityId, "MAPPING_INCOMPLETE: the callback has no entityId.");
 
                 const payload = Object.assign({}, data.payload);
@@ -717,13 +834,11 @@ flows:
                 };
               };
 
-              // The router passes the execution error as is: a string, or an object.
               function toText(error) {
                 if (error && typeof error === "object") return error.message || JSON.stringify(error);
                 return String(error || "");
               }
 
-              // Throws with `message` when `condition` is falsy.
               function assert(condition, message) {
                 if (!condition) throw new Error(message);
               }
@@ -754,7 +869,7 @@ flows:
             value: parseCallback.results.id
         name: Dealhub Callback
       - action:
-          component: *a5
+          component: *a4
           key: stopExecution
         description: ""
         inputs:
@@ -774,7 +889,7 @@ flows:
 name: Rillet
 requiredConfigVars:
   - connection:
-      component: *a2
+      component: *a3
       key: rilletApiKey
     dataType: connection
     inputs:
