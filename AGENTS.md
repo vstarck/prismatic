@@ -17,7 +17,7 @@ and repeatable before touching the Prismatic low-code UI.
 
 1. This file.
 2. `memory/README.md`, then `memory/facts.md` and the most recent file(s) in `memory/log/`.
-3. `arc/README.md` and the arc(s) with `status: active`.
+3. `arc/README.md`, the arc(s) with `status: active`, and `TODO.md`.
 4. Only then, the specific `docs/` pages relevant to the task.
 
 ## Repository map
@@ -29,6 +29,7 @@ and repeatable before touching the Prismatic low-code UI.
 | `docs/apps/`    | Notes on third-party systems (APIs, limits, contracts), with sources     |
 | `docs/templates/` | Templates, e.g. the integration target doc                            |
 | `arc/`          | Development arcs: scoped bodies of work with goals, tasks and exit criteria |
+| `TODO.md`       | Open items across all arcs, with who each waits on. Points to the arcs; details stay there |
 | `memory/`       | Agent memory: durable facts + dated session logs                        |
 | `tools/`        | Tooling: `core/` (shared logic), `iview/` (CLI viewer), `viewer/` (Flow Viewer SPA), `secrets/` (secret scanner + pre-commit hook) |
 | `integrations/` | Versioned integration definitions (exported YAML), one folder each      |
@@ -123,6 +124,7 @@ comments are saved next to the export as `<export>.review.yaml` and committed to
 - Work belongs to an arc. If a task fits no arc, propose a new one instead of drifting.
 - Update the arc's task checklist and `## Log` as you go, not only at the end.
 - Don't change an arc's goals or exit criteria without human approval; note proposals in its log.
+- Keep `TODO.md` current: add an item when something is left open or handed to someone, tick and move it to Done when it's done.
 
 ## Working with memory
 

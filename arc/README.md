@@ -26,5 +26,8 @@ right now, and when is it done?"
 | [0002](0002-yaml-tooling.md) | YAML tooling from real exports | active |
 | [0003](0003-local-mock-runtime.md) | Local mock runtime | planned |
 | [0004](0004-flow-viewer.md) | Flow viewer | active |
-| [0005](0005-rillet-integration.md) | DealHub ⇄ Rillet integration | planned |
+| [0005](0005-rillet-integration.md) | DealHub ⇄ Rillet integration | active |
 | [0006](0006-component-builder.md) | Component builder | active |
+| [0007](0007-rillet-payments.md) | Rillet payments ⇄ DealHub | planned |
+
+Open items across all arcs: [`TODO.md`](../TODO.md).

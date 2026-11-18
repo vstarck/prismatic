@@ -1,8 +1,8 @@
 ---
 id: 0005
 title: DealHub ⇄ Rillet integration
-status: planned
-started:
+status: active
+started: 2026-11-02
 finished:
 depends_on: [0002]
 ---

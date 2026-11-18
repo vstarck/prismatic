@@ -1,0 +1,35 @@
+# TODO
+
+One list across all arcs: what's open, who it waits on, and where the details live. Details stay in the arcs
+(`arc/`), this file only points. Tick an item when it's done and move it to **Done** with the date; prune Done now and then.
+
+Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision or a UI action) · **@DealHub** (client).
+
+## Now
+- [ ] Merge `feat/rillet-mvp` into main (local), delete the plan workspace `.superpowers/sdd/2026-11-17-rillet-mvp/` · 0005 · @maintainer
+- [ ] Tell Vasyl the idempotency step's job moved into `rillet` v6 (same namespace); ask to coordinate edits to "Rillet" · 0005 · @maintainer
+- [ ] Approve arc 0007's goal, scope and exit criteria · 0007 · @maintainer
+- [ ] Spike: a payment on a `REVENUE_RECOGNITION_ONLY` invoice (one sandbox write, needs approval) · 0007 · @us
+
+## Waiting on DealHub
+- [ ] An invoice with tax, a discount and quantity > 1 (or the field meanings: is line `amount` after discount?) · 0005 · @DealHub
+- [ ] Payments: which call records a payment in DealHub (`createPaymentErp` or callback PAYMENT), and the router event + payload for DealHub payments · 0007 · @DealHub
+
+## Not yet verified (Rillet MVP)
+- [ ] A failure end to end (e.g. wrong Product Id): what DealHub shows · 0005
+- [ ] Dealhub Callback: real trigger payload (SUCCESS and FAILURE) to replace the invented test body · 0005
+- [ ] Invoke Flow when the account flow fails: throws, or returns `{error}`? (mocked run R6) · 0005
+- [ ] Held for approval (202) path: needs a Rillet org with approvals on · 0005
+- [ ] Same idempotency key after a rejected proposal; two copies of one event at once with approvals off · 0005
+
+## Later
+- [ ] Idempotency namespace hard-coded in the component: revisit · 0005
+- [ ] Use `accountSyncData.erpInternalId` to skip Find Customer · 0005
+- [ ] Delete the old "DEV Rillet" integration (`SW5…YTNhMjc5`) in DEV · 0005 · @maintainer
+- [ ] Push `DEV-51920` (component commits not on a remote, e.g. 21ecd45) when DealHub's maintainer asks · 0005 · @maintainer
+- [ ] Component: pre-existing Biome format drift (examplePayloads, findCustomer inputs) · 0005
+- [ ] Report Error steps (rillet-dev) still use step-id constants · 0005
+
+## Done
+- 2026-11-18: Rillet MVP end-to-end test passed in DEV (invoice + customer in Rillet, both synced in DealHub) · 0005
+- 2026-11-18: Supervisor review applied; `rillet` v6 published; real payloads sanitized into test fixtures · 0005
