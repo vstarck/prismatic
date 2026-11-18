@@ -30,7 +30,7 @@ HTTP component steps or code steps (`fetch` is built in), or build a custom conn
   ([Getting started](https://docs.api.rillet.com/docs/getting-started)).
 - **Spec:** no `Idempotency-Key` header is defined anywhere. Only `POST /invoices` and `POST /contracts` take an
   `idempotency_key` **query** parameter (uuid; **enforced**: a non-UUID gets 400 `IllegalArgumentException` *"Invalid UUID
-  string"* before anything is created, observed from Prismatic, sandbox, 2026-11-17). On invoices it is described as: *"Stable key for retries of an approval
+  string"* before anything is created, observed from Prismatic, sandbox, 2026-11-17). Any UUID version passes: the parameter is bound to Java's `java.util.UUID` (error text: *"Failed to convert value of type 'java.lang.String' to required type 'java.util.UUID'"*), which checks only the 8-4-4-4-12 hex shape. A **v8** key passed and the request failed later on the body (`ProductNotFound`; curl, sandbox, 2026-11-18). The key is checked after the body is parsed: an unparseable body gets 400 *"Failed to read request"* first. On invoices it is described as: *"Stable key for retries of an approval
   proposal. Ignored when approvals are disabled or the invoice belongs to a contract. Use a new key for a distinct
   proposal."*
 - `POST /customers` and `POST /invoices/{invoice_id}/payments` have no idempotency parameter in the spec.
