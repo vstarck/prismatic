@@ -241,3 +241,23 @@ test('the real DEV payload with monthly lines maps contiguous periods across day
     assert.equal(periods[i].start, dayAfter, `line ${i + 1} starts the day after line ${i} ends`);
   }
 });
+
+// Third end-to-end invoice (2026-11-18, new account, sanitized): a recurring yearly charge billed monthly in arrears
+// and a ONE_TIME charge with a one-year service period. Lines carry listAmount, discountAmount, amount,
+// listUnitPrice, sellUnitPrice, quantity and precisionQuantity.
+test('the real DEV payload with a one-time charge keeps its service period and line totals', async () => {
+  const body = fixture('invoice-posted-dev-3');
+  assert.equal(body.dataPayload.accountSyncData, undefined); // first invoice of a new account
+  const p = await run(getInvoicePayload, trigger(body));
+  const invoice = await run(buildInvoice, {
+    getInvoicePayload: { results: p },
+    getCustomerId: { results: { found: true, customerId: 'CUS-1' } },
+  });
+  assert.deepEqual(invoice.items.map((i) => [i.total_amount.amount, i.revenue.period]), [
+    ['100.00', { start: '2026-11-18', end: '2026-12-17' }],
+    ['1200000.00', { start: '2026-11-18', end: '2027-11-17' }],
+  ]);
+  // UNVERIFIED (asked DealHub): line 2 has quantity 1 but precisionQuantity 10, and 10000 × 10 ≠ 1,200,000.
+  // We send `quantity`; the totals don't depend on it (Rillet takes the line total).
+  assert.deepEqual(invoice.items.map((i) => i.quantity), [1, 1]);
+});

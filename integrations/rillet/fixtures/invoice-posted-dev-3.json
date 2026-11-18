@@ -1,0 +1,367 @@
+{
+  "dataPayload": {
+    "invoice": {
+      "entityId": "ENT-WNKGYB2",
+      "invoiceNumber": "INV-000003",
+      "postedDate": 1795016312,
+      "invoiceDate": 1794988800,
+      "dueDate": 1797580800,
+      "currency": "USD",
+      "paymentTerm": "NET30",
+      "totalDiscount": 0,
+      "subTotal": 1200100,
+      "taxTotal": 0,
+      "total": 1200100,
+      "subscriptionId": "SUB-46ZENVG",
+      "accountId": "jBFbifx9eom7jthu",
+      "invoiceItems": [
+        {
+          "id": "3a45b606-1e0c-405a-9343-a1e7a6317659",
+          "planId": "PLAN-183JZMY",
+          "chargeId": "Add On",
+          "orderId": "8DKqwkkLSqEUVnRq",
+          "orderLineItemId": "m1OLZEQoIYufv1kZ",
+          "invoiceLineNumber": "1",
+          "subscriptionChargeId": "7f512969-4d87-4c78-b55b-1214b4f85d2d",
+          "subscriptionChargeGroupId": "78d46af4-dd7f-4228-80ff-74d52ff02c65",
+          "listAmount": 100,
+          "discountAmount": 0,
+          "amount": 100,
+          "taxAmount": 0,
+          "listUnitPrice": 100,
+          "sellUnitPrice": 100,
+          "quantity": 1,
+          "precisionQuantity": 1,
+          "periodStartDate": 1794988800,
+          "periodEndDate": 1797580800
+        },
+        {
+          "id": "d0bc9689-a2cc-4cc0-869b-9e7680efab0c",
+          "planId": "PLAN-K133ZR4",
+          "chargeId": "Support",
+          "orderId": "8DKqwkkLSqEUVnRq",
+          "orderLineItemId": "YR181lguKChhjEs7",
+          "invoiceLineNumber": "2",
+          "subscriptionChargeId": "a31b71b4-609d-4c75-bd04-66def61ecf74",
+          "subscriptionChargeGroupId": "d47c05ab-4c99-45d9-bd5b-14a692b3867b",
+          "listAmount": 1200000,
+          "discountAmount": 0,
+          "amount": 1200000,
+          "taxAmount": 0,
+          "listUnitPrice": 10000,
+          "sellUnitPrice": 10000,
+          "quantity": 1,
+          "precisionQuantity": 10,
+          "periodStartDate": 1794988800,
+          "periodEndDate": 1826524800
+        }
+      ],
+      "billingContact": {
+        "id": "BJ12ieuqbDkEZYUB-jBFbifx9eom7jthu",
+        "accountId": "jBFbifx9eom7jthu",
+        "firstName": "Test",
+        "lastName": "Billing",
+        "email": "billing@example.com",
+        "phoneNumber": "+1 555 0100",
+        "title": "Billing",
+        "address": {
+          "streetAddressLine1": "100 Test Avenue",
+          "city": "Testville",
+          "state": "Test State",
+          "country": "AR",
+          "zipcode": "90000"
+        },
+        "fullName": "Test Billing",
+        "eventObjectId": "BJ12ieuqbDkEZYUB-jBFbifx9eom7jthu"
+      },
+      "shippingContact": {
+        "id": "BJ12ieuqbDkEZYUB-jBFbifx9eom7jthu",
+        "accountId": "jBFbifx9eom7jthu",
+        "firstName": "Test",
+        "lastName": "Shipping",
+        "email": "shipping@example.com",
+        "phoneNumber": "+1 555 0100",
+        "title": "Billing",
+        "address": {
+          "streetAddressLine1": "100 Test Avenue",
+          "city": "Testville",
+          "state": "Test State",
+          "country": "AR",
+          "zipcode": "90000"
+        },
+        "fullName": "Test Shipping",
+        "eventObjectId": "BJ12ieuqbDkEZYUB-jBFbifx9eom7jthu"
+      },
+      "status": "POSTED",
+      "purchaseOrderRequired": false,
+      "emailNotifiersList": {},
+      "generationMethod": "API_INITIATED",
+      "generatedBy": "user@example.com"
+    },
+    "plans": {
+      "PLAN-K133ZR4": {
+        "id": "PLAN-K133ZR4",
+        "entityIds": [
+          "*"
+        ],
+        "name": "Plan 1",
+        "displayName": "Plan 1",
+        "description": "",
+        "status": "ACTIVE",
+        "productId": "PROD-11JNZBB",
+        "charges": [
+          {
+            "id": "Support",
+            "name": "Charge 1.1",
+            "displayName": "Charge 1.1",
+            "isRenewable": false,
+            "isCreditable": false,
+            "isListPriceEditable": false,
+            "recognitionRuleId": "RCRL-4TK8QQD",
+            "planId": "PLAN-K133ZR4",
+            "type": "ONE_TIME",
+            "chargeModel": "PER_UNIT",
+            "isDrawdown": false,
+            "isCustom": true,
+            "isEventBased": false,
+            "isDiscount": false,
+            "billingTerm": "UP_FRONT",
+            "billingCycle": "DEFAULT",
+            "shouldTrackArr": false,
+            "customFields": {
+              "CF-K1XM6HBF": {
+                "type": "STRING",
+                "name": "custom_field",
+                "label": "Custom Field",
+                "required": false,
+                "source": "USER",
+                "value": ""
+              },
+              "CF-P1J8ZFT5": {
+                "type": "STRING",
+                "name": "custom_field",
+                "label": "Custom Field",
+                "required": false,
+                "source": "USER",
+                "value": ""
+              }
+            },
+            "custom": true,
+            "eventObjectId": "Support",
+            "drawdown": false,
+            "eventBased": false,
+            "creditable": false
+          }
+        ],
+        "currency": "USD",
+        "externalId": "Support",
+        "updatedOn": 1795008718,
+        "eventObjectId": "PLAN-K133ZR4"
+      },
+      "PLAN-183JZMY": {
+        "id": "PLAN-183JZMY",
+        "entityIds": [
+          "*"
+        ],
+        "name": "Plan 2",
+        "displayName": "Plan 2",
+        "description": "",
+        "status": "ACTIVE",
+        "productId": "PROD-9FV43TN",
+        "charges": [
+          {
+            "id": "Add On",
+            "name": "Charge 2.1",
+            "displayName": "Charge 2.1",
+            "isRenewable": false,
+            "isCreditable": false,
+            "isListPriceEditable": false,
+            "recognitionRuleId": "RCRL-4TK8QQD",
+            "planId": "PLAN-183JZMY",
+            "type": "RECURRING",
+            "chargeModel": "PER_UNIT",
+            "recurrence": {
+              "cycle": "YEAR",
+              "step": 1
+            },
+            "isDrawdown": false,
+            "isCustom": true,
+            "isEventBased": false,
+            "isDiscount": false,
+            "billingTerm": "IN_ARREARS",
+            "billingCycle": "DEFAULT",
+            "shouldTrackArr": true,
+            "customFields": {
+              "CF-K1XM6HBF": {
+                "type": "STRING",
+                "name": "custom_field",
+                "label": "Custom Field",
+                "required": false,
+                "source": "USER",
+                "value": ""
+              },
+              "CF-P1J8ZFT5": {
+                "type": "STRING",
+                "name": "custom_field",
+                "label": "Custom Field",
+                "required": false,
+                "source": "USER",
+                "value": ""
+              }
+            },
+            "custom": true,
+            "eventObjectId": "Add On",
+            "drawdown": false,
+            "eventBased": false,
+            "creditable": false
+          }
+        ],
+        "currency": "USD",
+        "externalId": "Add On",
+        "updatedOn": 1795008718,
+        "eventObjectId": "PLAN-183JZMY"
+      }
+    },
+    "products": {
+      "PROD-11JNZBB": {
+        "id": "PROD-11JNZBB",
+        "entityIds": [
+          "*"
+        ],
+        "name": "Product 1",
+        "displayName": "Product 1",
+        "inUse": false,
+        "sku": "SKU-1",
+        "updatedOn": 1795008718,
+        "externalId": "Support",
+        "eventObjectId": "PROD-11JNZBB"
+      },
+      "PROD-9FV43TN": {
+        "id": "PROD-9FV43TN",
+        "entityIds": [
+          "*"
+        ],
+        "name": "Product 2",
+        "displayName": "Product 2",
+        "inUse": false,
+        "sku": "SKU-2",
+        "updatedOn": 1795008718,
+        "externalId": "Add On",
+        "eventObjectId": "PROD-9FV43TN"
+      }
+    },
+    "subscription": {
+      "id": "SUB-46ZENVG",
+      "version": 1,
+      "entityId": "ENT-WNKGYB2",
+      "accountId": "jBFbifx9eom7jthu",
+      "shippingContactId": "BJ12ieuqbDkEZYUB-jBFbifx9eom7jthu",
+      "billingContactId": "BJ12ieuqbDkEZYUB-jBFbifx9eom7jthu",
+      "state": "ACTIVE",
+      "startDate": 1794988800,
+      "endDate": 1826524800,
+      "billingCycle": {
+        "cycle": "MONTH",
+        "step": 1
+      },
+      "paymentTerm": "NET30",
+      "billingTerm": "UP_FRONT",
+      "charges": [
+        {
+          "id": "7f512969-4d87-4c78-b55b-1214b4f85d2d",
+          "groupId": "78d46af4-dd7f-4228-80ff-74d52ff02c65",
+          "accountId": "jBFbifx9eom7jthu",
+          "chargeId": "Add On",
+          "quantity": 1,
+          "precisionQuantity": 1,
+          "isRamp": false,
+          "listUnitPrice": 100,
+          "sellUnitPrice": 100,
+          "discountAmount": 0,
+          "startDate": 1794988800,
+          "endDate": 1826524800,
+          "orderLines": [
+            "m1OLZEQoIYufv1kZ"
+          ],
+          "customFields": {}
+        },
+        {
+          "id": "a31b71b4-609d-4c75-bd04-66def61ecf74",
+          "groupId": "d47c05ab-4c99-45d9-bd5b-14a692b3867b",
+          "accountId": "jBFbifx9eom7jthu",
+          "chargeId": "Support",
+          "quantity": 1,
+          "precisionQuantity": 10,
+          "isRamp": false,
+          "listUnitPrice": 10000,
+          "sellUnitPrice": 10000,
+          "discountAmount": 0,
+          "startDate": 1794988800,
+          "endDate": 1826524800,
+          "orderLines": [
+            "YR181lguKChhjEs7"
+          ],
+          "customFields": {}
+        }
+      ],
+      "orders": [
+        "8DKqwkkLSqEUVnRq"
+      ],
+      "purchaseOrders": [],
+      "purchaseOrderRequiredForInvoicing": false,
+      "creationTime": 1795016086,
+      "autoRenew": false,
+      "customFields": {}
+    },
+    "account": {
+      "id": "jBFbifx9eom7jthu",
+      "name": "Acme Test Inc.",
+      "currency": "USD",
+      "isReseller": false,
+      "hasAutomaticPayment": false,
+      "excludeFromBatchOperations": false,
+      "excludeFromDunning": false,
+      "supportedPaymentTypes": [
+        "ACH",
+        "WIRE",
+        "CARD",
+        "CHECK"
+      ],
+      "updatedOn": 1795016216,
+      "entityIds": [
+        "*"
+      ]
+    },
+    "entity": {
+      "entityId": "ENT-WNKGYB2",
+      "displayId": "ENT-1",
+      "name": "Test Entity",
+      "prorationScheme": "CALENDAR_DAYS",
+      "prorationMode": "NORMALIZED",
+      "invoiceConfigId": "e7b73dbc-f055-44f4-a170-55d202644da8",
+      "functionalCurrency": "USD"
+    }
+  },
+  "account": {
+    "id": "jBFbifx9eom7jthu",
+    "name": "Acme Test Inc.",
+    "currency": "USD",
+    "isReseller": false,
+    "hasAutomaticPayment": false,
+    "excludeFromBatchOperations": false,
+    "excludeFromDunning": false,
+    "supportedPaymentTypes": [
+      "ACH",
+      "WIRE",
+      "CARD",
+      "CHECK"
+    ],
+    "updatedOn": 1795016216,
+    "entityIds": [
+      "*"
+    ]
+  },
+  "entityId": "INV-000003",
+  "entity": "INVOICE",
+  "customerExternalId": "TENANT-DEV-0001"
+}

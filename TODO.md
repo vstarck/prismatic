@@ -14,6 +14,7 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 
 ## Waiting on DealHub
 - [ ] An invoice with tax, a discount and quantity > 1 (or the field meanings: is line `amount` after discount?) · 0005 · @DealHub
+- [ ] Line quantities: `quantity` vs `precisionQuantity` (INV-000003 line 2: 1 vs 10), and how 10000 unit price gives 1,200,000; which quantity should Rillet get? · 0005 · @DealHub
 - [ ] Payments: which call records a payment in DealHub (`createPaymentErp` or callback PAYMENT), and the router event + payload for DealHub payments · 0007 · @DealHub
 
 ## Not yet verified (Rillet MVP)
