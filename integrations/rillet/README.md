@@ -136,3 +136,6 @@ DealHub publishes the integration in its marketplace and runs the end-to-end tes
 - Their real Invoice Posted payload, sanitized, becomes our next fixture.
 - **Question for DealHub:** which value should the invoice's `externalId` hold in DealHub: the invoice **number** (what we send
   today, e.g. `INV-1001`) or DealHub's invoice **id** (PRD "identifier value")? One line in `build-invoice-response.cjs`.
+  **Likely moot (end-to-end test, 2026-11-18):** the sync job's Object Id is the invoice number (`INV-000001`), so the router's
+  `entityId` looks like the number itself; the invoice screen shows only ERP Internal ID (= our `id`, the Rillet invoice id),
+  no external id. To confirm from the real trigger payload (`entityId` vs `invoice.invoiceNumber`).
