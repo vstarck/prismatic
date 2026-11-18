@@ -7,7 +7,8 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 
 ## Now
 - [ ] Merge `feat/rillet-mvp` into main (local), delete the plan workspace `.superpowers/sdd/2026-11-17-rillet-mvp/` · 0005 · @maintainer
-- [ ] Re-import `rillet.yml` (rillet v7) into "Rillet" (check the name in the designer header) and post one invoice end to end · 0005 · @maintainer
+- [x] ~~Re-import `rillet.yml` (rillet v7)~~ published as integration v4 · 0005
+- [ ] Update the customer instance to integration v4 (instance-level version update; no marketplace), then post one invoice end to end · 0005 · @DealHub
 - [ ] Tell Vasyl the idempotency step's job moved into the `rillet` component (v7: UUID v8 of `dealhub:invoice:<number>`); ask to coordinate edits to "Rillet" · 0005 · @maintainer
 - [ ] Approve arc 0007's goal, scope and exit criteria · 0007 · @maintainer
 - [ ] Spike: a payment on a `REVENUE_RECOGNITION_ONLY` invoice (one sandbox write, needs approval) · 0007 · @us

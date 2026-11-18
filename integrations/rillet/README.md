@@ -122,7 +122,9 @@ only when "Find Customer" finds nothing.
 
 ## Hand-off to DealHub (end-to-end test)
 
-DealHub publishes the integration in its marketplace and runs the end-to-end test. Before it:
+**Deployment (2026-11-18):** no marketplace. The customer's instance already exists and is configured; a new integration
+version reaches it through the instance's version update (one click in the instance). The config vars have been the same
+five since v1, so an update needs no reconfiguration; adding or renaming a config var would. Before the first deployment:
 - **Environments (assumed by the maintainer, 2026-11-17, not confirmed by DealHub):** an all-sandbox chain: Subskribe
   sandbox → the Subskribe Generic Router in **DealHub DEV** (Prismatic) → **our Rillet sandbox** (which already has the
   `dealhub` reference type). If DealHub runs it elsewhere, `rillet.yml` must be regenerated for that org (component
