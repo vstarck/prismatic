@@ -21,7 +21,7 @@
       "http": [
         {
           "method": "POST",
-          "url": "https://sandbox.api.rillet.com/invoices?idempotency_key=ee992290-f6ad-5679-b95f-0351ef539225",
+          "url": "https://sandbox.api.rillet.com/invoices?idempotency_key=0f072dfb-6c37-8198-bd47-d788d75ceaa5",
           "status": 202,
           "body": { "invoice_id": "0199e21a-14c2-7abc-9d3e-223344556677", "status": "PENDING", "proposal": { "items": [{ "description": "{{PII}}" }] } }
         }
