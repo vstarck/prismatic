@@ -1,9 +1,9 @@
 {
-  "version": 5,
-  "signature": "7bcbaaa7aaf5b9e5ae0c8c724f3cf98dbfa01a96",
-  "date": "2026-11-17T15:21:18.919Z",
-  "componentCommit": "db7c963e3f39e3eac9145b99a74dbf86e296b320",
-  "repoCommit": "c049e06b8a54dc3c61bef5c105063b10af3a57d9",
+  "version": 6,
+  "signature": "10d376f5eab5e508d09f4c40bcba80283159e82c",
+  "date": "2026-11-18T12:20:38.784Z",
+  "componentCommit": "21ecd456ea9da7d868090a9c3ad2099c6ce78c92",
+  "repoCommit": "950fff9a3b48ad22cb8ccbc6d094fae076869810",
   "surface": {
     "actions": {
       "createCustomer": {
