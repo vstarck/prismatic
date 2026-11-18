@@ -201,3 +201,21 @@ test('buildInvoiceResponse returns an early-return error for a held invoice', as
 test('buildInvoiceResponse fails when there is no invoice id', async () => {
   await assert.rejects(respond({ found: false, invoice: null }), /^Error: INVOICE_CREATE_FAILED:/);
 });
+
+// A real Invoice Posted body from the end-to-end test in DealHub DEV (2026-11-18), sanitized: personal and client
+// data replaced, ids, amounts and dates kept. The invoice synced: this is the mapping Rillet accepted.
+test('the real DEV payload maps as in the end-to-end test', async () => {
+  const p = await run(getInvoicePayload, trigger(fixture('invoice-posted-dev')));
+  assert.equal(p.invoiceId, 'INV-000001');
+  assert.equal(p.invoice.invoiceNumber, p.invoiceId); // Subskribe's invoice id is its number
+  const body = await run(buildInvoice, {
+    getInvoicePayload: { results: p },
+    getCustomerId: { results: { found: true, customerId: 'CUS-1' } },
+  });
+  assert.equal(body.invoice_date, '2026-11-18'); // 08:00 UTC = US Pacific midnight
+  assert.equal(body.due_date, '2026-12-18');
+  assert.deepEqual(body.external_references, [{ type: 'CUSTOMER_CUSTOM', id: 'INV-000001' }]);
+  assert.equal(body.items.length, 1);
+  assert.deepEqual(body.items[0].total_amount, { amount: '1000.00', currency: 'USD' });
+  assert.deepEqual(body.items[0].revenue, { period: { start: '2026-11-18', end: '2026-12-17' } });
+});

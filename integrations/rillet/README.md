@@ -134,8 +134,6 @@ DealHub publishes the integration in its marketplace and runs the end-to-end tes
 - The **`dealhub`** external reference type created in their Rillet org (Settings; slug `dealhub`). `CUSTOMER_CUSTOM` needs nothing.
 - Success = the invoice in Rillet, and DealHub shows SUCCESS with ERP ids on the invoice and on the account.
 - Their real Invoice Posted payload, sanitized, becomes our next fixture.
-- **Question for DealHub:** which value should the invoice's `externalId` hold in DealHub: the invoice **number** (what we send
-  today, e.g. `INV-1001`) or DealHub's invoice **id** (PRD "identifier value")? One line in `build-invoice-response.cjs`.
-  **Likely moot (end-to-end test, 2026-11-18):** the sync job's Object Id is the invoice number (`INV-000001`), so the router's
-  `entityId` looks like the number itself; the invoice screen shows only ERP Internal ID (= our `id`, the Rillet invoice id),
-  no external id. To confirm from the real trigger payload (`entityId` vs `invoice.invoiceNumber`).
+- ~~Question for DealHub: invoice `externalId` = number or id?~~ **Closed (end-to-end test, 2026-11-18):** Subskribe's
+  invoice id *is* its number (`entityId` = `invoice.invoiceNumber` = `INV-000001` in the real payload), so both are the same value.
+  Real payload, sanitized: `fixtures/invoice-posted-dev.json` (tested in `steps/invoice.test.mjs`).
