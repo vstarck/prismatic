@@ -11,7 +11,7 @@ The DealHub Subskribe → Rillet integration. Arc 0005. What and why: `TARGET.md
 | Endpoint configuration | **Instance and Flow Specific** (`flow_specific`): the router looks up each flow's own URL |
 | Flow security | **Secured by Customer (optional)** on every flow, as in Xero: the router posts with no `Api-Key` header and ignores errors, so a secured flow would fail silently (TARGET Q14) |
 | Integration ID | `SW50ZWdyYXRpb246NjA0MDQ5YTItMTMzYS00ZmU1LThiYjEtOWVmNDQ4YWUwNzA3` (imported from `rillet.yml`, 2026-11-17) |
-| Status | MVP (happy paths, fixed mapping). **Mocked runs 1–5 pass in DEV (2026-11-17)**; restructured after the review (2026-11-18), to re-import and re-run; Billy callbacks untested (no connection on the test customer). Importable YAML: `rillet.yml`. Export: `rillet-export.yml` (right after the import: parses identical to `rillet.yml`, only line folding differs) |
+| Status | MVP (happy paths, fixed mapping). **End-to-end test passed (2026-11-18)**: deployed, configured with the wizard, an invoice posted in Subskribe reached the instance, Invoice Posted created the customer (through Create Account Rillet) and the invoice in Rillet, and Subskribe shows a successful Invoice Sync Job. Mocked runs 1–5 passed before the review (2026-11-17). Importable YAML: `rillet.yml`. Export: `rillet-export.yml` (right after the import: parses identical to `rillet.yml`, only line folding differs) |
 
 **Import:** `rillet.yml` is generated from this page and `steps/` by `node integrations/rillet/build-yaml.mjs --write`
 (never edit it by hand; `npm test` fails when it is stale). `prism integrations validate-yaml` passes on it (DEV,
