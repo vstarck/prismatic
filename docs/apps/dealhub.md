@@ -90,6 +90,31 @@ So DealHub stores the ERP ids on its records. That's how `Invoice Cancelled` lat
 - **Mappings:** the customer maps fields in the config wizard (JSON forms for account, address, invoice,
   invoice lines and credit memo), plus "look up" fields resolved by `Get Look Up Entities`.
 
+## How the other ERP integrations map invoice lines
+
+Read from DealHub DEV exports on 2026-11-18 (current "NetSuite" and "QuickBooks", exported read-only, not committed;
+`examples/dealhub-dev/xero-export.yml`, `netsuite-v-1-export.yml`, `sage-native-export.yml`).
+
+- **Payload:** only **Xero** and the current **NetSuite** read Subskribe's `invoice.invoiceItems`. NetSuite V1, Sage
+  and QuickBooks read the older platform's `InvoiceLines` (a JSON string).
+- **Fields come from a per-instance mapping**, not code: a `jsonForm` config var "Invoice Lines Custom Mapping" (rows of
+  `Billing Field` → ERP field), whose options come from DealHub's `/prismatic/schema?object=INVOICE` (`InvoiceItem`
+  properties plus related objects). The values each customer picked live in the instances, not the export.
+  - NetSuite's default rows: `quantity` → `quantity`, **`listAmount` → `rate`** (NetSuite's unit price). `validateMappings`
+    requires `quantity` (and `rate` in V1). Mapping `listAmount` uses the price **before** discount, and as a unit
+    price it is only right when quantity is 1 (inference from the payloads: `listAmount` is a line total).
+  - Xero: no default rows. `buildItem` divides the value mapped to `UnitAmount` by the mapped quantity, so it expects a line total.
+- **Quantity:** every integration reads `quantity` (directly or through the mapping). None reads `precisionQuantity`,
+  `listUnitPrice` or `sellUnitPrice` in code.
+- **Item:** both look up an existing ERP item by the Subskribe **product SKU** (`products[plans[planId].productId].sku`)
+  and stop with a Report Error when it has no SKU or the item doesn't exist. They never create items.
+- **Tax:** NetSuite maps a tax code per line (`taxCode`). Xero has "Tax calculation in DealHub": when true it sends the
+  line `taxAmount` with the configured Xero tax rate; otherwise the ERP computes tax.
+- **Discounts and service periods:** not used in code by either (`discountAmount`, `periodStartDate` appear nowhere);
+  a customer could still map them.
+- **Lookups:** "Invoice Lines Look Up Fields" resolves related ERP entities per line (e.g. classes, departments) through
+  a "Get Look Up Entities" flow.
+
 ## Open questions
 - Official DealHub webhook and callback docs. Is `eventType` freely configurable on the DealHub side?
 - The full `dataPayload` schema per event. We need real samples (capture them with listening mode, then sanitize into fixtures).
