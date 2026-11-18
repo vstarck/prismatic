@@ -137,3 +137,8 @@ test('flows match the router contract', () => {
   ]);
   assert.equal(doc.endpointType, 'flow_specific');
 });
+
+// DealHub labels its integrations "revhub" (Xero too); someone added it in the designer on 2026-11-18.
+test('the integration carries the revhub label', () => {
+  assert.deepEqual(doc.labels, ['revhub']);
+});

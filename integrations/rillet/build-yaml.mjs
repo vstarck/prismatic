@@ -200,6 +200,7 @@ export function integration() {
     documentation: '',
     endpointType: 'flow_specific',
     flows: [invoicePosted, createAccount, dealhubCallback],
+    labels: ['revhub'], // DealHub's label on its integrations (Xero has it too)
     name: 'Rillet',
     requiredConfigVars,
   };

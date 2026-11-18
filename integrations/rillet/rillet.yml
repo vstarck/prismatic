@@ -886,6 +886,8 @@ flows:
             type: value
             value: "200"
         name: Return Callback Response
+labels:
+  - revhub
 name: Rillet
 requiredConfigVars:
   - connection:
