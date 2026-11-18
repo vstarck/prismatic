@@ -55,7 +55,7 @@ test('steps use the latest public component versions', () => {
     'webhook-triggers': 9,
     code: 11,
     'cross-flow': 4,
-    rillet: 6,
+    rillet: 7,
     branch: 7,
     'stop-execution': 5,
     'dealhub-billy': 5,
@@ -121,11 +121,11 @@ test('no Invoice Posted stop step has "account" in its name', () => {
   for (const name of stops) assert.doesNotMatch(name, /account/i);
 });
 
-// Create Invoice (rillet v6) turns the invoice id into a UUID: no second proposal for a held invoice (TARGET §4).
-test('Create Invoice uses the DealHub invoice id as idempotency key', () => {
+// Create Invoice (rillet v7) turns the key into a UUID v8: no second proposal for a held invoice (TARGET §4).
+test('Create Invoice uses the key named after the DealHub invoice', () => {
   assert.deepEqual(find('Invoice Posted', 'Create Invoice').inputs.idempotencyKey, {
     type: 'reference',
-    value: 'getInvoicePayload.results.invoiceId',
+    value: 'getInvoicePayload.results.idempotencyKey',
   });
 });
 

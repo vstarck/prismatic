@@ -7,7 +7,7 @@ The DealHub Subskribe → Rillet integration. Arc 0005. What and why: `TARGET.md
 |---|---|
 | Name / category | "Rillet" / "Accounting & Finance" |
 | Org / stack | "DealHub - EU - Dev", `https://app.eu-west-2.prismatic.io` |
-| Component | `rillet` v6 (private, `external/prismatic/components/rillet`) |
+| Component | `rillet` v7 (private, `external/prismatic/components/rillet`) |
 | Endpoint configuration | **Instance and Flow Specific** (`flow_specific`): the router looks up each flow's own URL |
 | Flow security | **Secured by Customer (optional)** on every flow, as in Xero: the router posts with no `Api-Key` header and ignores errors, so a secured flow would fail silently (TARGET Q14) |
 | Integration ID | `SW50ZWdyYXRpb246NjA0MDQ5YTItMTMzYS00ZmU1LThiYjEtOWVmNDQ4YWUwNzA3` (imported from `rillet.yml`, 2026-11-17) |
@@ -16,7 +16,7 @@ The DealHub Subskribe → Rillet integration. Arc 0005. What and why: `TARGET.md
 **Import:** `rillet.yml` is generated from this page and `steps/` by `node integrations/rillet/build-yaml.mjs --write`
 (never edit it by hand; `npm test` fails when it is stale). `prism integrations validate-yaml` passes on it (DEV,
 2026-11-17). Import it in the UI (YAML importer, as a **new** integration) or with `prism integrations import --path`.
-It pins `rillet` v6, `dealhub-billy` v5, the latest public components (code 11, webhook-triggers 9, cross-flow 4, branch 7, stop-execution 5) and the org's scoped Billy connection (id copied from the Xero export), so it
+It pins `rillet` v7, `dealhub-billy` v5, the latest public components (code 11, webhook-triggers 9, cross-flow 4, branch 7, stop-execution 5) and the org's scoped Billy connection (id copied from the Xero export), so it
 imports into DealHub DEV only.
 
 **Build sheet:** the tables below are what `rillet.yml` contains, and the manual fallback. Code steps: the file from `steps/`
@@ -72,7 +72,7 @@ and ignores the status code. No stop step name may contain "account" (the router
 | 8.Yes.1 | Build Existing Invoice Response | code | `steps/build-invoice-response.cjs` |
 | 8.Yes.2 | Return Existing Invoice | stop-execution → Stop Execution | `statusCode` `200` · `jsonBody` = ref `buildExistingInvoiceResponse.results.response` (`{ id, tranId }`) |
 | 8.Else.1 | Build Invoice | code | `steps/build-invoice.cjs` |
-| 8.Else.2 | Create Invoice | rillet → Create Invoice | `connection` = cv Rillet Connection · `invoice` = ref `buildInvoice.results` · `idempotencyKey` = ref `getInvoicePayload.results.invoiceId`: rillet v6 sends it as a UUID v5 (Rillet requires a UUID). TARGET §4, maintainer 2026-11-17: Find Invoice can't see proposals, so this stops a re-sent event for a held invoice from creating a second one |
+| 8.Else.2 | Create Invoice | rillet → Create Invoice | `connection` = cv Rillet Connection · `invoice` = ref `buildInvoice.results` · `idempotencyKey` = ref `getInvoicePayload.results.idempotencyKey` (`dealhub:invoice:<number>`): rillet v7 sends it as its UUID v8, SHA-256 of the string, no namespace (Rillet requires a UUID, any version). TARGET §4, maintainer 2026-11-17: Find Invoice can't see proposals, so this stops a re-sent event for a held invoice from creating a second one |
 | 9 | Build Invoice Response | code | `steps/build-invoice-response.cjs` |
 | 10 | Held For Approval | branch → If Condition is Met | branch "Yes": `isTrue(ref buildInvoiceResponse.results.held)`; else branch "Else" |
 | 10.Yes.1 | Return Approval Pending | stop-execution → Stop Execution | `statusCode` `202` · `jsonBody` = ref `buildInvoiceResponse.results.response` (`{ error: "INVOICE_PENDING_APPROVAL_IN_ERP: …" }`) |

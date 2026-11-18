@@ -56,7 +56,7 @@ Out of scope (proposed): bills, vendors, journal entries, reports, bank.
   External Reference). See `docs/apps/rillet.md` → Idempotency.
 - **Find before create has a gap:** an invoice held for approval (`202`, creation proposal) is not an invoice yet, so Find
   Invoice returns `found: false` and a retry would create a second proposal. Invoice Posted must also check pending
-  proposals (`GET /invoices/creation-proposals/{id}`) or derive `idempotency_key` from the DealHub invoice. **Decided (maintainer, 2026-11-17):** `idempotency_key` = a UUID v5 derived from the DealHub invoice id (Rillet rejects non-UUID keys). Since 2026-11-18 the flow passes the invoice id and `rillet` v6's Create Invoice derives the UUID (fixed namespace, never to change).
+  proposals (`GET /invoices/creation-proposals/{id}`) or derive `idempotency_key` from the DealHub invoice. **Decided (maintainer, 2026-11-17; format 2026-11-18):** `idempotency_key` = the UUID v8 (SHA-256, RFC 9562 §5.8) of `dealhub:invoice:<DealHub invoice number>`, computed by `rillet` v7's Create Invoice. No namespace or magic value; the name format must never change once invoices can be held (add the tenant only if one Rillet org ever serves several DealHub tenants).
   Two more ways Find can say `found: false` wrongly: an **unknown external reference type** (Rillet answers `200` with an
   empty list, observed on customers) and, UNVERIFIED, voided invoices still listed under the same reference (→ "several").
   The flow must create the reference type up front (wizard) and treat "several" as a stop, not a retry.
@@ -190,3 +190,4 @@ RFC 9457 `type`/`detail` in `erpSyncMessage`.
 - 2026-11-17: MVP scoped (spec `docs/superpowers/specs/2026-11-17-rillet-mvp-design.md`): new integration "Rillet" with Invoice Posted, Create Account Rillet, Dealhub Callback; fixed mapping. Invoices/lines reference `CUSTOMER_CUSTOM`, customers `dealhub` (ADR 0009). Build sheet: `README.md`.
 - 2026-11-17: `rillet.yml` imported into DEV. Decided: idempotency key = DealHub invoice id (§4); customers are created with `send_invoices_automatically`/`send_payment_reminders` false. Open with DealHub: invoice `externalId` = number or id.
 - 2026-11-18: Supervisor review applied: early returns (Stop Execution per case), customer lookup inside Invoice Posted, no step-id constants, comment lines stripped from the YAML, latest public components; idempotency UUID moved into `rillet` v6.
+- 2026-11-18: Idempotency key: UUID v8 of `dealhub:invoice:<number>` (rillet v7) replaces the UUID v5 with a private namespace (v6). Rillet accepts any UUID version (checked in the sandbox).

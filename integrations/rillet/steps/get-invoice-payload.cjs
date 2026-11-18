@@ -1,8 +1,11 @@
 // Code step "Get Invoice Payload" (flow "Invoice Posted").
 // Reads the body the Subskribe Generic Router posts: { dataPayload, account, entityId, entity, customerExternalId }
 // (dataPayload = Subskribe's Payload: invoice, account, entity, plans, …). Returns:
-// - invoiceId (the DealHub invoice id, router `entityId`; also Create Invoice's idempotency key, which rillet v6
-//   turns into the UUID Rillet requires), accountId (for "Find Customer"), customerExternalId, invoice;
+// - invoiceId (the DealHub invoice id, router `entityId`; Subskribe's invoice id is its number), accountId (for
+//   "Find Customer"), customerExternalId, invoice;
+// - idempotencyKey: "dealhub:invoice:<invoiceId>", for Create Invoice, which sends it as its UUID v8 (rillet v7).
+//   Never change the format once invoices can be held for approval: a re-sent invoice must get the same key.
+//   If one Rillet org ever receives invoices from several DealHub tenants, add the tenant to it (and to the reference);
 // - charges: { chargeId: display name } from dataPayload.plans, for the line descriptions;
 // - accountFlowInput: the body for Invoke Flow → "Create Account Rillet" (same shape Xero sends its account flow).
 
@@ -27,6 +30,7 @@ module.exports = async ({ logger, configVars }, stepResults) => {
   return {
     data: {
       invoiceId: data.entityId,
+      idempotencyKey: `dealhub:invoice:${data.entityId}`,
       accountId: account.id,
       customerExternalId: data.customerExternalId || null,
       invoice,

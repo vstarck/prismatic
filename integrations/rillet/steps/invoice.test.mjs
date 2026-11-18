@@ -25,9 +25,9 @@ test('getInvoicePayload builds the account flow input', async () => {
   assert.equal(p.accountFlowInput.account.name, 'Acme Test Inc.');
 });
 
-// Create Invoice (rillet v6) turns the invoice id into the UUID Rillet requires.
-test('getInvoicePayload leaves the idempotency key to Create Invoice', async () => {
-  assert.equal('idempotencyKey' in (await payload()), false);
+// A self-describing key: Create Invoice (rillet v7) sends it as its UUID v8 (SHA-256), no magic namespace.
+test('getInvoicePayload names the idempotency key after the DealHub invoice', async () => {
+  assert.equal((await payload()).idempotencyKey, 'dealhub:invoice:INV-ID-0001');
 });
 
 test('getInvoicePayload fails without an invoice', async () => {

@@ -23,7 +23,7 @@ const C = {
   branch: { isPublic: true, key: 'branch', version: 7 },
   crossFlow: { isPublic: true, key: 'cross-flow', version: 4 },
   stop: { isPublic: true, key: 'stop-execution', version: 5 },
-  rillet: { isPublic: false, key: 'rillet', version: 6 },
+  rillet: { isPublic: false, key: 'rillet', version: 7 },
   billy: { isPublic: false, key: 'dealhub-billy', version: 5 },
 };
 
@@ -97,7 +97,7 @@ const invoicePosted = flow('Invoice Posted', 'Subskribe Generic Router event: re
     code('Build Invoice', 'build-invoice.cjs'),
     step(C.rillet, 'createInvoice', 'Create Invoice', {
       connection: cv('Rillet Connection'),
-      idempotencyKey: ref('getInvoicePayload.results.invoiceId'), // rillet v6 sends it as a UUID v5 (TARGET §4)
+      idempotencyKey: ref('getInvoicePayload.results.idempotencyKey'), // rillet v7 sends it as a UUID v8 (TARGET §4)
       invoice: ref('buildInvoice.results'),
     }),
   ]),

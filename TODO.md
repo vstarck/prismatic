@@ -7,7 +7,8 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 
 ## Now
 - [ ] Merge `feat/rillet-mvp` into main (local), delete the plan workspace `.superpowers/sdd/2026-11-17-rillet-mvp/` · 0005 · @maintainer
-- [ ] Tell Vasyl the idempotency step's job moved into `rillet` v6 (same namespace); ask to coordinate edits to "Rillet" · 0005 · @maintainer
+- [ ] Re-import `rillet.yml` (rillet v7) into "Rillet" (check the name in the designer header) and post one invoice end to end · 0005 · @maintainer
+- [ ] Tell Vasyl the idempotency step's job moved into the `rillet` component (v7: UUID v8 of `dealhub:invoice:<number>`); ask to coordinate edits to "Rillet" · 0005 · @maintainer
 - [ ] Approve arc 0007's goal, scope and exit criteria · 0007 · @maintainer
 - [ ] Spike: a payment on a `REVENUE_RECOGNITION_ONLY` invoice (one sandbox write, needs approval) · 0007 · @us
 
@@ -23,7 +24,6 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 - [ ] Same idempotency key after a rejected proposal; two copies of one event at once with approvals off · 0005
 
 ## Later
-- [ ] Idempotency namespace hard-coded in the component: revisit · 0005
 - [ ] Use `accountSyncData.erpInternalId` to skip Find Customer · 0005
 - [ ] Delete the old "DEV Rillet" integration (`SW5…YTNhMjc5`) in DEV · 0005 · @maintainer
 - [ ] Push `DEV-51920` (component commits not on a remote, e.g. 21ecd45) when DealHub's maintainer asks · 0005 · @maintainer
@@ -31,5 +31,6 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 - [ ] Report Error steps (rillet-dev) still use step-id constants · 0005
 
 ## Done
+- 2026-11-18: Idempotency key without a magic namespace: UUID v8 of `dealhub:invoice:<number>`, `rillet` v7 published · 0005
 - 2026-11-18: Rillet MVP end-to-end test passed in DEV (invoice + customer in Rillet, both synced in DealHub) · 0005
 - 2026-11-18: Supervisor review applied; `rillet` v6 published; real payloads sanitized into test fixtures · 0005
