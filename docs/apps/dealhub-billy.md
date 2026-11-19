@@ -155,6 +155,17 @@ the Xero `PaymentID`; the router's callback stores it in DealHub, where the inbo
 
 NetSuite's older "Payment Via ERP" (schedule) still uses the old platform's `dealhub-billing` `createPayment`.
 
+NetSuite polling in detail ("Process Payments NS"): everything runs in the instance; DealHub only answers the two calls.
+- Schedule trigger, fixed in the integration: `00 12 * * */1`, America/Buenos_Aires (daily at noon).
+- State lives in NetSuite: a payment is "synced" once its `externalid` holds `syncPayment`'s answer. No watermark, no
+  Prismatic state. One SuiteQL page (limit 1000), no paging.
+- Per payment, per invoice allocation: read the NetSuite invoice, `getPaymentsByInvoiceInternalId`, skip if the NetSuite
+  payment id is a `paymentInternalId`, `syncPayment`, then PATCH the NetSuite payment's `externalId`.
+- Echo: NetSuite's "Payment Sync" creates DealHub's payments **with** `externalId` = the DealHub payment id, so the poll
+  (`externalid IS NULL`) never reads them back. No race, unlike Xero.
+- Plausible gap: a payment split across invoices is marked synced after the first allocation succeeds, so a later
+  allocation that failed is never retried.
+
 ### "Xero - Webhooks" (separate integration, 1 synchronous flow)
 Xero has one webhook URL and signing key per **app** (third-party sources; Xero's docs block automated reads), so all
 tenants' events reach one URL. The flow checks `x-xero-signature` (base64 HMAC-SHA256 of the raw body; 401 when bad, for
