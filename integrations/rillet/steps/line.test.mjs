@@ -1,0 +1,62 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { fixture, loadStep, run } from './_harness.mjs';
+
+const validateLine = loadStep('validate-line.cjs');
+
+// Runs Validate Line on line `index` of the fixture, as the loop's current item, after `change(line)`.
+const check = async (change = () => {}, index = 0) => {
+  const line = fixture('invoice-posted').dataPayload.invoice.invoiceItems[index];
+  change(line);
+  return run(validateLine, {
+    getInvoicePayload: { results: { invoice: { invoiceNumber: 'INV-1001' } } },
+    loopOverItems: { currentItem: line, index },
+  });
+};
+const stopped = (error) => ({ valid: false, response: { error } });
+
+test('validateLine accepts the fixture lines, including one without a period', async () => {
+  assert.deepEqual(await check(), { valid: true });
+  assert.deepEqual(await check(() => {}, 1), { valid: true });
+});
+
+test('validateLine accepts a free line', async () => {
+  assert.deepEqual(await check((l) => Object.assign(l, { amount: 0, taxAmount: 0 })), { valid: true });
+});
+
+test('validateLine accepts a line without taxAmount', async () => {
+  assert.deepEqual(await check((l) => delete l.taxAmount), { valid: true });
+});
+
+for (const field of ['id', 'amount', 'quantity']) {
+  test(`validateLine stops a line without ${field}`, async () => {
+    assert.deepEqual(
+      await check((l) => delete l[field]),
+      stopped(`MAPPING_INCOMPLETE: line 1 of invoice INV-1001 has no ${field}.`),
+    );
+  });
+}
+
+test('validateLine stops a non-numeric amount', async () => {
+  assert.deepEqual(
+    await check((l) => (l.amount = '100.00')),
+    stopped('MAPPING_INCOMPLETE: line 1 of invoice INV-1001 has no amount.'),
+  );
+});
+
+for (const field of ['taxAmount', 'periodStartDate', 'periodEndDate']) {
+  test(`validateLine stops a present but non-numeric ${field}`, async () => {
+    assert.deepEqual(
+      await check((l) => (l[field] = 'x')),
+      stopped(`MAPPING_INCOMPLETE: line 1 of invoice INV-1001 has no ${field}.`),
+    );
+  });
+}
+
+test('validateLine names a line by its position when it has no number', async () => {
+  const result = await check((l) => {
+    delete l.invoiceLineNumber;
+    delete l.id;
+  }, 1);
+  assert.deepEqual(result, stopped('MAPPING_INCOMPLETE: line 2 of invoice INV-1001 has no id.'));
+});
