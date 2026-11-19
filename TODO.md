@@ -8,6 +8,7 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 ## Now
 - [ ] Merge `feat/rillet-mvp` into main (local), delete the plan workspace `.superpowers/sdd/2026-11-17-rillet-mvp/` · 0005 · @maintainer
 - [x] ~~Re-import `rillet.yml` (rillet v7)~~ published as integration v4 · 0005
+- [ ] Re-import `rillet.yml` with the line loop into "Rillet" (export the live one first as the backup), then mocked runs 3, 4 and 6 (README) · 0005 · @maintainer
 - [ ] Update the customer instance to integration v4 (instance-level version update; no marketplace), then post one invoice end to end · 0005 · @DealHub
 - [ ] Tell Vasyl the idempotency step's job moved into the `rillet` component (v7: UUID v8 of `dealhub:invoice:<number>`); ask to coordinate edits to "Rillet" · 0005 · @maintainer
 
