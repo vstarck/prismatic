@@ -322,6 +322,182 @@ flows:
               - action:
                   component:
                     isPublic: true
+                    key: loop
+                    version: 6
+                  key: loopOverItems
+                description: ''
+                inputs:
+                  items:
+                    type: reference
+                    value: getInvoicePayload.results.invoice.invoiceItems
+                name: Loop Over Items
+                steps:
+                  - action:
+                      component:
+                        isPublic: true
+                        key: code
+                        version: 11
+                      key: runCode
+                    description: ''
+                    inputs:
+                      code:
+                        type: value
+                        value: >
+                          const REQUIRED_NUMBERS = ["amount", "quantity"];
+
+                          const OPTIONAL_NUMBERS = ["taxAmount",
+                          "periodStartDate", "periodEndDate"];
+
+
+                          module.exports = async ({ logger, configVars },
+                          stepResults) => {
+                            const { currentItem: line, index } = stepResults.loopOverItems;
+                            const number = stepResults.getInvoicePayload.results.invoice.invoiceNumber;
+                            const n = line.invoiceLineNumber || String(index + 1);
+
+                            const missing =
+                              (!line.id && "id") ||
+                              REQUIRED_NUMBERS.find((field) => !isNumber(line[field])) ||
+                              OPTIONAL_NUMBERS.find((field) => line[field] != null && !isNumber(line[field]));
+                            if (!missing) return { data: { valid: true } };
+
+                            return {
+                              data: {
+                                valid: false,
+                                response: { error: `MAPPING_INCOMPLETE: line ${n} of invoice ${number} has no ${missing}.` },
+                              },
+                            };
+                          };
+
+
+                          function isNumber(value) {
+                            return typeof value === "number" && Number.isFinite(value);
+                          }
+                    name: Validate Line
+                  - action:
+                      component:
+                        isPublic: true
+                        key: branch
+                        version: 7
+                      key: branchOnExpression
+                    branches:
+                      - name: 'Yes'
+                        steps: []
+                      - name: Else
+                        steps:
+                          - action:
+                              component:
+                                isPublic: true
+                                key: stop-execution
+                                version: 5
+                              key: stopExecution
+                            description: ''
+                            inputs:
+                              contentType:
+                                type: value
+                                value: application/json
+                              headers:
+                                type: complex
+                                value: []
+                              jsonBody:
+                                type: reference
+                                value: validateLine.results.response
+                              statusCode:
+                                type: value
+                                value: '400'
+                            name: Return Line Error
+                    description: ''
+                    inputs:
+                      conditions:
+                        type: complex
+                        value:
+                          - name: 'Yes'
+                            type: complex
+                            value:
+                              - and
+                              - - isTrue
+                                - name: ''
+                                  type: reference
+                                  value: validateLine.results.valid
+                    name: Line Valid
+                  - action:
+                      component:
+                        isPublic: true
+                        key: code
+                        version: 11
+                      key: runCode
+                    description: ''
+                    inputs:
+                      code:
+                        type: value
+                        value: >
+                          const REFERENCE_TYPE = "CUSTOMER_CUSTOM";
+
+                          const DAY = 86400;
+
+
+                          module.exports = async ({ logger, configVars },
+                          stepResults) => {
+                            const { currentItem: line, index } = stepResults.loopOverItems;
+                            const { invoice, charges } = stepResults.getInvoicePayload.results;
+                            const number = invoice.invoiceNumber;
+                            const currency = invoice.currency;
+                            assert(currency, `MAPPING_INCOMPLETE: invoice ${number} has no currency.`);
+                            const n = line.invoiceLineNumber || String(index + 1);
+
+                            const item = {
+                              product_id: configVar(configVars, "Rillet Product Id"),
+                              description: (charges && charges[line.chargeId]) || `Line ${n}`,
+                              quantity: line.quantity,
+                              total_amount: money(line.amount, currency), // after discount, before tax
+                              tax_amount: money(line.taxAmount || 0, currency),
+                            };
+                            if (line.periodStartDate && line.periodEndDate) {
+                              const start = toDate(line.periodStartDate);
+                              const end = toDate(line.periodEndDate - DAY);
+                              item.revenue = { period: { start, end: end < start ? start : end } };
+                            }
+                            item.external_references = [{ type: REFERENCE_TYPE, id: line.id }];
+                            return { data: item };
+                          };
+
+
+                          function configVar(configVars, name) {
+                            const value = String(configVars[name] || "").trim();
+                            assert(value, `MAPPING_INCOMPLETE: config var "${name}" is empty.`);
+                            return value;
+                          }
+
+
+                          function money(value, currency) {
+                            const decimals = currencyDecimals(currency);
+                            return { amount: (toMinor(value, decimals) / 10 ** decimals).toFixed(decimals), currency };
+                          }
+
+
+                          function toMinor(value, decimals) {
+                            return Math.round(Number(value) * 10 ** decimals);
+                          }
+
+
+                          function currencyDecimals(currency) {
+                            return new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits;
+                          }
+
+
+                          function toDate(seconds) {
+                            assert(Number.isFinite(seconds), "MAPPING_INCOMPLETE: a date is not a Unix timestamp.");
+                            return new Date(Math.round(seconds / DAY) * DAY * 1000).toISOString().slice(0, 10);
+                          }
+
+
+                          function assert(condition, message) {
+                            if (!condition) throw new Error(message);
+                          }
+                    name: Build Line
+              - action:
+                  component:
+                    isPublic: true
                     key: code
                     version: 11
                   key: runCode
@@ -337,7 +513,7 @@ flows:
 
                       module.exports = async ({ logger, configVars },
                       stepResults) => {
-                        const { invoice, invoiceId, charges } = stepResults.getInvoicePayload.results;
+                        const { invoice, invoiceId } = stepResults.getInvoicePayload.results;
                         const number = invoice.invoiceNumber;
                         const currency = invoice.currency;
                         assert(number, "MAPPING_INCOMPLETE: the invoice has no invoiceNumber.");
@@ -346,28 +522,22 @@ flows:
                         const customerId = stepResults.getCustomerId.results.customerId;
                         assert(customerId, `CUSTOMER_NOT_FOUND_IN_ERP: no Rillet customer came back for invoice ${number}.`);
                         const subsidiaryId = configVar(configVars, "Rillet Subsidiary Id");
-                        const productId = configVar(configVars, "Rillet Product Id");
 
                         const lines = invoice.invoiceItems || [];
                         assert(lines.length > 0, `MAPPING_INCOMPLETE: invoice ${number} has no lines.`);
 
-                        const items = lines.map((line, i) => {
-                          const n = line.invoiceLineNumber || String(i + 1);
-                          assert(line.id, `MAPPING_INCOMPLETE: line ${n} of invoice ${number} has no id.`);
-                          const item = {
-                            product_id: productId,
-                            description: (charges && charges[line.chargeId]) || `Line ${n}`,
-                            quantity: line.quantity,
-                            total_amount: money(line.amount, currency), // after discount, before tax
-                            tax_amount: money(line.taxAmount || 0, currency),
-                          };
-                          if (line.periodStartDate && line.periodEndDate) {
-                            const start = toDate(line.periodStartDate);
-                            const end = toDate(line.periodEndDate - DAY);
-                            item.revenue = { period: { start, end: end < start ? start : end } };
-                          }
-                          item.external_references = [{ type: REFERENCE_TYPE, id: line.id }];
-                          return item;
+                        const items = stepResults.loopOverItems.results;
+                        const count = Array.isArray(items) ? items.length : 0;
+                        assert(
+                          count === lines.length,
+                          `INVOICE_CREATE_FAILED: invoice ${number}: the line loop returned ${count} item(s) for ${lines.length} line(s).`,
+                        );
+                        items.forEach((item, i) => {
+                          const reference = item && item.external_references && item.external_references[0];
+                          assert(
+                            reference && reference.id === lines[i].id,
+                            `INVOICE_CREATE_FAILED: invoice ${number}: loop item ${i + 1} is not line ${lines[i].invoiceLineNumber || i + 1}.`,
+                          );
                         });
 
                         const body = {
@@ -390,22 +560,6 @@ flows:
                         const value = String(configVars[name] || "").trim();
                         assert(value, `MAPPING_INCOMPLETE: config var "${name}" is empty.`);
                         return value;
-                      }
-
-
-                      function money(value, currency) {
-                        const decimals = currencyDecimals(currency);
-                        return { amount: (toMinor(value, decimals) / 10 ** decimals).toFixed(decimals), currency };
-                      }
-
-
-                      function toMinor(value, decimals) {
-                        return Math.round(Number(value) * 10 ** decimals);
-                      }
-
-
-                      function currencyDecimals(currency) {
-                        return new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits;
                       }
 
 
