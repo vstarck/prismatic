@@ -37,9 +37,11 @@ FX (cross-currency) payments.
 - [ ] Rillet → DealHub mechanism: webhook `invoice-payment-updated` (sends the *invoice*, not the payment; re-read
       `GET /invoices/{id}/payments`; HMAC check in a code step; max 5 webhooks per org) vs polling
       `GET /invoice-payments?updated.gt=…` (descending, page to the end, move the watermark last).
-      **Recommendation (awaiting the maintainer): polling, one scheduled flow per instance, modelled on NetSuite's
-      "Process Payments NS"** (the PRD's default). Rillet webhooks are per organization, so unlike Xero (one URL per app)
-      no central webhook router would be needed; the webhook can come later as an accelerator. See *Findings*
+      **Recommendation: polling, one scheduled flow per instance, modelled on NetSuite's "Process Payments NS"** (the
+      PRD's default). Rillet webhooks are per organization, so unlike Xero (one URL per app) no central webhook router
+      would be needed; the webhook can come later as an accelerator. See *Findings* and *Polling rate*.
+      **Being raised with the client** (maintainer, 2026-11-19): DealHub runs both models today (Xero webhooks, NetSuite
+      polling); message in *Question for the client*
 - [x] DealHub side of (1): `POST /prismatic/syncPayment`, after `POST /prismatic/getPaymentsByInvoiceInternalId`
       (Xero and NetSuite use them; `docs/apps/dealhub-billy.md`, ERP payments). Not `createPaymentErp`. DealHub's devs own
       the endpoints and will make reasonable changes (maintainer, 2026-11-19): see *Requirements for DealHub*
@@ -82,6 +84,24 @@ Sources: PRD stories 11–14, the sandbox spike (`docs/apps/rillet.md`, Invoice 
 - Don't copy from Xero: delete-on-failure, logging secrets, answering the webhook only after the work, picking the
   first bank account.
 
+## Polling rate (proposal)
+- An idle run makes 1 Rillet call (`GET /invoice-payments?updated.gt=…`) and no DealHub call. Rillet's limit (600/min per
+  key in production) doesn't constrain any interval; Prismatic compute (GB-seconds) does.
+- Per instance per month: 1 min = 43,200 runs, 5 min = 8,640, 15 min = 2,880, 60 min = 720. At an estimated 1–2 s per
+  idle run at 1 GB (not measured), 15 min ≈ 3k–6k GB-s; 1 min costs about 15 times that. DealHub's price per GB-s: unknown.
+- Latency matters less than it looks: Rillet payments are `UNCLEARED` until bank reconciliation, and by the PRD's
+  default only successful payments are ingested, so reconciliation (often days) sets the delay unless the customer
+  turns on "Ingest uncleared payments".
+- Proposal: a Schedule config var (PRD story 1 has a polling interval), default 15 min, 5 min allowed; below that, the
+  webhook. Singleton executions on; the watermark moves only at the end of a complete run, with a few minutes of
+  overlap (the DealHub check absorbs repeats). YAML keys for the schedule binding and singleton: UNVERIFIED.
+
+## Question for the client
+For Rillet → DealHub payments we can either poll each customer's Rillet on a schedule (like your NetSuite sync: no setup
+in Rillet, default every 15 min, configurable) or use Rillet's webhook (near real time, but each customer registers our
+URL in their own Rillet settings; no central router like Xero's is needed). Given your Xero and NetSuite experience,
+which do you prefer, and what delay do your customers expect?
+
 ## Requirements for DealHub
 Send to DealHub's developers (maintainer: they will make reasonable changes).
 - R1 `syncPayment` is idempotent on (`invoiceInternalId`, `internalId`): a known Rillet payment id returns the existing
@@ -112,4 +132,5 @@ Send to DealHub's developers (maintainer: they will make reasonable changes).
   Maintainer: DealHub's devs own those endpoints and will make reasonable changes; requirements R1–R6 drafted. Recommended
   polling per instance (NetSuite's model); dedup and echo proposals in Phase 0. Security issues found in Xero webhooks
   (committed API key, logged token) to report.
-
+- 2026-11-19: Polling rate worked out (15 min default proposed, 5 min allowed; *Polling rate*). Maintainer is still
+  deciding and will raise polling vs webhook with the client, who runs both today (*Question for the client*).
