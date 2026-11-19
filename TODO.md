@@ -8,8 +8,8 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 ## Now
 - [ ] Merge `feat/rillet-mvp` into main (local), delete the plan workspace `.superpowers/sdd/2026-11-17-rillet-mvp/` · 0005 · @maintainer
 - [x] ~~Re-import `rillet.yml` (rillet v7)~~ published as integration v4 · 0005
-- [ ] Re-import `rillet.yml` with the line loop into "Rillet" (export the live one first as the backup), then mocked runs 3, 4 and 6 (README) · 0005 · @maintainer
-- [ ] Update the customer instance to integration v4 (instance-level version update; no marketplace), then post one invoice end to end · 0005 · @DealHub
+- [ ] Export "Rillet" after the line-loop import (to commit), then publish it as integration v5 · 0005 · @maintainer
+- [ ] Update the customer instance to integration v5 (line loop; supersedes v4; instance-level version update, no marketplace, same config vars), then post one invoice end to end · 0005 · @DealHub
 - [ ] Tell Vasyl the idempotency step's job moved into the `rillet` component (v7: UUID v8 of `dealhub:invoice:<number>`); ask to coordinate edits to "Rillet" · 0005 · @maintainer
 
 ## Waiting on DealHub
@@ -18,6 +18,7 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 - [ ] Payments: which call records a payment in DealHub (`createPaymentErp` or callback PAYMENT), and the router event + payload for DealHub payments · 0007 · @DealHub
 
 ## Not yet verified (Rillet MVP)
+- [ ] A bad invoice line through the real router: DealHub shows FAILURE (designer run 6 ends at "Return Line Error"; the router reads the last-ended step) · 0005
 - [ ] A failure end to end (e.g. wrong Product Id): what DealHub shows · 0005
 - [ ] Dealhub Callback: real trigger payload (SUCCESS and FAILURE) to replace the invented test body · 0005
 - [ ] Invoke Flow when the account flow fails: throws, or returns `{error}`? (mocked run R6) · 0005
@@ -32,6 +33,7 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 - [ ] Report Error steps (rillet-dev) still use step-id constants · 0005
 
 ## Done
+- 2026-11-19: Invoice Posted loops over the lines (Validate Line, Build Line); imported into DEV, mocked runs 3, 4, 6 pass · 0005
 - 2026-11-19: Spike: payments work on `REVENUE_RECOGNITION_ONLY` invoices (status and `amount_due` move) · 0007
 - 2026-11-19: Arc 0007 goal, scope and exit criteria approved · 0007
 - 2026-11-18: Idempotency key without a magic namespace: UUID v8 of `dealhub:invoice:<number>`, `rillet` v7 published · 0005
