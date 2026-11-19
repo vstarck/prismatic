@@ -10,8 +10,6 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 - [x] ~~Re-import `rillet.yml` (rillet v7)~~ published as integration v4 · 0005
 - [ ] Update the customer instance to integration v4 (instance-level version update; no marketplace), then post one invoice end to end · 0005 · @DealHub
 - [ ] Tell Vasyl the idempotency step's job moved into the `rillet` component (v7: UUID v8 of `dealhub:invoice:<number>`); ask to coordinate edits to "Rillet" · 0005 · @maintainer
-- [ ] Approve arc 0007's goal, scope and exit criteria · 0007 · @maintainer
-- [ ] Spike: a payment on a `REVENUE_RECOGNITION_ONLY` invoice (one sandbox write, needs approval) · 0007 · @us
 
 ## Waiting on DealHub
 - [ ] An invoice with tax, a discount and quantity > 1 (or the field meanings: is line `amount` after discount?) · 0005 · @DealHub
@@ -33,6 +31,8 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 - [ ] Report Error steps (rillet-dev) still use step-id constants · 0005
 
 ## Done
+- 2026-11-19: Spike: payments work on `REVENUE_RECOGNITION_ONLY` invoices (status and `amount_due` move) · 0007
+- 2026-11-19: Arc 0007 goal, scope and exit criteria approved · 0007
 - 2026-11-18: Idempotency key without a magic namespace: UUID v8 of `dealhub:invoice:<number>`, `rillet` v7 published · 0005
 - 2026-11-18: Rillet MVP end-to-end test passed in DEV (invoice + customer in Rillet, both synced in DealHub) · 0005
 - 2026-11-18: Supervisor review applied; `rillet` v6 published; real payloads sanitized into test fixtures · 0005

@@ -28,6 +28,6 @@ right now, and when is it done?"
 | [0004](0004-flow-viewer.md) | Flow viewer | active |
 | [0005](0005-rillet-integration.md) | DealHub ⇄ Rillet integration | active |
 | [0006](0006-component-builder.md) | Component builder | active |
-| [0007](0007-rillet-payments.md) | Rillet payments ⇄ DealHub | planned |
+| [0007](0007-rillet-payments.md) | Rillet payments ⇄ DealHub | active |
 
 Open items across all arcs: [`TODO.md`](../TODO.md).
