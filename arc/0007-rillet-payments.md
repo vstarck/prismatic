@@ -123,6 +123,9 @@ From `docs/apps/rillet.md` (Webhooks) and the Xero review; to turn into a design
   maintainer, 2026-11-19): a flood of requests still starts executions (cost, org-wide concurrency). Stricter than DealHub's
   integrations, where only Xero and QuickBooks verify signatures (`docs/apps/dealhub-billy.md`, inbound webhook security).
 - Spike also checks: whether the webhook URL survives an integration version update.
+- Constraint (maintainer, 2026-11-19): DealHub's way first; harden within their patterns. Open: a flow inside the Rillet
+  integration (recommended; Xero's router exists only because Xero has one URL per app) vs a Xero-style separate
+  "Rillet - Webhooks" integration, if DealHub's way requires it.
 - Next: a spike with a real delivery: register a sandbox webhook (Rillet admin UI) pointing at a scratch Prismatic flow
   that only records headers and body (needs approval: a sandbox setting change plus one payment event).
 
@@ -166,3 +169,5 @@ Send to DealHub's developers (maintainer: they will make reasonable changes).
   deciding and will raise polling vs webhook with the client, who runs both today (*Question for the client*).
 - 2026-11-19: Client decided: webhooks for Rillet → DealHub ("scheduler proved to be more problematic in the past").
   Webhook design inputs recorded; next is a spike capturing a real Rillet webhook delivery.
+- 2026-11-19: Maintainer: follow DealHub's way, secure as much as possible within it. Open: webhook flow in the
+  integration (recommended) vs Xero-style router integration.
