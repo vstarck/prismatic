@@ -118,8 +118,8 @@ All from the spec. Lists take `limit` and `cursor`. `sort_by` sorts **descending
   No unit price and no discount. `pattern` is `DAILY`, `EVEN_PERIOD` or `PROGRESS`; it defaults to the product's.
 - The `Invoice` read model has `status` (`UNPAID`, `PAID`, `PARTIALLY_PAID`, `UNBILLED`, `CREDITED`,
   `PARTIALLY_CREDITED`) and `amount_due`, but **no `scope` field**: you can't tell from a read how an invoice was created.
-- **Not documented:** whether payments can be recorded on a `REVENUE_RECOGNITION_ONLY` invoice, and whether its status
-  and `amount_due` move. The payment endpoint only says "against an open invoice".
+- Payments on a `REVENUE_RECOGNITION_ONLY` invoice **work** (not documented; observed in the sandbox, see
+  [Invoice payments](#invoice-payments)).
 
 - **Observed on a created `REVENUE_RECOGNITION_ONLY` invoice (Prismatic, component v5, sandbox, 2026-11-17, invoice
   `acbb32b8-…`):**
@@ -129,7 +129,7 @@ All from the spec. Lists take `limit` and `cursor`. `sort_by` sorts **descending
     item `total_amount` is net **plus** tax and the net is `gross_rate`: don't compare request and response amounts directly.
   - No `revenue.period` → Rillet uses the invoice date as start and end. `pattern` and `account_code` default to the product's.
   - `payment_terms` derived from `due_date − invoice_date` (30). `status: UNPAID`, `amount_due` = total, so payments
-    have something to apply to (still untested).
+    have something to apply to (verified 2026-11-19, see [Invoice payments](#invoice-payments)).
   - `email_selection.mode: ALL_CUSTOMER_EMAILS`, no `sent_at`. UNVERIFIED that Rillet never emails these invoices.
 
 ### Approval workflow
@@ -152,6 +152,21 @@ All from the spec. Lists take `limit` and `cursor`. `sort_by` sorts **descending
 - `GET /invoice-payments`: *"Use updated.gt and sort_by when syncing integrations; follow the pagination cursor until no
   next page remains."* Results are sorted **descending**, so a sync must page through everything newer than its
   watermark in one run, and move the watermark only at the end. Cursors expire after 2 h.
+- **Observed (curl, sandbox, 2026-11-19, one approved write):** `POST /invoices/{id}/payments` on the
+  `REVENUE_RECOGNITION_ONLY` invoice `0995bf9b-…` (INV-TEST-1, total 1304.25 USD), body
+  `{"amount":{"amount":"100.00","currency":"USD"},"date":"2026-11-19","account_code":"11111"}`:
+  - `200` (not `201`), payment `01a1f3ad-…` with `status: UNCLEARED`. The amount comes back normalized as `"100"`:
+    compare amounts as numbers, not strings.
+  - Invoice: `status` `UNPAID` → `PARTIALLY_PAID`, `amount_due` 1304.25 → 1204.25, `total` unchanged. The invoice read
+    model has no paid-amount field: paid = `total − amount_due`.
+  - The invoice's `updated_at` became the payment's `updated_at` (identical timestamp), so `GET /invoices?updated.gt=`
+    also sees a new payment.
+  - The payment appears in `GET /invoices/{id}/payments` and in `GET /invoice-payments?updated.gt=2026-11-19T00:00:00Z`
+    (one page, `pagination: {}`).
+  - `account_code` = a bank account's `account_code` from `GET /bank-accounts` (sandbox: `11111` Mercury Checking US,
+    USD, US subsidiary). Each bank account belongs to one subsidiary and currency, so the code depends on both.
+  - Not tested: a code that isn't a cash account, a currency other than the invoice's, an overpayment, how the payment
+    leaves `UNCLEARED`, and whether `invoice-payment-updated` fires. The test payment stays in the sandbox (UNCLEARED, deletable).
 - A deleted payment can't be listed, so polling can't detect deletions (inference: there is no deleted filter or tombstone in the spec).
 
 ## Webhooks
@@ -191,8 +206,9 @@ Source: [Webhooks](https://docs.api.rillet.com/docs/webhooks); spec `webhooks` a
   not re-checked). Settle both against a real delivery.
 
 ## To verify with sandbox access
-- **Payments on `REVENUE_RECOGNITION_ONLY` invoices:** accepted? Do `status` and `amount_due` move? (Decides whether
-  outbound and inbound payment sync can work with this scope at all.)
+- ~~Payments on `REVENUE_RECOGNITION_ONLY` invoices~~: accepted, `status` and `amount_due` move (2026-11-19, see
+  [Invoice payments](#invoice-payments)).
+- Payments: overpayment, wrong-currency or non-cash `account_code` errors.
 - What `AR_ONLY` does, and whether Rillet supports it.
 - Whether the `Idempotency-Key` header is honoured on `POST /customers` and `POST /invoices/{id}/payments`.
 - Approval workflow: does the approved invoice keep its `external_references`? Does `invoice-created` fire on approval?
