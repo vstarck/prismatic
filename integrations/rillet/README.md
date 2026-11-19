@@ -102,31 +102,24 @@ Cross-flow trigger. The router posts to this flow's webhook URL after every rout
 Test config: Rillet sandbox connection, `Rillet Subsidiary Id` `01a10f22-87ae-77a6-b339-e91fe501ab05`, `Rillet Product Id`
 `01a10f29-39f9-72e8-92b1-75b34d7338fc`. The Billy connection may stay empty: the callback steps fail and are ignored.
 
-Payloads, from `fixtures/invoice-posted.json` (invented data) with a run tag `N` so every run creates fresh records
-(Rillet keeps everything; re-use a tag to test "found, not created again"):
+Payloads: `npm run rillet:mocked -- <run> --tag <N>` prints a run's trigger body (from `fixtures/invoice-posted.json`,
+invented data) on stdout and what to check on stderr; `--list` shows the runs. A new tag means fresh records in Rillet
+(Rillet keeps everything); re-use a tag to test "found, not created again". Pipe to `wl-copy` or `xclip -selection clipboard`.
 
-```bash
-N=1   # change per run
-# Invoice Posted: the body the router posts
-jq --arg n "$N" '.entityId = "INV-ID-\($n)" | .account.id = "ACCT-\($n)" | .dataPayload.account.id = "ACCT-\($n)"
-  | .dataPayload.invoice.invoiceNumber = "INV-TEST-\($n)"
-  | .dataPayload.invoice.invoiceItems |= map(.id = "\(.id)-\($n)")' integrations/rillet/fixtures/invoice-posted.json
-# Create Account Rillet: the body Invoice Posted sends through Invoke Flow
-jq --arg n "$N" '.dataPayload as $p | {id: "ACCT-\($n)", encodedId: "ACCT-\($n)", account: ($p.account | .id = "ACCT-\($n)"),
-  billingContact: $p.invoice.billingContact, shippingContact: $p.invoice.shippingContact,
-  customerExternalId}' integrations/rillet/fixtures/invoice-posted.json
-```
-
-Dealhub Callback: the body the router posts:
-`{"payload": {"customerExternalId": "TENANT-0001", "status": "SUCCESS", "internalId": "<Rillet invoice id>", "externalId": "INV-TEST-1"}, "entityId": "INV-ID-1", "entity": "INVOICE", "flowName": "Invoice Posted", "status": "SUCCESS", "entityType": "invoice"}`
+| Run | Flow | Body |
+|---|---|---|
+| 1, 2 | Create Account Rillet | what Invoice Posted sends through Invoke Flow (`accountFlowInput`) for `ACCT-<N>` |
+| 3, 4 | Invoice Posted | invoice `INV-ID-<N>` / `INV-TEST-<N>` for `ACCT-<N>` |
+| 5 | Dealhub Callback | the router's callback for run 3's invoice (`--rillet-id <Rillet invoice id>`) |
+| 6 | Invoice Posted | invoice `INV-ID-<N>-bad` for `ACCT-<N>` (no new customer), line 1 without `amount` |
 
 To check after each run: Create Account returns `{ id, tranId: "ACCT-N" }`; Invoice Posted returns `{ id, tranId: "INV-TEST-N" }`
 (from "Return Invoice Response", or "Return Existing Invoice" on a re-sent tag), and `syncAccount.results` is plain
 `{ id, tranId }` (observed, run 3, 2026-11-17; not wrapped in `data`). Since 2026-11-18 Invoice Posted runs "Sync Account"
 only when "Find Customer" finds nothing.
 
-Run 6 (bad line, since 2026-11-19): the Invoice Posted body with line 1's `amount` removed (`… | del(.dataPayload.invoice.invoiceItems[0].amount)`)
-→ `400` from "Return Line Error", `{ error: "MAPPING_INCOMPLETE: line 1 of invoice INV-TEST-N has no amount." }`, no invoice in Rillet.
+Run 6 (bad line, since 2026-11-19) → `400` from "Return Line Error",
+`{ error: "MAPPING_INCOMPLETE: line 1 of invoice INV-TEST-N-bad has no amount." }`, no invoice in Rillet.
 The router ignores the status: it reads `error` from the step that **ended last** (Subskribe Generic Router). So check in
 the execution's step results that "Return Line Error" ended after "Loop Over Items" and holds the `error`. If the loop step
 ends last, DealHub would get SUCCESS for an invoice that was never created. Best: send the bad line once through the

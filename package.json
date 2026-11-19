@@ -19,7 +19,8 @@
     "secrets": "node tools/secrets/secrets.mjs",
     "hooks": "node tools/secrets/install-hook.mjs",
     "prepare": "node tools/secrets/install-hook.mjs --quiet",
-    "verify": "node tools/verify.mjs"
+    "verify": "node tools/verify.mjs",
+    "rillet:mocked": "node integrations/rillet/mocked-runs.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",

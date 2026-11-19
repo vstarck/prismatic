@@ -1,0 +1,102 @@
+#!/usr/bin/env node
+// Prints the trigger body of a mocked run (README "Mocked runs"), for the designer's test payload. Built from
+// fixtures/invoice-posted.json (invented data) with a run tag, so a new tag means fresh records in Rillet (Rillet keeps
+// everything; re-use a tag to test "found, not created again"). Read-only: it only prints.
+//
+//   npm run rillet:mocked -- --list              the runs and what to check
+//   npm run rillet:mocked -- 3 --tag 7           run 3's body on stdout, the flow and checks on stderr
+//   npm run rillet:mocked -- 5 --tag 7 --rillet-id <Rillet invoice id>
+//   npm run rillet:mocked -- 6 --tag 7 | wl-copy (or xclip -selection clipboard)
+
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+
+const require = createRequire(import.meta.url);
+const getInvoicePayload = require('./steps/get-invoice-payload.cjs');
+const FIXTURE = new URL('./fixtures/invoice-posted.json', import.meta.url);
+
+const RUNS = [
+  { run: 1, flow: 'Create Account Rillet', title: 'new account',
+    check: '{ id, tranId: "ACCT-<tag>" }; customer created in Rillet' },
+  { run: 2, flow: 'Create Account Rillet', title: 'same account again',
+    check: 'same { id, tranId }; customer found, not created again' },
+  { run: 3, flow: 'Invoice Posted', title: 'new invoice',
+    check: '200 { id, tranId: "INV-TEST-<tag>" }; Loop Over Items results = 2 Rillet items in line order (LINE-1-<tag> first)' },
+  { run: 4, flow: 'Invoice Posted', title: 'same invoice re-sent',
+    check: '200 from "Return Existing Invoice"; still one invoice and one customer in Rillet' },
+  { run: 5, flow: 'Dealhub Callback', title: "router callback for run 3's invoice",
+    check: 'Parse Callback output right; the Billy step fails and is ignored (no connection in the test config)' },
+  { run: 6, flow: 'Invoice Posted', title: "bad line (line 1 has no amount), run 3's account",
+    check: '400 { error: "MAPPING_INCOMPLETE: line 1 of invoice INV-TEST-<tag>-bad has no amount." }; "Return Line Error" ended last (after Loop Over Items); no invoice in Rillet' },
+];
+
+/** The runs, with their flow and what to check. */
+export const runs = () => RUNS.map((r) => ({ ...r }));
+
+/** The trigger body of run `run`. `tag` tells runs apart; `rilletId` is the Rillet invoice id for run 5. */
+export const body = async (run, { tag, rilletId } = {}) => {
+  if (!RUNS.some((r) => r.run === run)) throw new Error(`run must be 1 to ${RUNS.length}, got ${run}`);
+  if (!/^[A-Za-z0-9]+$/.test(String(tag ?? ''))) throw new Error('tag must be letters and digits, e.g. --tag 7');
+  if (run === 6) return withoutFirstAmount(invoicePosted(tag, `${tag}-bad`));
+  if (run === 5) return callback(tag, rilletId);
+  if (run === 3 || run === 4) return invoicePosted(tag, tag);
+  // Runs 1 and 2: what Invoice Posted sends through Invoke Flow ("Sync Account").
+  const trigger = { invoicePostedTrigger: { results: { body: { data: invoicePosted(tag, tag) } } } };
+  const silent = { info() {}, warn() {}, error() {}, debug() {} }; // stdout carries only the body
+  return (await getInvoicePayload({ logger: silent, configVars: {} }, trigger)).data.accountFlowInput;
+};
+
+// The body the router posts to Invoice Posted: account ACCT-<account>, invoice INV-ID-<invoice> / INV-TEST-<invoice>.
+function invoicePosted(account, invoice) {
+  const b = JSON.parse(readFileSync(FIXTURE, 'utf8'));
+  b.entityId = `INV-ID-${invoice}`;
+  b.account.id = `ACCT-${account}`;
+  b.dataPayload.account.id = `ACCT-${account}`;
+  b.dataPayload.invoice.invoiceNumber = `INV-TEST-${invoice}`;
+  for (const line of b.dataPayload.invoice.invoiceItems) line.id = `${line.id}-${invoice}`;
+  return b;
+}
+
+function withoutFirstAmount(b) {
+  delete b.dataPayload.invoice.invoiceItems[0].amount;
+  return b;
+}
+
+// The body the router posts to Dealhub Callback after run 3 (Subskribe Generic Router shape).
+function callback(tag, rilletId = '<Rillet invoice id>') {
+  return {
+    payload: { customerExternalId: 'TENANT-0001', status: 'SUCCESS', internalId: rilletId, externalId: `INV-TEST-${tag}` },
+    entityId: `INV-ID-${tag}`,
+    entity: 'INVOICE',
+    flowName: 'Invoice Posted',
+    status: 'SUCCESS',
+    entityType: 'invoice',
+  };
+}
+
+const USAGE = `usage: mocked-runs.mjs <run 1-6> --tag <N> [--rillet-id <id>]
+       mocked-runs.mjs --list
+Prints a mocked run's trigger body (JSON) on stdout, its flow and what to check on stderr.
+`;
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const args = process.argv.slice(2);
+  const flag = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
+  if (args.includes('--help')) {
+    process.stdout.write(USAGE);
+  } else if (args.includes('--list')) {
+    for (const r of RUNS) process.stdout.write(`${r.run}  ${r.flow.padEnd(22)} ${r.title}\n   check: ${r.check}\n`);
+  } else {
+    const run = Number(args[0]);
+    try {
+      const out = await body(run, { tag: flag('--tag'), rilletId: flag('--rillet-id') });
+      const r = RUNS.find((x) => x.run === run);
+      process.stderr.write(`run ${run}: flow "${r.flow}" (${r.title})\ncheck: ${r.check.replaceAll('<tag>', flag('--tag'))}\n`);
+      process.stdout.write(`${JSON.stringify(out, null, 2)}\n`);
+    } catch (err) {
+      process.stderr.write(`${err.message}\n${USAGE}`);
+      process.exit(2);
+    }
+  }
+}
