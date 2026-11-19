@@ -113,6 +113,16 @@ From `docs/apps/rillet.md` (Webhooks) and the Xero review; to turn into a design
 - Echo: our own outbound payments come back as events right away (the race Xero likely has): the outbound flow records
   the Rillet payment ids it created before returning; the webhook flow skips them.
 - Deletions are visible (unlike polling): PRD's `PAYMENT_REMOVED_IN_ERP` becomes possible.
+- Where: a "Rillet Webhook" flow inside the Rillet integration; every instance gets its own URL (endpoint type
+  `flow_specific`), registered in that customer's Rillet org. No separate router integration.
+- Security: Rillet probably can't send Prismatic's `Api-Key` header (spike: check custom headers), so the flow runs
+  without a Prismatic key and the HMAC check is the guard, as Prismatic's docs recommend. The check comes first, fails
+  closed on an empty token, compares in constant time, accepts any of the comma-separated signatures (rotation), rejects
+  stale timestamps, dedups `X-Rillet-Id`, never logs token, signatures or a rejected body. The payload is only a hint:
+  re-read payments from Rillet, act only on invoices with our `CUSTOMER_CUSTOM` reference. Residual risk (accepted by the
+  maintainer, 2026-11-19): a flood of requests still starts executions (cost, org-wide concurrency). Stricter than DealHub's
+  integrations, where only Xero and QuickBooks verify signatures (`docs/apps/dealhub-billy.md`, inbound webhook security).
+- Spike also checks: whether the webhook URL survives an integration version update.
 - Next: a spike with a real delivery: register a sandbox webhook (Rillet admin UI) pointing at a scratch Prismatic flow
   that only records headers and body (needs approval: a sandbox setting change plus one payment event).
 

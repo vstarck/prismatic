@@ -183,3 +183,19 @@ Xero only after all of that.
   router's callback stores its id in DealHub, so "Process Webhook" can sync it back (duplicate, or rejection → delete).
 - Xero "Payment Sync": pays into the first active BANK account, no currency match, no payment date.
 - NetSuite "Process Payments NS": the committed query still has a debug filter `AND t.tranid='PYMT44'`.
+
+### Inbound webhook security across DealHub's integrations (2026-11-19)
+Every webhook flow in every export is `customer_optional` (Prismatic API key only if set at deploy; whether it was is
+not in the exports). Signature checks:
+
+| Integration | Inbound from | Check | Payload used as |
+|---|---|---|---|
+| Subskribe Generic Router | DealHub | built-in HMAC trigger (`X-Prismatic-Signature`, sha256); the secret is typed into the trigger, so it is in the committed export (44 chars, masked) | data (trusted sender) |
+| Xero - Webhooks | Xero | HMAC in a code step, `!==`, logs the token | hint (re-reads from Xero) |
+| QuickBooks - Webhooks | Intuit | HMAC in a code step (`intuit-signature`), `!==`, throws on mismatch | not checked |
+| HubSpot | HubSpot | none: only checks that `X-HubSpot-Signature` is present, to tell callers apart | — |
+| Stripe "ACH Webhook" | Stripe | **none** (no `Stripe-Signature` check) | **data**: creates/updates DealHub payments from the body, no re-read from Stripe |
+
+No integration checks timestamps (replay) or compares in constant time. **Security (reportable):** Stripe's ACH webhook
+accepts unsigned events and acts on them, so anyone with the URL can post a fake `payment_intent.succeeded`; the Subskribe
+router's HMAC secret is committed.
