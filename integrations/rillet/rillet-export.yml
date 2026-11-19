@@ -82,6 +82,7 @@ flows:
                 return {
                   data: {
                     invoiceId: data.entityId,
+                    idempotencyKey: `dealhub:invoice:${data.entityId}`,
                     accountId: account.id,
                     customerExternalId: data.customerExternalId || null,
                     invoice,
@@ -106,7 +107,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 6
+            version: 7
           key: findCustomerByExternalReference
         description: ''
         inputs:
@@ -238,7 +239,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 6
+            version: 7
           key: findInvoiceByExternalReference
         description: ''
         inputs:
@@ -422,7 +423,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 6
+                    version: 7
                   key: createInvoice
                 description: ''
                 inputs:
@@ -431,7 +432,7 @@ flows:
                     value: Rillet Connection
                   idempotencyKey:
                     type: reference
-                    value: getInvoicePayload.results.invoiceId
+                    value: getInvoicePayload.results.idempotencyKey
                   invoice:
                     type: reference
                     value: buildInvoice.results
@@ -616,7 +617,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 6
+            version: 7
           key: findCustomerByExternalReference
         description: ''
         inputs:
@@ -713,7 +714,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 6
+                    version: 7
                   key: createCustomer
                 description: ''
                 inputs:
@@ -999,7 +1000,7 @@ requiredConfigVars:
       component:
         isPublic: false
         key: rillet
-        version: 6
+        version: 7
       key: rilletApiKey
     dataType: connection
     inputs:
