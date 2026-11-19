@@ -1,18 +1,17 @@
 // Code step "Build Invoice" (flow "Invoice Posted").
 // Maps the Subskribe invoice into Rillet's POST /invoices body, recorded as issued by another system
-// (scope REVENUE_RECOGNITION_ONLY). Fixed mapping (MVP, option A): one subsidiary and one product from config vars.
-// "Create Invoice" sends what this step returns.
-// - References: exactly one CUSTOMER_CUSTOM per invoice and per line; Rillet rejects other types here (ADR 0009).
-// - Tax: on the lines only. Rillet sums them; an invoice-level tax_amount as well counts it twice.
-// - Dates: Subskribe sends Unix seconds at the tenant's local midnight (sample: 08:00 or 07:00 UTC for US Pacific).
-//   Rounding to the nearest UTC midnight gives the tenant's date for any offset within ±12 h. Period ends are exclusive
-//   in Subskribe and inclusive in Rillet, so one day is taken off (never before the start). UNVERIFIED on real tenants.
+// (scope REVENUE_RECOGNITION_ONLY). Fixed mapping (MVP, option A): one subsidiary from a config var.
+// The items are the results of "Loop Over Items" (one per line, from "Build Line", in line order); this step only
+// checks that every line came back. "Create Invoice" sends what this step returns.
+// - Reference: exactly one CUSTOMER_CUSTOM on the invoice; Rillet rejects other types here (ADR 0009).
+// - No invoice-level tax_amount: tax is on the lines (Build Line), and Rillet would count it twice.
+// - Dates: Subskribe sends Unix seconds at the tenant's local midnight; see Build Line for the rounding.
 
 const REFERENCE_TYPE = "CUSTOMER_CUSTOM";
 const DAY = 86400;
 
 module.exports = async ({ logger, configVars }, stepResults) => {
-  const { invoice, invoiceId, charges } = stepResults.getInvoicePayload.results;
+  const { invoice, invoiceId } = stepResults.getInvoicePayload.results;
   const number = invoice.invoiceNumber;
   const currency = invoice.currency;
   assert(number, "MAPPING_INCOMPLETE: the invoice has no invoiceNumber.");
@@ -21,29 +20,16 @@ module.exports = async ({ logger, configVars }, stepResults) => {
   const customerId = stepResults.getCustomerId.results.customerId;
   assert(customerId, `CUSTOMER_NOT_FOUND_IN_ERP: no Rillet customer came back for invoice ${number}.`);
   const subsidiaryId = configVar(configVars, "Rillet Subsidiary Id");
-  const productId = configVar(configVars, "Rillet Product Id");
 
   const lines = invoice.invoiceItems || [];
   assert(lines.length > 0, `MAPPING_INCOMPLETE: invoice ${number} has no lines.`);
 
-  const items = lines.map((line, i) => {
-    const n = line.invoiceLineNumber || String(i + 1);
-    assert(line.id, `MAPPING_INCOMPLETE: line ${n} of invoice ${number} has no id.`);
-    const item = {
-      product_id: productId,
-      description: (charges && charges[line.chargeId]) || `Line ${n}`,
-      quantity: line.quantity,
-      total_amount: money(line.amount, currency), // after discount, before tax
-      tax_amount: money(line.taxAmount || 0, currency),
-    };
-    if (line.periodStartDate && line.periodEndDate) {
-      const start = toDate(line.periodStartDate);
-      const end = toDate(line.periodEndDate - DAY);
-      item.revenue = { period: { start, end: end < start ? start : end } };
-    }
-    item.external_references = [{ type: REFERENCE_TYPE, id: line.id }];
-    return item;
-  });
+  const items = stepResults.loopOverItems.results;
+  const count = Array.isArray(items) ? items.length : 0;
+  assert(
+    count === lines.length,
+    `INVOICE_CREATE_FAILED: invoice ${number}: the line loop returned ${count} item(s) for ${lines.length} line(s).`,
+  );
 
   const body = {
     scope: "REVENUE_RECOGNITION_ONLY",
@@ -64,21 +50,6 @@ function configVar(configVars, name) {
   const value = String(configVars[name] || "").trim();
   assert(value, `MAPPING_INCOMPLETE: config var "${name}" is empty.`);
   return value;
-}
-
-// Rillet money: { amount: "1234.50", currency }, rounded to the currency's decimals (2 for USD, 0 for JPY).
-function money(value, currency) {
-  const decimals = currencyDecimals(currency);
-  return { amount: (toMinor(value, decimals) / 10 ** decimals).toFixed(decimals), currency };
-}
-
-// Amount in minor units (cents) as an integer, so float noise (0.1 + 0.2) rounds away.
-function toMinor(value, decimals) {
-  return Math.round(Number(value) * 10 ** decimals);
-}
-
-function currencyDecimals(currency) {
-  return new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits;
 }
 
 // Unix seconds at a local midnight → "YYYY-MM-DD": the nearest UTC midnight's date.

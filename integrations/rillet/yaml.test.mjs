@@ -7,10 +7,13 @@ import { OUT_FILE, render, stripComments } from './build-yaml.mjs';
 const stepFile = (name) => readFileSync(new URL(`./steps/${name}`, import.meta.url), 'utf8');
 const doc = parse(render());
 const flow = (name) => doc.flows.find((f) => f.name === name).steps;
-const allSteps = (steps) => steps.flatMap((s) => [s, ...(s.branches ?? []).flatMap((b) => allSteps(b.steps))]);
+// Every step, including branch steps and loop bodies (`steps:` of a loop step).
+const allSteps = (steps) =>
+  steps.flatMap((s) => [s, ...(s.branches ?? []).flatMap((b) => allSteps(b.steps)), ...allSteps(s.steps ?? [])]);
 const find = (flowName, stepName) => allSteps(flow(flowName)).find((s) => s.name === stepName);
 const branch = (flowName, stepName, branchName) =>
   find(flowName, stepName).branches.find((b) => b.name === branchName).steps.map((s) => s.name);
+const loopBody = (flowName, stepName) => find(flowName, stepName).steps.map((s) => s.name);
 
 test('rillet.yml is up to date with build-yaml.mjs and steps/', () => {
   assert.equal(readFileSync(OUT_FILE, 'utf8'), render(), 'run: node integrations/rillet/build-yaml.mjs --write');
@@ -27,6 +30,8 @@ const CODES = [
   ['Create Account Rillet', 'Build Account Response', 'build-account-response.cjs'],
   ['Invoice Posted', 'Get Invoice Payload', 'get-invoice-payload.cjs'],
   ['Invoice Posted', 'Get Customer Id', 'get-customer-id.cjs'],
+  ['Invoice Posted', 'Validate Line', 'validate-line.cjs'],
+  ['Invoice Posted', 'Build Line', 'build-line.cjs'],
   ['Invoice Posted', 'Build Invoice', 'build-invoice.cjs'],
   ['Invoice Posted', 'Build Existing Invoice Response', 'build-invoice-response.cjs'],
   ['Invoice Posted', 'Build Invoice Response', 'build-invoice-response.cjs'],
@@ -59,6 +64,7 @@ test('steps use the latest public component versions', () => {
     branch: 7,
     'stop-execution': 5,
     'dealhub-billy': 5,
+    loop: 6,
   });
 });
 
@@ -68,7 +74,7 @@ test('branch names stay strings under YAML 1.1', () => {
     ...(s.branches ?? []).map((b) => b.name),
     ...(s.inputs.conditions?.value ?? []).map((c) => c.name),
   ]));
-  assert.equal(names.length, 18);
+  assert.equal(names.length, 21);
   assert.ok(names.every((n) => n === 'Yes' || n === 'Else'));
 });
 
@@ -93,7 +99,21 @@ test('Invoice Posted finds the customer itself and invokes the account flow only
   assert.deepEqual(branch('Invoice Posted', 'Customer Exists', 'Yes'), []);
   assert.deepEqual(branch('Invoice Posted', 'Customer Exists', 'Else'), ['Sync Account']);
   assert.deepEqual(branch('Invoice Posted', 'Invoice Exists', 'Yes'), ['Build Existing Invoice Response', 'Return Existing Invoice']);
-  assert.deepEqual(branch('Invoice Posted', 'Invoice Exists', 'Else'), ['Build Invoice', 'Create Invoice']);
+  assert.deepEqual(branch('Invoice Posted', 'Invoice Exists', 'Else'), ['Loop Over Items', 'Build Invoice', 'Create Invoice']);
+});
+
+// DealHub's shape (Xero, ns-billy): a loop over the invoice lines, a per-line check that stops on a bad line.
+test('Invoice Posted validates and maps each line in a loop', () => {
+  const loop = find('Invoice Posted', 'Loop Over Items');
+  assert.equal(loop.action.key, 'loopOverItems');
+  assert.deepEqual(loop.inputs.items, { type: 'reference', value: 'getInvoicePayload.results.invoice.invoiceItems' });
+  assert.deepEqual(loopBody('Invoice Posted', 'Loop Over Items'), ['Validate Line', 'Line Valid', 'Build Line']);
+  assert.deepEqual(branch('Invoice Posted', 'Line Valid', 'Yes'), []);
+});
+
+// Anti-goal (design 2026-11-19): Xero collects lines in flow-level saved state, shared by concurrent runs.
+test('no Invoice Posted step saves state', () => {
+  assert.deepEqual(allSteps(flow('Invoice Posted')).filter((s) => s.action.component.key === 'persist-data'), []);
 });
 
 // Review 2026-11-18: each case stops with its own status; the router reads `error` in the last step's result as FAILURE.
@@ -105,6 +125,8 @@ const stop = (flowName, stepName) => {
 
 test('early returns stop with a status per case', () => {
   assert.deepEqual(branch('Invoice Posted', 'Has Customer', 'Else'), ['Return Customer Error']);
+  assert.deepEqual(branch('Invoice Posted', 'Line Valid', 'Else'), ['Return Line Error']);
+  assert.deepEqual(stop('Invoice Posted', 'Return Line Error'), ['400', 'validateLine.results.response']);
   assert.deepEqual(stop('Invoice Posted', 'Return Customer Error'), ['404', 'getCustomerId.results.response']);
   assert.deepEqual(stop('Invoice Posted', 'Return Existing Invoice'), ['200', 'buildExistingInvoiceResponse.results.response']);
   assert.deepEqual(branch('Invoice Posted', 'Held For Approval', 'Yes'), ['Return Approval Pending']);
@@ -117,7 +139,7 @@ test('early returns stop with a status per case', () => {
 // The router labels the event "account" when the last step's name contains "account" (Subskribe Generic Router).
 test('no Invoice Posted stop step has "account" in its name', () => {
   const stops = allSteps(flow('Invoice Posted')).filter((s) => s.action.key === 'stopExecution').map((s) => s.name);
-  assert.equal(stops.length, 4);
+  assert.equal(stops.length, 5);
   for (const name of stops) assert.doesNotMatch(name, /account/i);
 });
 

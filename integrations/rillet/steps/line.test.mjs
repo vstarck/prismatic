@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fixture, loadStep, run } from './_harness.mjs';
+import { CONFIG_VARS, fixture, loadStep, run } from './_harness.mjs';
 
 const validateLine = loadStep('validate-line.cjs');
+const buildLine = loadStep('build-line.cjs');
 
 // Runs Validate Line on line `index` of the fixture, as the loop's current item, after `change(line)`.
 const check = async (change = () => {}, index = 0) => {
@@ -59,4 +60,21 @@ test('validateLine names a line by its position when it has no number', async ()
     delete l.id;
   }, 1);
   assert.deepEqual(result, stopped('MAPPING_INCOMPLETE: line 2 of invoice INV-1001 has no id.'));
+});
+
+// Build Line's mapping is tested through the loop in invoice.test.mjs; these are its own failures.
+const lineInput = (invoice = { invoiceNumber: 'INV-1001', currency: 'USD' }) => ({
+  getInvoicePayload: { results: { invoice, charges: {} } },
+  loopOverItems: { currentItem: fixture('invoice-posted').dataPayload.invoice.invoiceItems[0], index: 0 },
+});
+
+test('buildLine fails on an empty product config var', async () => {
+  await assert.rejects(
+    run(buildLine, lineInput(), { ...CONFIG_VARS, 'Rillet Product Id': ' ' }),
+    /^Error: MAPPING_INCOMPLETE:.*Rillet Product Id/,
+  );
+});
+
+test('buildLine fails without a currency', async () => {
+  await assert.rejects(run(buildLine, lineInput({ invoiceNumber: 'INV-1001' })), /^Error: MAPPING_INCOMPLETE:.*currency/);
 });

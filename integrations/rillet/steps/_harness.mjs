@@ -32,3 +32,11 @@ export const run = async (step, stepResults, configVars = CONFIG_VARS) => {
   const result = await step({ logger: silent, configVars }, stepResults);
   return result.data;
 };
+
+/** Runs a loop body the way "Loop Over Items" does: once per item, in order, with { currentItem, index } (0-based).
+ * Returns what each iteration returned (Prismatic: the loop's results = its last step's result per iteration). */
+export const runLoop = async (items, iterate) => {
+  const results = [];
+  for (const [index, currentItem] of items.entries()) results.push(await iterate({ currentItem, index }));
+  return results;
+};

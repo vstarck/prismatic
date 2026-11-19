@@ -8,8 +8,9 @@
 //   node integrations/rillet/build-yaml.mjs --check   exit 1 if rillet.yml is stale
 //
 // Shapes and keys: copied from DealHub DEV exports (examples/dealhub-dev/dev-rillet-export.yml for the public
-// component shapes, xero-export.yml for dealhub-billy and the scoped Billy connection) and from the rillet
-// component's published surface (components/rillet/published/dev.json). Public versions: the latest in DEV on 2026-11-18.
+// component shapes, xero-export.yml for dealhub-billy, the scoped Billy connection and the loop) and from the rillet
+// component's published surface (components/rillet/published/dev.json). Public versions: the latest in DEV on 2026-11-18
+// (loop: 2026-11-19).
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -25,6 +26,7 @@ const C = {
   stop: { isPublic: true, key: 'stop-execution', version: 5 },
   rillet: { isPublic: false, key: 'rillet', version: 7 },
   billy: { isPublic: false, key: 'dealhub-billy', version: 5 },
+  loop: { isPublic: true, key: 'loop', version: 6 },
 };
 
 // The org's scoped "Dealhub Billy Connection", as referenced by the Xero integration in the same org (DealHub DEV).
@@ -64,13 +66,17 @@ const ifTrue = (name, foundRef, yesSteps, elseSteps) => ({
   }),
   branches: [{ name: 'Yes', steps: yesSteps }, { name: 'Else', steps: elseSteps }],
 });
+// "Loop Over Items" (Repeat for Each): runs `steps` once per item; the body reads <loop>.currentItem and .index, and the
+// loop's results are its last step's result per iteration (Prismatic docs; to verify in a mocked run).
+const loopOver = (name, itemsRef, steps) => ({ ...step(C.loop, 'loopOverItems', name, { items: ref(itemsRef) }), steps });
 const callback = (name, inputs) =>
   step(C.billy, 'dealhubCallback', name, { connectionInput: cv('Dealhub Billy Connection'), debugInput: value('false'), ...inputs }, IGNORE_ERRORS);
 const flow = (name, description, isSynchronous, steps) => ({
   description, endpointSecurityType: 'customer_optional', isAgentFlow: false, isSynchronous, name, steps,
 });
 
-// Early returns (review 2026-11-18): no customer → 404, invoice already in Rillet → 200, held for approval → 202.
+// Early returns (review 2026-11-18): no customer → 404, invoice already in Rillet → 200, held for approval → 202,
+// bad invoice line → 400 (2026-11-19).
 // No stop step name may contain "account": the router would label the event an account.
 const invoicePosted = flow('Invoice Posted', 'Subskribe Generic Router event: records a posted DealHub invoice in Rillet (revenue recognition only).', false, [
   webhookTrigger('Invoice Posted Trigger'),
@@ -94,6 +100,12 @@ const invoicePosted = flow('Invoice Posted', 'Subskribe Generic Router event: re
     code('Build Existing Invoice Response', 'build-invoice-response.cjs'),
     respond('Return Existing Invoice', 'buildExistingInvoiceResponse.results.response'),
   ], [
+    // DealHub's shape (Xero, ns-billy): loop over the lines, stop on a bad one. No saved state (design 2026-11-19).
+    loopOver('Loop Over Items', 'getInvoicePayload.results.invoice.invoiceItems', [
+      code('Validate Line', 'validate-line.cjs'),
+      ifTrue('Line Valid', 'validateLine.results.valid', [], [respond('Return Line Error', 'validateLine.results.response', '400')]),
+      code('Build Line', 'build-line.cjs'),
+    ]),
     code('Build Invoice', 'build-invoice.cjs'),
     step(C.rillet, 'createInvoice', 'Create Invoice', {
       connection: cv('Rillet Connection'),

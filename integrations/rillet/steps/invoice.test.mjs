@@ -1,9 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fixture, loadStep, run } from './_harness.mjs';
+import { CONFIG_VARS, fixture, loadStep, run, runLoop } from './_harness.mjs';
 
 const getInvoicePayload = loadStep('get-invoice-payload.cjs');
 const buildInvoice = loadStep('build-invoice.cjs');
+const validateLine = loadStep('validate-line.cjs');
+const buildLine = loadStep('build-line.cjs');
 const getCustomerId = loadStep('get-customer-id.cjs');
 const buildInvoiceResponse = loadStep('build-invoice-response.cjs');
 
@@ -40,14 +42,24 @@ test('getInvoicePayload fails without an invoice', async () => {
   );
 });
 
-const build = async ({ change, customerId = 'CUS-1' } = {}) =>
-  run(buildInvoice, {
-    getInvoicePayload: { results: await payload(change) },
-    getCustomerId: { results: { found: true, customerId } },
+// Invoice Posted's line loop, as in rillet.yml: per line Validate Line (a valid line must never stop), then Build Line;
+// then Build Invoice with the loop's results. `p` = a Get Invoice Payload result (default: the fixture after `change`).
+const buildViaLoop = async ({ p, change, customerId = 'CUS-1', configVars = CONFIG_VARS } = {}) => {
+  const results = p ?? (await payload(change));
+  const items = await runLoop(results.invoice.invoiceItems, async (loopOverItems) => {
+    const stepResults = { getInvoicePayload: { results }, loopOverItems };
+    assert.deepEqual(await run(validateLine, stepResults, configVars), { valid: true }, `line ${loopOverItems.index + 1}`);
+    return run(buildLine, stepResults, configVars);
   });
+  return run(buildInvoice, {
+    getInvoicePayload: { results },
+    getCustomerId: { results: { found: true, customerId } },
+    loopOverItems: { results: items },
+  }, configVars);
+};
 
 test('buildInvoice maps the fixture', async () => {
-  const body = await build();
+  const body = await buildViaLoop();
   assert.equal(body.scope, 'REVENUE_RECOGNITION_ONLY');
   assert.equal(body.customer_id, 'CUS-1');
   assert.equal(body.subsidiary_id, 'SUB-1');
@@ -76,7 +88,7 @@ test('buildInvoice maps the fixture', async () => {
 // 22:00 UTC the day before for UTC+2.
 test('buildInvoice keeps tenant-local dates east of UTC', async () => {
   const localMidnight = (y, m, d, offsetHours) => Date.UTC(y, m - 1, d) / 1000 - offsetHours * 3600;
-  const body = await build({
+  const body = await buildViaLoop({
     change: (b) => {
       const inv = b.dataPayload.invoice;
       inv.invoiceDate = localMidnight(2026, 12, 1, 2);
@@ -92,7 +104,7 @@ test('buildInvoice keeps tenant-local dates east of UTC', async () => {
 });
 
 test('buildInvoice keeps a period that starts and ends on the same day', async () => {
-  const body = await build({
+  const body = await buildViaLoop({
     change: (b) => {
       const line = b.dataPayload.invoice.invoiceItems[0];
       line.periodEndDate = line.periodStartDate;
@@ -103,7 +115,7 @@ test('buildInvoice keeps a period that starts and ends on the same day', async (
 });
 
 test('buildInvoice rounds per currency', async () => {
-  const body = await build({
+  const body = await buildViaLoop({
     change: (b) => {
       b.dataPayload.invoice.currency = 'JPY';
       b.dataPayload.invoice.invoiceItems[0].amount = 1234.6;
@@ -116,7 +128,7 @@ test('buildInvoice rounds per currency', async () => {
 });
 
 test('buildInvoice rounds float noise in USD', async () => {
-  const body = await build({
+  const body = await buildViaLoop({
     change: (b) => {
       b.dataPayload.invoice.invoiceItems[1].amount = 0.1 + 0.2;
       return b;
@@ -157,7 +169,7 @@ test('getCustomerId keeps the account flow error in its message', async () => {
 });
 
 test('buildInvoice fails without a customer id', async () => {
-  await assert.rejects(build({ customerId: null }), /^Error: CUSTOMER_NOT_FOUND_IN_ERP:/);
+  await assert.rejects(buildViaLoop({ customerId: null }), /^Error: CUSTOMER_NOT_FOUND_IN_ERP:/);
 });
 
 test('buildInvoice fails on an empty config var', async () => {
@@ -169,6 +181,31 @@ test('buildInvoice fails on an empty config var', async () => {
     ),
     /^Error: MAPPING_INCOMPLETE:.*Rillet Subsidiary Id/,
   );
+});
+
+// Build Invoice with the given loop results, as if "Loop Over Items" returned them.
+const invoiceWith = async (results, change) =>
+  run(buildInvoice, {
+    getInvoicePayload: { results: await payload(change) },
+    getCustomerId: { results: { found: true, customerId: 'CUS-1' } },
+    loopOverItems: { results },
+  });
+
+test('buildInvoice fails when the loop returned a different number of items', async () => {
+  const { items } = await buildViaLoop();
+  await assert.rejects(invoiceWith([items[0]]), /^Error: INVOICE_CREATE_FAILED:.*1 item\(s\) for 2 line\(s\)/);
+});
+
+test('buildInvoice fails when the loop returned no results', async () => {
+  await assert.rejects(invoiceWith(undefined), /^Error: INVOICE_CREATE_FAILED:.*0 item\(s\) for 2 line\(s\)/);
+});
+
+test('buildInvoice fails on an invoice without lines', async () => {
+  const noLines = (b) => {
+    b.dataPayload.invoice.invoiceItems = [];
+    return b;
+  };
+  await assert.rejects(invoiceWith([], noLines), /^Error: MAPPING_INCOMPLETE:.*has no lines/);
 });
 
 const respond = async (found, created) =>
@@ -208,10 +245,7 @@ test('the real DEV payload maps as in the end-to-end test', async () => {
   const p = await run(getInvoicePayload, trigger(fixture('invoice-posted-dev')));
   assert.equal(p.invoiceId, 'INV-000001');
   assert.equal(p.invoice.invoiceNumber, p.invoiceId); // Subskribe's invoice id is its number
-  const body = await run(buildInvoice, {
-    getInvoicePayload: { results: p },
-    getCustomerId: { results: { found: true, customerId: 'CUS-1' } },
-  });
+  const body = await buildViaLoop({ p });
   assert.equal(body.invoice_date, '2026-11-18'); // 08:00 UTC = US Pacific midnight
   assert.equal(body.due_date, '2026-12-18');
   assert.deepEqual(body.external_references, [{ type: 'CUSTOMER_CUSTOM', id: 'INV-000001' }]);
@@ -227,10 +261,7 @@ test('the real DEV payload with monthly lines maps contiguous periods across day
   const body = fixture('invoice-posted-dev-2');
   assert.equal(body.dataPayload.accountSyncData.erpSyncStatus, 'SUCCESS');
   const p = await run(getInvoicePayload, trigger(body));
-  const invoice = await run(buildInvoice, {
-    getInvoicePayload: { results: p },
-    getCustomerId: { results: { found: true, customerId: 'CUS-1' } },
-  });
+  const invoice = await buildViaLoop({ p });
   const periods = invoice.items.map((i) => i.revenue.period);
   assert.equal(periods.length, 11);
   assert.deepEqual(periods[0], { start: '2026-12-18', end: '2027-01-17' });
@@ -249,10 +280,7 @@ test('the real DEV payload with a one-time charge keeps its service period and l
   const body = fixture('invoice-posted-dev-3');
   assert.equal(body.dataPayload.accountSyncData, undefined); // first invoice of a new account
   const p = await run(getInvoicePayload, trigger(body));
-  const invoice = await run(buildInvoice, {
-    getInvoicePayload: { results: p },
-    getCustomerId: { results: { found: true, customerId: 'CUS-1' } },
-  });
+  const invoice = await buildViaLoop({ p });
   assert.deepEqual(invoice.items.map((i) => [i.total_amount.amount, i.revenue.period]), [
     ['100.00', { start: '2026-11-18', end: '2026-12-17' }],
     ['1200000.00', { start: '2026-11-18', end: '2027-11-17' }],
