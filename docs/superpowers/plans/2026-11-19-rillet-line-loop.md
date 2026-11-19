@@ -156,7 +156,7 @@ test('validateLine names a line by its position when it has no number', ...)
 - [ ] **Step 3:** Mocked runs in the designer, all must pass:
   - run 3 (new invoice): same body in Rillet as before
   - run 4 (re-sent): found, no second invoice
-  - run 6 (bad line): `400` with the message, no invoice in Rillet
+  - run 6 (bad line): `400` with the message, no invoice in Rillet; and "Return Line Error" is the step that ended last, with the `error` in its result (the router reads that, not the status). Review 2026-11-19
   - In run 3's step results: `loopOverItems.results` is the array of Build Line items in line order. If not, stop: the spec's fallback (B) needs the maintainer.
 - [ ] **Step 4:** Export again, commit; publish as integration v5; TODO item for DealHub's instance update to v5 (replacing the v4 item). Arc 0005 log, session log.
 - [ ] **Step 5: Commit** `chore(rillet): line loop imported, mocked runs pass, export after import`.

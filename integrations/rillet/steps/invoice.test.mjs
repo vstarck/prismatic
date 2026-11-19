@@ -200,6 +200,17 @@ test('buildInvoice fails when the loop returned no results', async () => {
   await assert.rejects(invoiceWith(undefined), /^Error: INVOICE_CREATE_FAILED:.*0 item\(s\) for 2 line\(s\)/);
 });
 
+// Review 2026-11-19: right count, wrong contents (per-iteration wrapping, or lines out of order) must not reach Rillet.
+test('buildInvoice fails when the loop results are wrapped', async () => {
+  const { items } = await buildViaLoop();
+  await assert.rejects(invoiceWith(items.map((data) => ({ data }))), /^Error: INVOICE_CREATE_FAILED:.*loop item 1 is not line 1/);
+});
+
+test('buildInvoice fails when the loop results are out of order', async () => {
+  const { items } = await buildViaLoop();
+  await assert.rejects(invoiceWith([items[1], items[0]]), /^Error: INVOICE_CREATE_FAILED:.*loop item 1 is not line 1/);
+});
+
 test('buildInvoice fails on an invoice without lines', async () => {
   const noLines = (b) => {
     b.dataPayload.invoice.invoiceItems = [];

@@ -127,6 +127,10 @@ only when "Find Customer" finds nothing.
 
 Run 6 (bad line, since 2026-11-19): the Invoice Posted body with line 1's `amount` removed (`… | del(.dataPayload.invoice.invoiceItems[0].amount)`)
 → `400` from "Return Line Error", `{ error: "MAPPING_INCOMPLETE: line 1 of invoice INV-TEST-N has no amount." }`, no invoice in Rillet.
+The router ignores the status: it reads `error` from the step that **ended last** (Subskribe Generic Router). So check in
+the execution's step results that "Return Line Error" ended after "Loop Over Items" and holds the `error`. If the loop step
+ends last, DealHub would get SUCCESS for an invoice that was never created. Best: send the bad line once through the
+router and check that DealHub shows FAILURE.
 
 ## Hand-off to DealHub (end-to-end test)
 
