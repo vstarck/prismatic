@@ -34,14 +34,15 @@ FX (cross-currency) payments.
 - [x] **Spike: payments on a `REVENUE_RECOGNITION_ONLY` invoice** (one approved sandbox write, 2026-11-19): accepted
       (`200`, payment `UNCLEARED`); invoice `UNPAID` → `PARTIALLY_PAID`, `amount_due` reduced by the payment, invoice
       `updated_at` moves with it. Still unknown: how a payment clears. Details: `docs/apps/rillet.md`, Invoice payments
-- [ ] Rillet → DealHub mechanism: webhook `invoice-payment-updated` (sends the *invoice*, not the payment; re-read
+- [x] Rillet → DealHub mechanism: webhook `invoice-payment-updated` (sends the *invoice*, not the payment; re-read
       `GET /invoices/{id}/payments`; HMAC check in a code step; max 5 webhooks per org) vs polling
       `GET /invoice-payments?updated.gt=…` (descending, page to the end, move the watermark last).
       **Recommendation: polling, one scheduled flow per instance, modelled on NetSuite's "Process Payments NS"** (the
       PRD's default). Rillet webhooks are per organization, so unlike Xero (one URL per app) no central webhook router
       would be needed; the webhook can come later as an accelerator. See *Findings* and *Polling rate*.
-      **Being raised with the client** (maintainer, 2026-11-19): DealHub runs both models today (Xero webhooks, NetSuite
-      polling); message in *Question for the client*
+      **Decided by the client (2026-11-19): webhook.** Their words: NetSuite polls only because it has no webhooks;
+      "if system supports proper webhook setup we should follow that as first priority", "scheduler proved to be more
+      problematic in the past". Polling notes below stay as background. Consequences: *Webhook design inputs*
 - [x] DealHub side of (1): `POST /prismatic/syncPayment`, after `POST /prismatic/getPaymentsByInvoiceInternalId`
       (Xero and NetSuite use them; `docs/apps/dealhub-billy.md`, ERP payments). Not `createPaymentErp`. DealHub's devs own
       the endpoints and will make reasonable changes (maintainer, 2026-11-19): see *Requirements for DealHub*
@@ -96,6 +97,25 @@ Sources: PRD stories 11–14, the sandbox spike (`docs/apps/rillet.md`, Invoice 
   webhook. Singleton executions on; the watermark moves only at the end of a complete run, with a few minutes of
   overlap (the DealHub check absorbs repeats). YAML keys for the schedule binding and singleton: UNVERIFIED.
 
+## Webhook design inputs (2026-11-19)
+From `docs/apps/rillet.md` (Webhooks) and the Xero review; to turn into a design.
+- One webhook per customer's Rillet org, pointing at that instance's flow URL: no central router (Rillet webhooks are
+  per org, unlike Xero's one URL per app). Set up by hand in Rillet's dashboard (no API), max 5 per org; Rillet generates
+  the token, which goes into a config var on the instance.
+- Signature: Prismatic's HMAC trigger can't verify Rillet's (it signs `timestamp.id.entity.event.body`); verify in a code
+  step from the raw body, constant-time, never log the token. Guide and spec disagree on the key handling: settle with
+  a real delivery.
+- `invoice-payment-updated` sends the invoice, not the payment: re-read `GET /invoices/{id}/payments` and sync what
+  DealHub lacks (as Xero does). Each event then repairs that whole invoice.
+- Asynchronous flow (Rillet waits 30 s); dedup on `X-Rillet-Id`.
+- Missed deliveries: Rillet retries (3 × 5 groups) then marks the webhook failed. A later event on the same invoice
+  repairs it; a manual resync covers the rest. The main weakness of webhooks: keep a recovery path.
+- Echo: our own outbound payments come back as events right away (the race Xero likely has): the outbound flow records
+  the Rillet payment ids it created before returning; the webhook flow skips them.
+- Deletions are visible (unlike polling): PRD's `PAYMENT_REMOVED_IN_ERP` becomes possible.
+- Next: a spike with a real delivery: register a sandbox webhook (Rillet admin UI) pointing at a scratch Prismatic flow
+  that only records headers and body (needs approval: a sandbox setting change plus one payment event).
+
 ## Question for the client
 For Rillet → DealHub payments we can either poll each customer's Rillet on a schedule (like your NetSuite sync: no setup
 in Rillet, default every 15 min, configurable) or use Rillet's webhook (near real time, but each customer registers our
@@ -134,3 +154,5 @@ Send to DealHub's developers (maintainer: they will make reasonable changes).
   (committed API key, logged token) to report.
 - 2026-11-19: Polling rate worked out (15 min default proposed, 5 min allowed; *Polling rate*). Maintainer is still
   deciding and will raise polling vs webhook with the client, who runs both today (*Question for the client*).
+- 2026-11-19: Client decided: webhooks for Rillet → DealHub ("scheduler proved to be more problematic in the past").
+  Webhook design inputs recorded; next is a spike capturing a real Rillet webhook delivery.

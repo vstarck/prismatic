@@ -12,7 +12,7 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 - [ ] Update the customer instance to integration v5 (line loop; supersedes v4; instance-level version update, no marketplace, same config vars), then post one invoice end to end · 0005 · @DealHub
 - [ ] Send DealHub's devs the payment requirements R1–R6 (arc 0007) and PRD open item 1's answer (payments work on revenue-recognition-only invoices) · 0007 · @maintainer
 - [ ] Report to DealHub (security): a Prismatic connection API key committed in `xero-webhooks-export.yml` (rotate), and the Xero verifier token logged by `verifySignature`; plus the Xero delete-on-failure behavior (`docs/apps/dealhub-billy.md`, ERP payments) · @maintainer
-- [ ] Ask the client: Rillet → DealHub payments by polling (recommended, default 15 min) or webhook, and the delay customers expect (message in arc 0007, *Question for the client*) · 0007 · @maintainer
+- [ ] Spike: capture a real Rillet webhook delivery (sandbox webhook → scratch Prismatic flow that records headers and body; needs approval) · 0007 · @us
 - [ ] Tell Vasyl the idempotency step's job moved into the `rillet` component (v7: UUID v8 of `dealhub:invoice:<number>`); ask to coordinate edits to "Rillet" · 0005 · @maintainer
 
 ## Waiting on DealHub
@@ -36,6 +36,7 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 - [ ] Report Error steps (rillet-dev) still use step-id constants · 0005
 
 ## Done
+- 2026-11-19: Client decided: webhooks (not polling) for Rillet → DealHub payments · 0007
 - 2026-11-19: Invoice Posted loops over the lines (Validate Line, Build Line); imported into DEV, mocked runs 3, 4, 6 pass · 0005
 - 2026-11-19: Spike: payments work on `REVENUE_RECOGNITION_ONLY` invoices (status and `amount_due` move) · 0007
 - 2026-11-19: Arc 0007 goal, scope and exit criteria approved · 0007
