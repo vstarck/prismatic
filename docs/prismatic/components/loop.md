@@ -115,3 +115,12 @@ Source: https://prismatic.io/docs/components/loop.md ; https://prismatic.io/docs
 - The designer subtitle reads **"Loop - Loop Over Items"**, while the connector docs call it "Repeat for Each". Same
   action, `loopOverItems`. In the designer the loop body is drawn inline, with a dashed line returning to the loop step.
 - Nested branches inside a loop body work. The generic router has three levels (loop → branch → branch → branch).
+
+### From mocked run 3 of "Rillet" Invoice Posted (DealHub DEV, loop v6, 2026-11-19)
+- **Verified:** after the loop, `<loop>.results` is a plain array of the **last body step's** result (its `data`, not
+  wrapped), one per item, in item order. Here the last body step was a code step after a branch, so a branch earlier
+  in the body doesn't change what is collected.
+- The loop step's result also carries `currentItem`, `index`, **`isFirst`** and **`isLast`** (booleans). After the run,
+  the designer showed `currentItem` = the first item with `index: 0`, `isFirst: true`, `isLast: false`; read
+  `currentItem` only inside the body.
+

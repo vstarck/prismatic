@@ -71,7 +71,7 @@ and ignores the status code. No stop step name may contain "account" (the router
 | 8 | Invoice Exists | branch → If Condition is Met | branch "Yes": `isTrue(ref findInvoice.results.found)`; else branch "Else" |
 | 8.Yes.1 | Build Existing Invoice Response | code | `steps/build-invoice-response.cjs` |
 | 8.Yes.2 | Return Existing Invoice | stop-execution → Stop Execution | `statusCode` `200` · `jsonBody` = ref `buildExistingInvoiceResponse.results.response` (`{ id, tranId }`) |
-| 8.Else.1 | Loop Over Items | loop → Loop Over Items (Repeat for Each) | `items` = ref `getInvoicePayload.results.invoice.invoiceItems`. DealHub's shape (Xero, ns-billy), without their saved state (design 2026-11-19). The loop's results = Build Line's result per line, in order (Prismatic docs; **to verify in mocked run 3**) |
+| 8.Else.1 | Loop Over Items | loop → Loop Over Items (Repeat for Each) | `items` = ref `getInvoicePayload.results.invoice.invoiceItems`. DealHub's shape (Xero, ns-billy), without their saved state (design 2026-11-19). The loop's results = Build Line's result per line, in order, not wrapped (verified, mocked run 3, 2026-11-19) |
 | 8.Else.1.1 | Validate Line | code | `steps/validate-line.cjs` (reads `loopOverItems.currentItem` / `.index`) |
 | 8.Else.1.2 | Line Valid | branch → If Condition is Met | branch "Yes": `isTrue(ref validateLine.results.valid)`; else branch "Else" |
 | 8.Else.1.2.Else.1 | Return Line Error | stop-execution → Stop Execution | `statusCode` `400` · `jsonBody` = ref `validateLine.results.response` (`{ error: "MAPPING_INCOMPLETE: line <n> of invoice <number> has no <field>." }`) |
