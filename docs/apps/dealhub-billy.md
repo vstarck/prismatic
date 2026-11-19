@@ -20,7 +20,7 @@ Infraspeak, custom events (+ router), Generic Router (old platform), Subskribe G
 ## Component `dealhub-billy`
 
 - **Connection** `billingToken` ("DealHub Billy Connection."): `baseUrl`, `secretKey`, `tenantId`. `tenantId` is
-  declared but no action or data source reads it.
+  declared but no action or data source reads it; the payment endpoints' code steps do (see *ERP payments*).
 - **Auth to DealHub = HMAC, not a bearer token.** Every request carries
   `X-Prismatic-Timestamp` (Unix seconds) and `X-Prismatic-Signature` = hex HMAC-SHA256(`secretKey`,
   `timestamp + "." + JSON.stringify(body)`); an empty body signs `timestamp + "."`. Source: `src/client.ts`,
@@ -117,3 +117,58 @@ middle flow (the router calls entity flows directly), a 100 s sleep instead of 4
 - NetSuite Subskribe declares a **"Tenant Name"** string var (Error Reporting page). Xero reads it but doesn't declare it.
 - ⚠ Get Recipients is `support.concat(client)`: no separator. With the shipped defaults (5 support addresses,
   client `"[]"`), the last support address becomes `…[]`. Same code in both.
+
+## ERP payments (Xero, NetSuite Subskribe)
+
+Read from the exports on 2026-11-19 (`integrations/xero/xero-export.yml` 942cebd, `xero-webhooks-export.yml` dee6d0a,
+`integrations/netsuite subskribe/ns-billy-export.yml` ddd7b81). Maintainer, 2026-11-19: DealHub's developers own these
+endpoints and will make reasonable changes we need (requirements below).
+
+### Endpoints (DealHub backend, `{baseUrl}` of the Billy connection)
+Called with `fetch` from code steps; no `dealhub-billy` action exists for them. Signed differently from the component:
+hex HMAC-SHA256(`secretKey`, `timestamp.tenantId.body`), headers `X-Prismatic-Timestamp`, `X-Prismatic-Signature`,
+`X-Prismatic-Tenant-Id`, query `?tenantId=`.
+
+| Endpoint | Body | Returns | Used by |
+|---|---|---|---|
+| `POST /prismatic/getPaymentsByInvoiceInternalId` | `{ invoiceInternalId }` (= the invoice's ERP internal id) | DealHub's payments on the invoice, each with `paymentInternalId` (the ERP payment id) | Xero, NetSuite |
+| `POST /prismatic/syncPayment` | `invoiceInternalId`, `externalId`, `internalId` (both = ERP payment id), `amount`, `invoice_balance`, `currency`, `payment_date` (ISO), `payment_type` (`EXTERNAL`), `note` | text; NetSuite stores it on the ERP payment (likely the DealHub payment id, UNVERIFIED) | Xero, NetSuite |
+| `PATCH /prismatic/callback/PAYMENT/{id}` | `{ customerExternalId, status, externalId, internalId, message }` | — | Xero Payment Sync, switched off (`performSync = false`) |
+
+Unknown (DealHub's backend is not in the repo): whether `syncPayment` rejects an `internalId` it already has, and
+whether it checks `amount` against the balance. Both callers check for duplicates themselves first.
+
+### DealHub → ERP: router event "Payment Sync"
+Flow name `Payment Sync` (= `eventType`) in Xero and NetSuite. `dataPayload.payment` (`id`, `amount`, …) and
+`dataPayload.invoiceSyncData.erpInternalId` (the ERP invoice id). Xero creates the payment and returns `{ id, tranId }` =
+the Xero `PaymentID`; the router's callback stores it in DealHub, where the inbound check later finds it as
+`paymentInternalId` (inference from both sides). No real payload sample yet.
+
+### ERP → DealHub
+| | Xero "Process Webhook" | NetSuite "Process Payments NS" |
+|---|---|---|
+| Trigger | Xero webhook INVOICE UPDATE, via the "Xero - Webhooks" router | schedule (polling) |
+| Payments read | all payments on the invoice (Xero has no payment event) | SuiteQL: `CustPymt` with `externalid IS NULL` |
+| Skip | ERP payment id already a `paymentInternalId` in DealHub | the same |
+| After success | nothing | writes the `syncPayment` answer into the NetSuite payment's `externalId` |
+| On failure | deletes the Xero payment (if AUTHORISED, not reconciled) | log only |
+
+NetSuite's older "Payment Via ERP" (schedule) still uses the old platform's `dealhub-billing` `createPayment`.
+
+### "Xero - Webhooks" (separate integration, 1 synchronous flow)
+Xero has one webhook URL and signing key per **app** (third-party sources; Xero's docs block automated reads), so all
+tenants' events reach one URL. The flow checks `x-xero-signature` (base64 HMAC-SHA256 of the raw body; 401 when bad, for
+Xero's intent-to-receive check), lists the "Xero" integration's instances through the Prismatic API, and POSTs each event
+to the "Process Webhook" flow of the enabled instance whose "Xero Tenant Id" equals the event's `tenantId`. It answers
+Xero only after all of that.
+
+### Issues found in DealHub's code (reportable: behavior and security)
+- **Security:** `xero-webhooks-export.yml` carries what `iview check` flags as a real Prismatic connection `apiKey`
+  (45 chars; value not looked at). That key can read every instance's config: rotate.
+- **Security:** `verifySignature` logs the Xero verifier token and both signatures on every delivery.
+- Xero: every failed `syncPayment` (DealHub down, 4xx, missing currency) deletes the customer's Xero payment; the delete
+  step runs even when its payload step decided not to delete.
+- Xero (plausible, unverified): a payment from "Payment Sync" makes Xero send INVOICE UPDATE within seconds, before the
+  router's callback stores its id in DealHub, so "Process Webhook" can sync it back (duplicate, or rejection → delete).
+- Xero "Payment Sync": pays into the first active BANK account, no currency match, no payment date.
+- NetSuite "Process Payments NS": the committed query still has a debug filter `AND t.tranid='PYMT44'`.

@@ -36,13 +36,23 @@ FX (cross-currency) payments.
       `updated_at` moves with it. Still unknown: how a payment clears. Details: `docs/apps/rillet.md`, Invoice payments
 - [ ] Rillet → DealHub mechanism: webhook `invoice-payment-updated` (sends the *invoice*, not the payment; re-read
       `GET /invoices/{id}/payments`; HMAC check in a code step; max 5 webhooks per org) vs polling
-      `GET /invoice-payments?updated.gt=…` (descending, page to the end, move the watermark last). Recommend one
-- [ ] DealHub side of (1): which call records a payment on a DealHub invoice: `dealhub-billy` `createPayment`
-      (`POST /createPaymentErp`) or `dealhubCallback` with entity PAYMENT? Contract and fields (ask DealHub)
-- [ ] DealHub side of (2): which Subskribe router event carries a payment, its payload (real sample), its flow name
-- [ ] Dedup: Rillet payments have no external reference and no idempotency parameter. Decide the payment identity
-      (e.g. invoice + amount + date, or a DealHub payment id kept somewhere) and how a retry is detected
-- [ ] Echo: how a payment written by us is recognised when it comes back (Rillet webhook after our POST; DealHub event after our call)
+      `GET /invoice-payments?updated.gt=…` (descending, page to the end, move the watermark last).
+      **Recommendation (awaiting the maintainer): polling, one scheduled flow per instance, modelled on NetSuite's
+      "Process Payments NS"** (the PRD's default). Rillet webhooks are per organization, so unlike Xero (one URL per app)
+      no central webhook router would be needed; the webhook can come later as an accelerator. See *Findings*
+- [x] DealHub side of (1): `POST /prismatic/syncPayment`, after `POST /prismatic/getPaymentsByInvoiceInternalId`
+      (Xero and NetSuite use them; `docs/apps/dealhub-billy.md`, ERP payments). Not `createPaymentErp`. DealHub's devs own
+      the endpoints and will make reasonable changes (maintainer, 2026-11-19): see *Requirements for DealHub*
+- [ ] DealHub side of (2): event "Payment Sync" (flow name; `dataPayload.payment`, `dataPayload.invoiceSyncData.erpInternalId`),
+      from the Xero and NetSuite code. Still needed: a real sample
+- [ ] Dedup: Rillet payments have no external reference and no idempotency parameter. **Proposal:** the identity is the
+      Rillet payment id, stored in DealHub as `paymentInternalId` (as Xero and NetSuite do); skip it when DealHub has it;
+      `syncPayment` idempotent on it (R1). NetSuite's second marker (writing back onto the ERP payment) isn't possible:
+      a Rillet payment takes only amount, date and account
+- [ ] Echo: how a payment written by us is recognised when it comes back (Rillet webhook after our POST; DealHub event after our call).
+      **Proposal:** DealHub → Rillet: the outbound flow saves each created Rillet payment id (flow state) before it
+      returns, and the poll skips those ids, so the poll can't race the router's callback (the race Xero likely has).
+      Rillet → DealHub: DealHub sends no "Payment Sync" for a payment `syncPayment` created (R4)
 - [ ] `account_code` (required on Rillet payments): a bank account's code (`GET /bank-accounts`); each bank account has
       one subsidiary and one currency, so the code depends on both. Config var per subsidiary/currency, or per payment method?
 
@@ -53,6 +63,35 @@ FX (cross-currency) payments.
 ### Phase 2: DealHub → Rillet
 - [ ] Component: Create Invoice Payment (`POST /invoices/{id}/payments`)
 - [ ] Flow, steps, tests, YAML; mocked runs; end-to-end with DealHub
+
+## Findings (2026-11-19)
+Sources: PRD stories 11–14, the sandbox spike (`docs/apps/rillet.md`, Invoice payments), DealHub's Xero and NetSuite code
+(`docs/apps/dealhub-billy.md`, ERP payments).
+- Payments work on `REVENUE_RECOGNITION_ONLY` invoices (PRD open item 1, answered by the spike): tell DealHub.
+- A payment created through the API is `UNCLEARED`. The PRD ingests only successful payments unless "Ingest uncleared
+  payments" is on, so with the toggle off, payments recorded in Rillet reach DealHub only once cleared (how: unknown).
+- PRD: "Rillet keeps an idempotency key for 24 hours", "Idempotency-Key on each POST": not in the spec; payments have
+  no idempotency parameter.
+- PRD lost-callback check (same amount and date = same payment) would merge two real partial payments of the same
+  amount on one day: a backstop at most.
+- Polling can't see a deleted payment (no tombstone), so PRD's `PAYMENT_REMOVED_IN_ERP` needs the webhook.
+- The cash account (`account_code`) depends on subsidiary and currency, not only on provider and type (PRD).
+- Arc scope leaves out the PRD's outbound void (delete an uncleared Rillet payment) and the logging of later edits:
+  a conscious gap, to confirm.
+- Amounts come back normalized (`"100.00"` → `"100"`): compare as numbers. Paid = `total − amount_due`.
+- Don't copy from Xero: delete-on-failure, logging secrets, answering the webhook only after the work, picking the
+  first bank account.
+
+## Requirements for DealHub
+Send to DealHub's developers (maintainer: they will make reasonable changes).
+- R1 `syncPayment` is idempotent on (`invoiceInternalId`, `internalId`): a known Rillet payment id returns the existing
+  DealHub payment and creates nothing.
+- R2 `syncPayment` returns JSON with the DealHub payment id (today: a text body).
+- R3 an amount above the balance plus one cent is rejected with a typed reason (`AMOUNT_MISMATCH`, PRD).
+- R4 no "Payment Sync" event for a payment that `syncPayment` created (echo).
+- R5 a real "Payment Sync" payload sample, and the payment fields it guarantees (amount, currency, date, method).
+- R6 confirm `getPaymentsByInvoiceInternalId` lists both ERP-created payments and payments we pushed to the ERP, with
+  `paymentInternalId` set.
 
 ## Open questions
 - ~~Can payments be recorded on `REVENUE_RECOGNITION_ONLY` invoices at all?~~ Yes (spike, 2026-11-19).
@@ -68,3 +107,9 @@ FX (cross-currency) payments.
   arc active. Spike done: a 100.00 USD payment (account `11111`, Mercury Checking US) on INV-TEST-1 (`0995bf9b-…`,
   `REVENUE_RECOGNITION_ONLY`, 1304.25) was accepted as `UNCLEARED`; the invoice went `PARTIALLY_PAID`, `amount_due`
   1204.25; the payment shows in both list endpoints. The arc's design can go ahead. Payment left in the sandbox.
+- 2026-11-19: Reviewed DealHub's payment code (Xero webhooks + Process Webhook + Payment Sync, NetSuite Process Payments NS):
+  the DealHub side of both directions exists (`syncPayment`, `getPaymentsByInvoiceInternalId`, event "Payment Sync").
+  Maintainer: DealHub's devs own those endpoints and will make reasonable changes; requirements R1–R6 drafted. Recommended
+  polling per instance (NetSuite's model); dedup and echo proposals in Phase 0. Security issues found in Xero webhooks
+  (committed API key, logged token) to report.
+
