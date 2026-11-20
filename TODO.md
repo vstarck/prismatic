@@ -10,6 +10,7 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 - [x] ~~Re-import `rillet.yml` (rillet v7)~~ published as integration v4 · 0005
 - [ ] Export "Rillet" after the line-loop import (to commit), then publish it as integration v5 · 0005 · @maintainer
 - [ ] Update the customer instance to integration v5 (line loop; supersedes v4; instance-level version update, no marketplace, same config vars), then post one invoice end to end · 0005 · @DealHub
+- [ ] Push `DEV-51920` (component commits up to fd33527, Get Invoice) and publish `rillet` v8 to DEV (`npm run builder -- publish rillet --org dev --confirm dev`) · 0007 · @maintainer
 - [ ] Send DealHub's devs the payment requirements R1–R7 (arc 0007) and PRD open item 1's answer (payments work on revenue-recognition-only invoices) · 0007 · @maintainer
 - [ ] Report to DealHub (security): a Prismatic connection API key committed in `xero-webhooks-export.yml` (rotate), and the Xero verifier token logged by `verifySignature`; the Stripe "ACH Webhook" acting on unsigned events (fake payments possible), the Subskribe router's HMAC secret committed; plus the Xero delete-on-failure behavior (`docs/apps/dealhub-billy.md`, ERP payments) · @maintainer
 - [ ] Spike: capture a real Rillet webhook delivery (sandbox webhook → scratch Prismatic flow that records headers and body; needs approval) · 0007 · @us
@@ -31,7 +32,6 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 ## Later
 - [ ] Use `accountSyncData.erpInternalId` to skip Find Customer · 0005
 - [ ] Delete the old "DEV Rillet" integration (`SW5…YTNhMjc5`) in DEV · 0005 · @maintainer
-- [ ] Push `DEV-51920` (component commits not on a remote, e.g. 21ecd45) when DealHub's maintainer asks · 0005 · @maintainer
 - [ ] Component: pre-existing Biome format drift (examplePayloads, findCustomer inputs) · 0005
 - [ ] Report Error steps (rillet-dev) still use step-id constants · 0005
 

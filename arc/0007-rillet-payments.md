@@ -60,6 +60,8 @@ FX (cross-currency) payments.
       one subsidiary and one currency, so the code depends on both. Config var per subsidiary/currency, or per payment method?
 
 ### Phase 1: Rillet → DealHub
+- [x] Component: Get Invoice (`GET /invoices/{id}` → `{ found, invoice }`, 404 → `found: false`; design
+      `docs/superpowers/specs/2026-11-20-rillet-get-invoice-design.md`). Ready, not published (component fd33527)
 - [ ] Component: list payments of an invoice / list payments updated since (+ webhook verification if chosen)
 - [ ] Flow, steps, tests, YAML; mocked runs; end-to-end with DealHub
 
@@ -184,3 +186,6 @@ Send to DealHub's developers (maintainer: they will make reasonable changes). R1
   integration (recommended) vs Xero-style router integration.
 - 2026-11-20: Compared local (flow in the instance) vs singleton router for the Rillet webhook: recommended local.
   Corrected the echo proposal (Prismatic state can't close the race); added R7 for DealHub.
+- 2026-11-20: Get Invoice added to the `rillet` component (DealHub commits 1c59f93, fd33527; builder surface + probe).
+  Maintainer chose `found: false` on 404 (DealHub branches on conditions). Fresh review: ids `.`/`..` now rejected.
+  Live read-only tests pass. To do: push DEV-51920, publish `rillet` v8.
