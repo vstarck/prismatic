@@ -61,7 +61,7 @@ FX (cross-currency) payments.
 
 ### Phase 1: Rillet → DealHub
 - [x] Component: Get Invoice (`GET /invoices/{id}` → `{ found, invoice }`, 404 → `found: false`; design
-      `docs/superpowers/specs/2026-11-20-rillet-get-invoice-design.md`). Ready, not published (component fd33527)
+      `docs/superpowers/specs/2026-11-20-rillet-get-invoice-design.md`). Published as `rillet` v8 to DEV (component fd33527, 2026-11-20)
 - [ ] Component: list payments of an invoice / list payments updated since (+ webhook verification if chosen)
 - [ ] Flow, steps, tests, YAML; mocked runs; end-to-end with DealHub
 
@@ -188,4 +188,4 @@ Send to DealHub's developers (maintainer: they will make reasonable changes). R1
   Corrected the echo proposal (Prismatic state can't close the race); added R7 for DealHub.
 - 2026-11-20: Get Invoice added to the `rillet` component (DealHub commits 1c59f93, fd33527; builder surface + probe).
   Maintainer chose `found: false` on 404 (DealHub branches on conditions). Fresh review: ids `.`/`..` now rejected.
-  Live read-only tests pass. To do: push DEV-51920, publish `rillet` v8.
+  Live read-only tests pass. To do: push DEV-51920, publish `rillet` v8.- 2026-11-20: `rillet` v8 published to DEV (maintainer); record = live v8 (fd33527).
