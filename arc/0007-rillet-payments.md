@@ -110,8 +110,10 @@ From `docs/apps/rillet.md` (Webhooks) and the Xero review; to turn into a design
 - Asynchronous flow (Rillet waits 30 s); dedup on `X-Rillet-Id`.
 - Missed deliveries: Rillet retries (3 × 5 groups) then marks the webhook failed. A later event on the same invoice
   repairs it; a manual resync covers the rest. The main weakness of webhooks: keep a recovery path.
-- Echo: our own outbound payments come back as events right away (the race Xero likely has): the outbound flow records
-  the Rillet payment ids it created before returning; the webhook flow skips them.
+- Echo: our own outbound payments come back as events right away (the race Xero likely has). **Not solvable with
+  Prismatic state** (corrected 2026-11-20): flow/cross-flow state is loaded at execution start and written only at the
+  end of a successful execution, whole, last writer wins, so the webhook execution our POST triggers starts before the
+  outbound execution writes the id. Only DealHub knows a payment is in flight: requirement R7.
 - Deletions are visible (unlike polling): PRD's `PAYMENT_REMOVED_IN_ERP` becomes possible.
 - Where: a "Rillet Webhook" flow inside the Rillet integration; every instance gets its own URL (endpoint type
   `flow_specific`), registered in that customer's Rillet org. No separate router integration.
@@ -126,6 +128,13 @@ From `docs/apps/rillet.md` (Webhooks) and the Xero review; to turn into a design
 - Constraint (maintainer, 2026-11-19): DealHub's way first; harden within their patterns. Open: a flow inside the Rillet
   integration (recommended; Xero's router exists only because Xero has one URL per app) vs a Xero-style separate
   "Rillet - Webhooks" integration, if DealHub's way requires it.
+- Local vs singleton (2026-11-20). Same in both: the outbound flow ("Payment Sync" router event → Rillet instance), the
+  inbound processing (in the instance either way: it holds the Rillet and Billy connections), the signature code, the
+  per-customer webhook registration and token. Singleton only: Rillet's webhook headers carry no organization id (body =
+  the invoice), so the customer would have to be in the URL (`?customer=…`), i.e. per-customer URLs anyway; it needs
+  every customer's token (copied, or looked up with an org-wide API key), a second integration and a hop; one failure
+  hits all customers. Its one advantage: a URL that never changes, which matters only if instance flow URLs change on
+  version updates (spike). Recommendation: both directions inside the Rillet instance.
 - Next: a spike with a real delivery: register a sandbox webhook (Rillet admin UI) pointing at a scratch Prismatic flow
   that only records headers and body (needs approval: a sandbox setting change plus one payment event).
 
@@ -136,13 +145,15 @@ URL in their own Rillet settings; no central router like Xero's is needed). Give
 which do you prefer, and what delay do your customers expect?
 
 ## Requirements for DealHub
-Send to DealHub's developers (maintainer: they will make reasonable changes).
+Send to DealHub's developers (maintainer: they will make reasonable changes). R1–R7.
 - R1 `syncPayment` is idempotent on (`invoiceInternalId`, `internalId`): a known Rillet payment id returns the existing
   DealHub payment and creates nothing.
 - R2 `syncPayment` returns JSON with the DealHub payment id (today: a text body).
 - R3 an amount above the balance plus one cent is rejected with a typed reason (`AMOUNT_MISMATCH`, PRD).
 - R4 no "Payment Sync" event for a payment that `syncPayment` created (echo).
 - R5 a real "Payment Sync" payload sample, and the payment fields it guarantees (amount, currency, date, method).
+- R7 echo: when `syncPayment` comes for an invoice that has a DealHub payment already sent to the ERP and not yet
+  linked (same amount, no ERP id), link that payment to the incoming `internalId` instead of creating a new one.
 - R6 confirm `getPaymentsByInvoiceInternalId` lists both ERP-created payments and payments we pushed to the ERP, with
   `paymentInternalId` set.
 
@@ -171,3 +182,5 @@ Send to DealHub's developers (maintainer: they will make reasonable changes).
   Webhook design inputs recorded; next is a spike capturing a real Rillet webhook delivery.
 - 2026-11-19: Maintainer: follow DealHub's way, secure as much as possible within it. Open: webhook flow in the
   integration (recommended) vs Xero-style router integration.
+- 2026-11-20: Compared local (flow in the instance) vs singleton router for the Rillet webhook: recommended local.
+  Corrected the echo proposal (Prismatic state can't close the race); added R7 for DealHub.
