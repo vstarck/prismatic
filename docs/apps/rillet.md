@@ -167,6 +167,10 @@ All from the spec. Lists take `limit` and `cursor`. `sort_by` sorts **descending
     USD, US subsidiary). Each bank account belongs to one subsidiary and currency, so the code depends on both.
   - Not tested: a code that isn't a cash account, a currency other than the invoice's, an overpayment, how the payment
     leaves `UNCLEARED`, and whether `invoice-payment-updated` fires. The test payment stays in the sandbox (UNCLEARED, deletable).
+- **Unknown invoice id (curl + live test, sandbox, 2026-11-20):** `GET /invoices/{id}/payments` answers **200
+  `{"payments": []}`**, not 404, while `GET /invoices/{id}` answers 404; a non-UUID id gets 400
+  (`IllegalArgumentException`). So an empty payment list doesn't prove the invoice exists.
+- `GET /invoices/{id}` returns item `quantity` as a string (`"1.0000000000"`), amounts as Rillet formats them (`"1200.3"`).
 - A deleted payment can't be listed, so polling can't detect deletions (inference: there is no deleted filter or tombstone in the spec).
 
 ## Webhooks
