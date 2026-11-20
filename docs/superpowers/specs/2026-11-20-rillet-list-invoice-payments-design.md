@@ -25,11 +25,12 @@ One sensible way: mirror Get Invoice (`found` flag on 404, the maintainer's choi
   404 → `{ found: false, payments: [] }`, Rillet's body dropped. Other failures throw.
 - Example payload: shaped from a read-only GET on INV-TEST-1 (one UNCLEARED 100.00 payment from the 2026-11-19 spike), ids replaced.
 - No `debug` input.
+- **Observed 2026-11-20 (live, sandbox):** for an invoice id Rillet doesn't know, this endpoint answers **200 `{"payments": []}`, not 404** (`GET /invoices/{id}` does 404; a malformed id gets 400). So `found: false` doesn't detect an unknown invoice here: flows check the invoice with Get Invoice first. The shape and the 404 handling stay (implementation ruling; dropping `found` is open for the maintainer).
 
 ## Tests
 - Mocked: found with payments; empty list; missing `payments` key; 404; trim; encode; blank, `.`, `..` (no request); 401;
   5xx retried.
-- Live, read-only: INV-TEST-1 → one payment, `UNCLEARED`, amount 100; unknown id → `found: false`.
+- Live, read-only: INV-TEST-1 → one payment, `UNCLEARED`, amount 100; unknown id → `{ found: true, payments: [] }` (observed; see Design).
 
 ## Around it
 Builder surface + probe, README row ✅, release as `rillet` v9 (maintainer pushes and publishes).

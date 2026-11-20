@@ -68,7 +68,7 @@ builder on Node 26.
   Invoice tests unchanged and passing.
 - [ ] **Step 6: Live tests (read-only):** Find Invoice by External Reference (`CUSTOMER_CUSTOM`, `INV-ID-1`) → List
   Invoice Payments → `found: true`, a payment with `status: "UNCLEARED"` and `amount.amount === "100"`; unknown UUID →
-  `found: false`. Expected: 5 passed (with the existing 3).
+  `{ found: true, payments: [] }` (observed during execution: Rillet answers 200, not 404; see the spec's Design). Expected: 5 passed (with the existing 3).
 - [ ] **Step 7: README row** `| ✅ List Invoice Payments | Payments on one invoice, as returned (\`found: false\` on 404) | \`GET /invoices/{id}/payments\` |`.
 - [ ] **Step 8: Commit** (DealHub repo, scan first):
   `DEV-51920: Rillet integration (Prismatic) - ERP integration V2 - List Invoice Payments: payments on one invoice, found: false on 404.`
