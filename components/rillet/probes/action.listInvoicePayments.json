@@ -1,0 +1,34 @@
+{
+  "connection": { "key": "rilletApiKey", "values": { "environment": "sandbox" } },
+  "cases": [
+    {
+      "name": "found",
+      "expect": "success",
+      "inputs": { "invoiceId": "0199e21a-14c2-7abc-9d3e-223344556677" },
+      "http": [
+        {
+          "method": "GET",
+          "url": "https://sandbox.api.rillet.com/invoices/0199e21a-14c2-7abc-9d3e-223344556677/payments",
+          "status": 200,
+          "body": { "payments": [{ "id": "0199e21a-14c2-7abc-9d3e-556677889900", "status": "UNCLEARED", "amount": { "amount": "100", "currency": "USD" }, "date": "2026-11-19", "account_code": "11111", "memo": "{{PII}}" }] }
+        }
+      ]
+    },
+    {
+      "name": "not found",
+      "expect": "success",
+      "inputs": { "invoiceId": "0199e21a-14c2-7abc-9d3e-223344556677" },
+      "http": [
+        { "method": "GET", "url": "https://sandbox.api.rillet.com/invoices/0199e21a-14c2-7abc-9d3e-223344556677/payments", "status": 404, "body": { "title": "Not Found", "detail": "No invoice for {{PII}}" } }
+      ]
+    },
+    {
+      "name": "api error echoes the request",
+      "expect": "error",
+      "inputs": { "invoiceId": "0199e21a-14c2-7abc-9d3e-223344556677" },
+      "http": [
+        { "method": "GET", "url": "https://sandbox.api.rillet.com/invoices/0199e21a-14c2-7abc-9d3e-223344556677/payments", "status": 422, "body": { "detail": "Unprocessable request for {{PII}}" } }
+      ]
+    }
+  ]
+}
