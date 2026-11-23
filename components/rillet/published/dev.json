@@ -1,9 +1,9 @@
 {
-  "version": 10,
-  "signature": "a961c31417c56d3c85cbd807125d77576a4e3087",
-  "date": "2026-11-23T12:38:04.961Z",
-  "componentCommit": "9612efe33008d092961475c0dc7d9182fc9a4b37",
-  "repoCommit": "7af180b911359ac0d77d70be69f0a0755cf511f1",
+  "version": 11,
+  "signature": "e75484d00b8ce69f00dd7692a4d113a8a5ba2021",
+  "date": "2026-11-23T17:17:43.537Z",
+  "componentCommit": "abe8ed717f71cffb77fb68b279ce5e74b453bb43",
+  "repoCommit": "b1418b0d066d5bcdee5542e3613ef7fb732ab7c0",
   "surface": {
     "actions": {
       "createCustomer": {
@@ -100,7 +100,16 @@
       }
     },
     "dataSources": {},
-    "triggers": {},
+    "triggers": {
+      "rilletWebhook": {
+        "inputs": {
+          "connection": {
+            "type": "connection",
+            "required": true
+          }
+        }
+      }
+    },
     "connections": {
       "rilletApiKey": {
         "inputs": {
@@ -111,6 +120,10 @@
           "environment": {
             "type": "string",
             "required": true
+          },
+          "webhookToken": {
+            "type": "password",
+            "required": false
           }
         }
       }
