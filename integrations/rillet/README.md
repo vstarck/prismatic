@@ -7,11 +7,11 @@ The DealHub Subskribe → Rillet integration. Arc 0005. What and why: `TARGET.md
 |---|---|
 | Name / category | "Rillet" / "Accounting & Finance" |
 | Org / stack | "DealHub - EU - Dev", `https://app.eu-west-2.prismatic.io` |
-| Component | `rillet` v7 (private, `external/prismatic/components/rillet`) |
+| Component | `rillet` v11 (private, `external/prismatic/components/rillet`) |
 | Endpoint configuration | **Instance and Flow Specific** (`flow_specific`): the router looks up each flow's own URL |
 | Flow security | **Secured by Customer (optional)** on every flow, as in Xero: the router posts with no `Api-Key` header and ignores errors, so a secured flow would fail silently (TARGET Q14) |
 | Integration ID | `SW50ZWdyYXRpb246NjA0MDQ5YTItMTMzYS00ZmU1LThiYjEtOWVmNDQ4YWUwNzA3` (imported from `rillet.yml`, 2026-11-17) |
-| Status | MVP (happy paths, fixed mapping). **End-to-end test passed (2026-11-18)**: deployed, configured with the wizard, an invoice posted in Subskribe reached the instance, Invoice Posted created the customer (through Create Account Rillet) and the invoice in Rillet, and Subskribe shows a successful Invoice Sync Job. Mocked runs 1–5 passed before the review (2026-11-17). **Line loop (2026-11-19)**: imported into DEV, mocked runs 3, 4 and 6 pass (loop results verified; a bad line stops at "Return Line Error", the last step). Importable YAML: `rillet.yml`. Export: `rillet-export.yml` (right after the import: parses identical to `rillet.yml`, only line folding differs) |
+| Status | MVP (happy paths, fixed mapping). **End-to-end test passed (2026-11-18)**: deployed, configured with the wizard, an invoice posted in Subskribe reached the instance, Invoice Posted created the customer (through Create Account Rillet) and the invoice in Rillet, and Subskribe shows a successful Invoice Sync Job. Mocked runs 1–5 passed before the review (2026-11-17). **Line loop (2026-11-19)**: imported into DEV, mocked runs 3, 4 and 6 pass (loop results verified; a bad line stops at "Return Line Error", the last step). Importable YAML: `rillet.yml`. Export: `rillet-export.yml` (right after the import: parses identical to `rillet.yml`, only line folding differs). **Payments (arc 0007 Phase 1, 2026-11-23)**: flows "Rillet Webhook" and "Update Invoice Payments" built and tested locally, not imported yet; the trigger's and FIFO's YAML keys await the designer round-trip (plan `docs/superpowers/plans/2026-11-23-rillet-payments-webhook.md`, Tasks 9–10) |
 
 **Import:** `rillet.yml` is generated from this page and `steps/` by `node integrations/rillet/build-yaml.mjs --write`
 (never edit it by hand; `npm test` fails when it is stale). `prism integrations validate-yaml` passes on it (DEV,
@@ -27,7 +27,7 @@ written: they set the step ids the code reads (`Get Account Input` → `getAccou
 
 | Var | Type | Visibility | Default | Notes |
 |---|---|---|---|---|
-| Rillet Connection | connection, `rillet` → "Rillet API Key" (`rilletApiKey`) | customer | — | environment + API key |
+| Rillet Connection | connection, `rillet` → "Rillet API Key" (`rilletApiKey`) | customer | — | environment + API key; Webhook Token (optional, rillet v11): the token of this instance's Rillet webhook, needed by "Rillet Webhook" |
 | External Reference Type | string | org | `dealhub` | customers only; must exist in the customer's Rillet org |
 | Rillet Subsidiary Id | string | customer | — | every invoice goes to this subsidiary |
 | Rillet Product Id | string | customer | — | every line uses this product |
@@ -97,6 +97,51 @@ Cross-flow trigger. The router posts to this flow's webhook URL after every rout
 | 3 | Dealhub Callback | dealhub-billy → Dealhub Callback | `connectionInput` = cv Dealhub Billy Connection · `customerExternalId` = ref `parseCallback.results.customerExternalId` · `entity` = ref `parseCallback.results.entity` · `entityId` = ref `parseCallback.results.id` · `entityData` = ref `parseCallback.results.payload` · `debugInput` = `false`. **Step error handling: ignore** |
 | 4 | Return Callback Response | stop-execution → Stop Execution | `statusCode` `200` · `contentType` `application/json` · `jsonBody` = ref `parseCallback.results.id` |
 
+## Flow "Rillet Webhook"
+
+Arc 0007 Phase 1 (design `docs/superpowers/specs/2026-11-23-rillet-payments-webhook-design.md`). The one Rillet webhook
+URL of an instance. Asynchronous: Rillet gets its 2xx at once. The trigger verifies the signature before any step
+runs and passes on only `{ entity, event, eventId, timestamp, id }`: no step can skip the check or read the raw body.
+
+| # | Step name | Component → action | Inputs |
+|---|---|---|---|
+| 1 | Rillet Webhook Trigger | rillet → Rillet Webhook | `connection` = cv Rillet Connection (its Webhook Token). YAML keys UNVERIFIED until the round-trip export |
+| 2 | Get Event | code | `steps/get-event.cjs` |
+| 3 | Payments Changed | branch → If Condition is Met | branch "Yes": `isTrue(ref getEvent.results.paymentsChanged)`; else branch "Else" (other events: logged, ignored) |
+| 3.Yes.1 | Update Payments | cross-flow → Invoke Flow | `flowName` = `Update Invoice Payments` · `data` = ref `getEvent.results.flowInput` (`{ invoiceId }`) |
+
+**Rillet setup (per customer):** Rillet → Organization Settings → Webhooks: add the instance's "Rillet Webhook" URL for
+`invoice-payment-updated` (5 webhooks per Rillet org), then put the token Rillet generates in the Rillet Connection's
+Webhook Token. Without a token every delivery is rejected (fail closed).
+
+## Flow "Update Invoice Payments"
+
+Webhook trigger, asynchronous, **Sequential (FIFO)** (keys from the round-trip export; no flow retry, no dedup id):
+two events for one invoice run one after the other, and the second re-reads DealHub. Works from `{ invoiceId }` alone,
+so the same flow serves Rillet Webhook and a manual resync (POST `{ "invoiceId": "<Rillet invoice id>" }` to its URL).
+No router input yet (R8).
+
+| # | Step name | Component → action | Inputs |
+|---|---|---|---|
+| 1 | Update Invoice Payments Trigger | webhook-triggers → Universal Webhook | defaults |
+| 2 | Get Input | code | `steps/get-payments-input.cjs` (`{ invoiceId }` only, else throws) |
+| 3 | Get Invoice | rillet → Get Invoice | `connection` = cv Rillet Connection · `invoiceId` = ref `getInput.results.invoiceId` |
+| 4 | Check Invoice | code | `steps/check-invoice.cjs` (found, and a `CUSTOMER_CUSTOM` reference, case-insensitive) |
+| 5 | Is Ours | branch → If Condition is Met | branch "Yes": `isTrue(ref checkInvoice.results.ours)`; else branch "Else" |
+| 5.Else.1 | Return Skipped | stop-execution → Stop Execution | `statusCode` `200` · `jsonBody` = ref `checkInvoice.results.response` (`{ invoiceId, skipped: "NOT_FOUND" \| "NOT_OURS" }`) |
+| 6 | List Invoice Payments | rillet → List Invoice Payments | `connection` = cv Rillet Connection · `invoiceId` = ref `getInput.results.invoiceId` |
+| 7 | Get DealHub Payments | code | `steps/get-dealhub-payments.cjs` (`POST /prismatic/getPaymentsByInvoiceInternalId`, Billy connection, Xero's HMAC) |
+| 8 | Get Missing Payments | code | `steps/get-missing-payments.cjs` (SUCCESSFUL and UNCLEARED payments DealHub lacks, oldest first; FAILED, synced-then-FAILED and deleted: logged only) |
+| 9 | Loop Over Items | loop → Loop Over Items (Repeat for Each) | `items` = ref `getMissingPayments.results.missing` |
+| 9.1 | Sync Payment | code | `steps/sync-payment.cjs` (`POST /prismatic/syncPayment`; returns `{ ok, paymentId, error }`, never throws) |
+| 10 | Build Response | code | `steps/build-payments-response.cjs` (throws naming the failed payments; else `{ id, tranId }`) |
+| 11 | Return Payments Response | stop-execution → Stop Execution | `statusCode` `200` · `jsonBody` = ref `buildResponse.results` |
+
+Sync Payment body (Xero's fields): `invoiceInternalId` = Rillet invoice id · `externalId` = `internalId` = Rillet payment
+id · `amount` · `invoice_balance` = balance before the payment (`amount_due` + this and every later missing payment) ·
+`currency` · `payment_date` = the payment's date at `T00:00:00Z` · `payment_type` `EXTERNAL` · `note` `Imported from
+Rillet payment <id>`. A failed sync never touches the Rillet payment.
+
 ## Mocked runs (designer test config)
 
 Test config: Rillet sandbox connection, `Rillet Subsidiary Id` `01a10f22-87ae-77a6-b339-e91fe501ab05`, `Rillet Product Id`
@@ -112,6 +157,12 @@ invented data) on stdout and what to check on stderr; `--list` shows the runs. A
 | 3, 4 | Invoice Posted | invoice `INV-ID-<N>` / `INV-TEST-<N>` for `ACCT-<N>` |
 | 5 | Dealhub Callback | the router's callback for run 3's invoice (`--rillet-id <Rillet invoice id>`) |
 | 6 | Invoice Posted | invoice `INV-ID-<N>-bad` for `ACCT-<N>` (no new customer), line 1 without `amount` |
+| 7 | Update Invoice Payments | `{ invoiceId }` of a Rillet invoice of ours (`--rillet-id <id>`, no tag): syncs what DealHub lacks; a re-run syncs none (needs the Billy connection) |
+| 8 | Update Invoice Payments | an invoice Rillet doesn't have: stops at "Return Skipped" with `NOT_FOUND` |
+
+"Rillet Webhook" can't take a pasted body (the trigger checks the signature): send a signed delivery to its test URL
+with `npm run rillet:webhook -- --url <URL> --invoice-id <Rillet invoice id>` (`RILLET_WEBHOOK_TOKEN` in `.env`, the
+same token as the test connection's Webhook Token). `--bad-signature` and `--age-seconds 600` must be rejected.
 
 To check after each run: Create Account returns `{ id, tranId: "ACCT-N" }`; Invoice Posted returns `{ id, tranId: "INV-TEST-N" }`
 (from "Return Invoice Response", or "Return Existing Invoice" on a re-sent tag), and `syncAccount.results` is plain

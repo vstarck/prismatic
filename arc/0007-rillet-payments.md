@@ -165,7 +165,7 @@ URL in their own Rillet settings; no central router like Xero's is needed). Give
 which do you prefer, and what delay do your customers expect?
 
 ## Requirements for DealHub
-Send to DealHub's developers (maintainer: they will make reasonable changes). R1–R7.
+Send to DealHub's developers (maintainer: they will make reasonable changes). R1–R8; R1 is the key one.
 - R1 `syncPayment` is idempotent on (`invoiceInternalId`, `internalId`): a known Rillet payment id returns the existing
   DealHub payment and creates nothing.
 - R2 `syncPayment` returns JSON with the DealHub payment id (today: a text body).
@@ -176,6 +176,9 @@ Send to DealHub's developers (maintainer: they will make reasonable changes). R1
   linked (same amount, no ERP id), link that payment to the incoming `internalId` instead of creating a new one.
 - R6 confirm `getPaymentsByInvoiceInternalId` lists both ERP-created payments and payments we pushed to the ERP, with
   `paymentInternalId` set.
+- R8 (optional, later; Phase 1 design 2026-11-23): a manual "Update Invoice Payments" router event for an invoice (e.g.
+  its ERP internal id in `dataPayload`, as in their "Payment Sync"). We add the router input and a defined result for
+  every stop path (not found, not ours) when they define it.
 
 ## Open questions
 - ~~Can payments be recorded on `REVENUE_RECOGNITION_ONLY` invoices at all?~~ Yes (spike, 2026-11-19).

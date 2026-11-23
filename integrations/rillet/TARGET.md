@@ -39,7 +39,7 @@ Draft acceptance criteria:
 | Invoice cancellation | DealHub → Rillet | DealHub event `Invoice Cancelled` | credit memo + apply (NetSuite way) **or** delete/void in Rillet | DealHub | P0 | `Invoice Cancelled` |
 | Sync status | Rillet → DealHub (callback) | end of each flow | SUCCESS/FAILURE + ids | — | P0 | `Dealhub Callback` |
 | Lookups (items/SKUs, tax codes, subsidiaries) | Rillet read | inside flows | read/validate | Rillet | P0 | `Get Look Up Entities` |
-| Payments / invoice status | Rillet → DealHub | Rillet webhook `invoice-payment-updated` | update DealHub | Rillet | **P1?** `DECISION NEEDED` | — (new) |
+| Payments | Rillet → DealHub | Rillet webhook `invoice-payment-updated` (one URL per instance) | sync the payments DealHub lacks (`syncPayment`); deletions and failures logged only | Rillet | P1 (arc 0007 Phase 1, built 2026-11-23) | — (new; Xero's "Process Webhook" shape) |
 | Contracts | DealHub → Rillet | ? | ? | ? | **`DECISION NEEDED`** (see §11 Q1) | — (new) |
 
 Out of scope (proposed): bills, vendors, journal entries, reports, bank.
@@ -60,7 +60,9 @@ Out of scope (proposed): bills, vendors, journal entries, reports, bank.
   Two more ways Find can say `found: false` wrongly: an **unknown external reference type** (Rillet answers `200` with an
   empty list, observed on customers) and, UNVERIFIED, voided invoices still listed under the same reference (→ "several").
   The flow must create the reference type up front (wizard) and treat "several" as a stop, not a retry.
-- **Rillet webhooks:** dedup on `X-Rillet-Id`.
+- **Rillet webhooks:** no dedup on `X-Rillet-Id` (arc 0007 design, 2026-11-23): "Update Invoice Payments" runs FIFO and
+  re-reads Rillet and DealHub, so a repeated event finds nothing to sync. A payment's identity in DealHub is its Rillet id
+  (`paymentInternalId`). R1 (DealHub rejects a known `internalId`) is still asked as a second guard.
 
 ## 5. Field mapping
 To be produced from (a) the NetSuite integration's mapping config (account, address, invoice, invoice-lines
@@ -81,7 +83,8 @@ exceptions, so we keep polling but make it bounded and adaptive.
 | Invoice Cancelled | cross-flow | — | find Rillet invoice by `erpInternalId` → credit memo + apply / delete → callback |
 | Dealhub Callback | cross-flow | — | reuse as is. **Only the router calls it** (single callback path; NetSuite's customer flow also called it directly) |
 | Report Error | cross-flow | — | reuse as is (SendGrid) |
-| Rillet Router (P1) | Rillet webhook | async | verify HMAC in code → dedup `X-Rillet-Id` → route on entity/event |
+| Rillet Webhook (P1, built) | rillet → Rillet Webhook trigger | async | the trigger verifies the signature (component code, not a code step) → `INVOICE`/`PAYMENT_UPDATED` → Invoke Flow "Update Invoice Payments"; other events logged |
+| Update Invoice Payments (P1, built) | Universal Webhook, Sequential (FIFO) | async | `{ invoiceId }` → Get Invoice → ours? → Rillet and DealHub payments → sync the missing ones; also a manual resync |
 | Rillet API helper | — | — | Shared code snippet (auth, version header, 429 backoff, pagination) reused by code steps |
 
 - **Alternative to polling (if the poll's cost or latency matters):** entity flows call back themselves on success,
@@ -121,7 +124,7 @@ exceptions, so we keep polling but make it bounded and adaptive.
 | Dealhub Billy Connection | connection (scoped) | hidden | Subskribe platform, as in the Xero integration (old DealHub platform is deprecated; see Q12) |
 | Field mappings (account, invoice, lines, credit memo) | jsonForm | customer | As in NetSuite integration |
 | Error email recipients (support / client) | string | org / customer | As in NetSuite integration |
-| Rillet Webhook Token (P1) | string (secret) | org | HMAC verification |
+| Webhook Token (P1) | field of the Rillet Connection (`webhookToken`, password, rillet v11), not a config var | customer | the Rillet Webhook trigger's signature check; empty = every delivery rejected |
 
 ## 8. Non-functional
 - Rillet rate limit: 600/min (prod), **100/min (sandbox)**. Invoice flows with many lines plus lookups must batch or cache lookups.
@@ -192,3 +195,4 @@ RFC 9457 `type`/`detail` in `erpSyncMessage`.
 - 2026-11-18: Supervisor review applied: early returns (Stop Execution per case), customer lookup inside Invoice Posted, no step-id constants, comment lines stripped from the YAML, latest public components; idempotency UUID moved into `rillet` v6.
 - 2026-11-18: Idempotency key: UUID v8 of `dealhub:invoice:<number>` (rillet v7) replaces the UUID v5 with a private namespace (v6). Rillet accepts any UUID version (checked in the sandbox).
 - 2026-11-19: Invoice Posted loops over the invoice lines (Validate Line, Build Line), as DealHub's other integrations do; a bad line (no id, amount or quantity, or a non-numeric amount, tax or period date) stops with `400` `MAPPING_INCOMPLETE`. Same Rillet body for valid invoices. Design: `docs/superpowers/specs/2026-11-19-rillet-line-loop-design.md`.
+- 2026-11-23: Arc 0007 Phase 1 built (design `docs/superpowers/specs/2026-11-23-rillet-payments-webhook-design.md`): flows "Rillet Webhook" (rillet v11 trigger verifies Rillet's signature) and "Update Invoice Payments" (FIFO, re-reads by invoice id, syncs SUCCESSFUL and UNCLEARED payments DealHub lacks). Webhook token moved into the Rillet Connection; no `X-Rillet-Id` dedup (§4).
