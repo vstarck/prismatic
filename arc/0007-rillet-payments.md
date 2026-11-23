@@ -211,3 +211,7 @@ Send to DealHub's developers (maintainer: they will make reasonable changes). R1
 - 2026-11-23: Scratch capture integration imported into DEV (maintainer's go); curl smoke test: a code step gets the
   exact raw JSON bytes as `rawBody.data` (Buffer), custom header names arrive lowercased. Next: the maintainer registers
   the Rillet webhook (test URL; `invoice-payment-updated` + `invoice-updated`), sets the token, records and deletes a payment.
+- 2026-11-23: Real delivery captured (1.00 payment on INV-TEST-1): `INVOICE`/`PAYMENT_UPDATED`, ISO timestamp, signature =
+  Base64 HMAC-SHA256 keyed by the **Base64-decoded** token over `timestamp.id.entity.event.rawBody`; body = the invoice;
+  no `invoice-updated` delivery. Also a browser GET hit the open URL and ran the flow: the real flow must reject
+  unsigned requests first. Details: `docs/apps/rillet.md` (Webhooks, Observed). Deletion still to test.

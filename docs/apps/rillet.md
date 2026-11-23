@@ -186,6 +186,20 @@ All from the spec. Lists take `limit` and `cursor`. `sort_by` sorts **descending
 
 Source: [Webhooks](https://docs.api.rillet.com/docs/webhooks); spec `webhooks` and `components.parameters`.
 
+**Observed (sandbox → Prismatic, 2026-11-23, one `invoice-payment-updated` delivery after a 1.00 payment):**
+
+| Topic | Observed |
+|---|---|
+| Event headers | `X-Rillet-Entity: INVOICE`, `X-Rillet-Event: PAYMENT_UPDATED` (not `INVOICE_PAYMENT`/`UPDATED`) |
+| `X-Rillet-Id` | a UUID per delivery (event id), not the invoice id |
+| `X-Rillet-Timestamp` | ISO 8601 with nanoseconds (`2026-11-23T12:55:46.038534844Z`), not Unix seconds; signed as is |
+| Signature | one value, 44 chars: Base64 HMAC-SHA256 over `timestamp.id.entity.event.rawBody`, **keyed by the Base64-decoded token**. The token used as is doesn't match. Plain HMAC: no AES |
+| Body | the invoice after the payment (`PARTIALLY_PAID`, `amount_due` 1203.25), with `external_references`; compact JSON |
+| Latency | ~9 s from Rillet's timestamp to the Prismatic execution start |
+| Other events | no `invoice-updated` delivery for the payment |
+
+Source: `integrations/rillet-webhook-capture/`, Capture step results (arc 0007).
+
 ### Prismatic implications
 - Prismatic's built-in **HMAC Webhook trigger hashes only the body**, so it **can't** verify Rillet's signature.
   Use a universal webhook trigger, then a code step that recomputes the HMAC from `rawBody.data` and the
@@ -207,7 +221,8 @@ Source: [Webhooks](https://docs.api.rillet.com/docs/webhooks); spec `webhooks` a
 - **Webhook signature:** the spec's `X-Rillet-Signature` description says *"Computed using HMAC-SHA256 and AES encrypted
   with the configured webhook token"*. The guide describes plain HMAC-SHA256. The guide's code examples reportedly
   Base64-decode the token before using it as the key, which its prose doesn't mention (UNVERIFIED: read via an agent,
-  not re-checked). Settle both against a real delivery. Prismatic side settled (2026-11-23): a code step gets the exact raw body
+  not re-checked). **Settled 2026-11-23 by a real delivery:** plain HMAC (no AES), key = Base64-decoded token (see
+  Webhooks, Observed). Prismatic side settled (2026-11-23): a code step gets the exact raw body
   (`rawBody.data`, Buffer), so any recipe over the raw body is checkable.
 
 ## To verify with sandbox access
