@@ -106,7 +106,7 @@ const SYNC_BODY = {
   amount: 100,
   invoice_balance: 1304.25,
   currency: 'USD',
-  payment_date: '2026-11-19T00:00:00Z',
+  payment_date: '2026-11-19T12:00:00Z',
   payment_type: 'EXTERNAL',
   note: 'Imported from Rillet payment p1',
 };

@@ -4,6 +4,8 @@
 // Missing = Rillet SUCCESSFUL or UNCLEARED payments DealHub doesn't know, oldest first (date, then id). Everything else
 // is logged, never acted on: FAILED payments, synced payments that turned FAILED, synced payments deleted in Rillet,
 // synced payments whose amount changed in Rillet (an UNCLEARED payment can be edited; maintainer, 2026-11-23).
+// payment_date: Rillet gives a date only; noon UTC keeps the same calendar day from UTC-11 to UTC+11 wherever DealHub
+// displays it (midnight UTC would show the day before in the Americas).
 // Returns { missing: [syncPayment body] }. invoice_balance = the balance before the payment, as Xero computes it:
 // Rillet's amount_due plus this and every later missing payment, added exactly (decimal strings, no floats).
 
@@ -62,7 +64,7 @@ module.exports = async ({ logger }, stepResults) => {
         amount: Number(p.amount.amount),
         invoice_balance: addDecimals([amountDue, ...missing.slice(i).map((m) => m.amount.amount)]),
         currency: p.amount.currency,
-        payment_date: `${p.date}T00:00:00Z`,
+        payment_date: `${p.date}T12:00:00Z`,
         payment_type: "EXTERNAL",
         note: `Imported from Rillet payment ${p.id}`,
       })),

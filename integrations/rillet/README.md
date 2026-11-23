@@ -139,7 +139,7 @@ No router input yet (R8).
 
 Sync Payment body (Xero's fields): `invoiceInternalId` = Rillet invoice id · `externalId` = `internalId` = Rillet payment
 id · `amount` · `invoice_balance` = balance before the payment (`amount_due` + this and every later missing payment) ·
-`currency` · `payment_date` = the payment's date at `T00:00:00Z` · `payment_type` `EXTERNAL` · `note` `Imported from
+`currency` · `payment_date` = the payment's date at `T12:00:00Z` (noon UTC: same calendar day in any timezone from UTC−11 to UTC+11) · `payment_type` `EXTERNAL` · `note` `Imported from
 Rillet payment <id>`. A failed sync never touches the Rillet payment.
 
 ## Mocked runs (designer test config)

@@ -1342,7 +1342,7 @@ flows:
                       amount: Number(p.amount.amount),
                       invoice_balance: addDecimals([amountDue, ...missing.slice(i).map((m) => m.amount.amount)]),
                       currency: p.amount.currency,
-                      payment_date: `${p.date}T00:00:00Z`,
+                      payment_date: `${p.date}T12:00:00Z`,
                       payment_type: "EXTERNAL",
                       note: `Imported from Rillet payment ${p.id}`,
                     })),

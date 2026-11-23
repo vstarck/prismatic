@@ -96,7 +96,7 @@ DealHub router (later, R8)    ─▶ "Update Invoice Payments" by name (not buil
 - **Sync Payment body** (Xero's fields): `invoiceInternalId` = Rillet invoice id; `externalId` = `internalId` = Rillet
   payment id; `amount` (number); `invoice_balance` = the balance before this payment (`amount_due` plus this and every
   later missing payment, as Xero computes it); `currency` from the payment; `payment_date` = the payment's `date` at
-  `T00:00:00Z`; `payment_type: "EXTERNAL"`; `note: "Imported from Rillet payment <id>"`.
+  `T12:00:00Z` (noon UTC, maintainer 2026-11-23: midnight UTC shows the day before in the Americas); `payment_type: "EXTERNAL"`; `note: "Imported from Rillet payment <id>"`.
 - **Order**: the two flows go after the existing ones (the router posts unknown events to an instance's first flow).
 - **No router input yet** (review, 2026-11-23): an early stop ("not found", "not ours") would end with no `id`, and the
   router would report SUCCESS with an empty `internalId`, which could wipe the invoice's ERP id in DealHub. The router

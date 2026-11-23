@@ -189,6 +189,9 @@ Send to DealHub's developers (maintainer: they will make reasonable changes). R1
   Rillet Connection's Webhook Token (our design, not the client's answer).
 - DealHub: can a synced payment be updated (a second `syncPayment` with the same `internalId`, or another endpoint)?
   Rillet allows editing an `UNCLEARED` payment; today "Update Invoice Payments" only logs the amount drift.
+- DealHub: is `syncPayment`'s `invoice_balance` informational, or does the backend check it (e.g. R3)? Xero sends the
+  balance before the payment (current due + this payment, the same base for every payment of a run); we send it in
+  order (current due + this and every later missing payment). Same value when one payment is missing.
 
 ## Log
 - 2026-11-18: Planned at the client's request (Rillet → DealHub first, then DealHub → Rillet). Goal, scope and exit
@@ -260,3 +263,4 @@ Send to DealHub's developers (maintainer: they will make reasonable changes). R1
   misconfiguration message (as designed); a signed delivery is refused 400 "no webhook token" (test config has none yet:
   fail closed); run 7 on INV-000001 (`47c0c27d-…`) passes every Rillet step, then **DealHub answers HTTP 501 to
   `getPaymentsByInvoiceInternalId`** (Billy connection of the test instance). Asked the maintainer / DealHub.
+- 2026-11-23: `payment_date` = the Rillet date at noon UTC (was midnight: shows the day before in the Americas).
