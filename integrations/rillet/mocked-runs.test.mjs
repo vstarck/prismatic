@@ -18,7 +18,7 @@ const validate = async (b) => {
     run(validateLine, { getInvoicePayload: { results: p }, loopOverItems: { currentItem, index } })));
 };
 
-test('runs lists runs 1 to 6, each with its flow and what to check', () => {
+test('runs lists runs 1 to 8, each with its flow and what to check', () => {
   assert.deepEqual(runs().map((r) => [r.run, r.flow]), [
     [1, 'Create Account Rillet'],
     [2, 'Create Account Rillet'],
@@ -26,6 +26,8 @@ test('runs lists runs 1 to 6, each with its flow and what to check', () => {
     [4, 'Invoice Posted'],
     [5, 'Dealhub Callback'],
     [6, 'Invoice Posted'],
+    [7, 'Update Invoice Payments'],
+    [8, 'Update Invoice Payments'],
   ]);
   for (const r of runs()) assert.ok(r.title && r.check, `run ${r.run}`);
 });
@@ -74,8 +76,8 @@ test('run 5 is the router callback for run 3\'s invoice', async () => {
   assert.equal((await body(5, { tag: '7' })).payload.internalId, '<Rillet invoice id>');
 });
 
-test('body needs a run from 1 to 6 and a plain tag', async () => {
-  await assert.rejects(body(7, { tag: '7' }), /run/);
+test('body needs a run from 1 to 8 and a plain tag', async () => {
+  await assert.rejects(body(9, { tag: '7' }), /run/);
   await assert.rejects(body(3, {}), /tag/);
   await assert.rejects(body(3, { tag: '../x' }), /tag/);
 });
@@ -98,4 +100,13 @@ test('run 1 prints clean JSON on stdout (no step logging)', () => {
   const r = spawnSync(process.execPath, [CLI, '1', '--tag', '7'], { encoding: 'utf8' });
   assert.equal(r.status, 0);
   assert.equal(JSON.parse(r.stdout).id, 'ACCT-7');
+});
+
+test('run 7 names a Rillet invoice for Update Invoice Payments; run 8 an unknown one', async () => {
+  assert.deepEqual(await body(7, { rilletId: ' 0199e21a-14c2-7abc-9d3e-223344556677 ' }), { invoiceId: '0199e21a-14c2-7abc-9d3e-223344556677' });
+  await assert.rejects(body(7, {}), /rillet-id/);
+  assert.deepEqual(await body(8, {}), { invoiceId: '00000000-0000-0000-0000-000000000000' });
+  const r = spawnSync(process.execPath, [CLI, '8'], { encoding: 'utf8' });
+  assert.equal(r.status, 0);
+  assert.match(r.stderr, /Update Invoice Payments/);
 });

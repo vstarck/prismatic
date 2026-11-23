@@ -20,7 +20,8 @@
     "hooks": "node tools/secrets/install-hook.mjs",
     "prepare": "node tools/secrets/install-hook.mjs --quiet",
     "verify": "node tools/verify.mjs",
-    "rillet:mocked": "node integrations/rillet/mocked-runs.mjs"
+    "rillet:mocked": "node integrations/rillet/mocked-runs.mjs",
+    "rillet:webhook": "node integrations/rillet/send-test-webhook.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",

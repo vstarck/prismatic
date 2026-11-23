@@ -7,6 +7,7 @@
 //   npm run rillet:mocked -- 3 --tag 7           run 3's body on stdout, the flow and checks on stderr
 //   npm run rillet:mocked -- 5 --tag 7 --rillet-id <Rillet invoice id>
 //   npm run rillet:mocked -- 6 --tag 7 | wl-copy (or xclip -selection clipboard)
+//   npm run rillet:mocked -- 7 --rillet-id <Rillet invoice id>   (runs 7 and 8 need no tag)
 
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -29,14 +30,23 @@ const RUNS = [
     check: 'Parse Callback output right; the Billy step fails and is ignored (no connection in the test config)' },
   { run: 6, flow: 'Invoice Posted', title: "bad line (line 1 has no amount), run 3's account",
     check: '400 { error: "MAPPING_INCOMPLETE: line 1 of invoice INV-TEST-<tag>-bad has no amount." }; "Return Line Error" ended last (after Loop Over Items); no invoice in Rillet' },
+  { run: 7, flow: 'Update Invoice Payments', title: 'a Rillet invoice of ours (--rillet-id)',
+    check: 'the payments DealHub lacks are synced ({ id, tranId }); run it again: Get Missing Payments returns none' },
+  { run: 8, flow: 'Update Invoice Payments', title: 'an invoice Rillet does not have',
+    check: 'stops at "Return Skipped" with { invoiceId, skipped: "NOT_FOUND" }; DealHub not called' },
 ];
 
 /** The runs, with their flow and what to check. */
 export const runs = () => RUNS.map((r) => ({ ...r }));
 
-/** The trigger body of run `run`. `tag` tells runs apart; `rilletId` is the Rillet invoice id for run 5. */
+/** The trigger body of run `run`. `tag` tells runs apart; `rilletId` is the Rillet invoice id for runs 5 and 7. */
 export const body = async (run, { tag, rilletId } = {}) => {
   if (!RUNS.some((r) => r.run === run)) throw new Error(`run must be 1 to ${RUNS.length}, got ${run}`);
+  if (run === 7) {
+    if (!String(rilletId ?? '').trim()) throw new Error('run 7 needs --rillet-id <Rillet invoice id>');
+    return { invoiceId: rilletId.trim() };
+  }
+  if (run === 8) return { invoiceId: '00000000-0000-0000-0000-000000000000' };
   if (!/^[A-Za-z0-9]+$/.test(String(tag ?? ''))) throw new Error('tag must be letters and digits, e.g. --tag 7');
   if (run === 6) return withoutFirstAmount(invoicePosted(tag, `${tag}-bad`));
   if (run === 5) return callback(tag, rilletId);
@@ -75,7 +85,7 @@ function callback(tag, rilletId = '<Rillet invoice id>') {
   };
 }
 
-const USAGE = `usage: mocked-runs.mjs <run 1-6> --tag <N> [--rillet-id <id>]
+const USAGE = `usage: mocked-runs.mjs <run 1-8> [--tag <N>] [--rillet-id <id>]
        mocked-runs.mjs --list
 Prints a mocked run's trigger body (JSON) on stdout, its flow and what to check on stderr.
 `;
@@ -92,7 +102,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     try {
       const out = await body(run, { tag: flag('--tag'), rilletId: flag('--rillet-id') });
       const r = RUNS.find((x) => x.run === run);
-      process.stderr.write(`run ${run}: flow "${r.flow}" (${r.title})\ncheck: ${r.check.replaceAll('<tag>', flag('--tag'))}\n`);
+      process.stderr.write(`run ${run}: flow "${r.flow}" (${r.title})\ncheck: ${r.check.replaceAll('<tag>', flag('--tag') ?? '<tag>')}\n`);
       process.stdout.write(`${JSON.stringify(out, null, 2)}\n`);
     } catch (err) {
       process.stderr.write(`${err.message}\n${USAGE}`);
