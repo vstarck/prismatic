@@ -81,3 +81,12 @@ Calls are asynchronous by default and return `{executionId}`. A call is synchron
 Use a custom trigger instead when the caller needs a challenge response, sends XML or YAML, or signs requests with HMAC. The Hash connector offers `hmacWebhookTrigger`.
 
 Source: https://prismatic.io/docs/components/webhook-triggers.md ; https://prismatic.io/docs/integrations/triggers/webhook/sending-data.md
+
+**Observed in a code step (DealHub DEV, 2026-11-23, universal trigger v9, code v11, JSON body):**
+- `results.rawBody.data` is present for JSON bodies too, as a Buffer with the exact bytes sent (spacing kept), next to
+  the parsed `results.body.data`. So HMAC checks can use the raw body; `JSON.stringify(body.data)` differs from it.
+- Header-name casing in `results.headers` is mixed: custom headers came lowercased (`x-rillet-id`, `content-type`),
+  proxy headers capitalized (`X-Amzn-Trace-Id`, `User-Agent`). Look headers up case-insensitively.
+- The code step's `context.webhookUrls[flow.name]` equals the flow's test URL in the designer's test instance.
+
+Source: `integrations/rillet-webhook-capture/` smoke test (curl), Capture step result.

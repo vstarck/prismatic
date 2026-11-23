@@ -208,3 +208,6 @@ Send to DealHub's developers (maintainer: they will make reasonable changes). R1
 - 2026-11-23: Maintainer chose to drop `found` from List Invoice Payments (it said `true` for unknown invoices): result
   `{ payments }`, a 404 throws (component 9612efe, probe updated). No flow used it. To do: push DEV-51920, publish v10.
 - 2026-11-23: `rillet` v10 published to DEV (maintainer); record = live v10 (9612efe).
+- 2026-11-23: Scratch capture integration imported into DEV (maintainer's go); curl smoke test: a code step gets the
+  exact raw JSON bytes as `rawBody.data` (Buffer), custom header names arrive lowercased. Next: the maintainer registers
+  the Rillet webhook (test URL; `invoice-payment-updated` + `invoice-updated`), sets the token, records and deletes a payment.

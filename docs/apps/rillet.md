@@ -207,7 +207,8 @@ Source: [Webhooks](https://docs.api.rillet.com/docs/webhooks); spec `webhooks` a
 - **Webhook signature:** the spec's `X-Rillet-Signature` description says *"Computed using HMAC-SHA256 and AES encrypted
   with the configured webhook token"*. The guide describes plain HMAC-SHA256. The guide's code examples reportedly
   Base64-decode the token before using it as the key, which its prose doesn't mention (UNVERIFIED: read via an agent,
-  not re-checked). Settle both against a real delivery.
+  not re-checked). Settle both against a real delivery. Prismatic side settled (2026-11-23): a code step gets the exact raw body
+  (`rawBody.data`, Buffer), so any recipe over the raw body is checkable.
 
 ## To verify with sandbox access
 - ~~Payments on `REVENUE_RECOGNITION_ONLY` invoices~~: accepted, `status` and `amount_due` move (2026-11-19, see

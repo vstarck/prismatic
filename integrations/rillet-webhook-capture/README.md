@@ -4,7 +4,8 @@
 when the spike is done. No TARGET.md: it ships nothing.
 
 - **Org / stack:** DealHub - EU - Dev, `https://app.eu-west-2.prismatic.io` (prism profile `dealhub-dev`)
-- **Prismatic integration ID:** _TBD (after import)_
+- **Prismatic integration ID:** `SW50ZWdyYXRpb246MzhiYjM5YWMtMDUwMy00MmNmLWIyMmQtMDliYjU0ZTllNzhm` (imported 2026-11-23).
+  Test URL: `prism integrations flows list <id> --profile dealhub-dev`
 - **Build:** `node integrations/rillet-webhook-capture/build-yaml.mjs --write` (from `steps/capture.cjs`, tested by `npm test`)
 
 ## Shape
@@ -40,7 +41,10 @@ visible in the execution: sandbox data only.
 3. Rillet sandbox → Organization Settings → Webhooks: add a webhook to that URL for `invoice-payment-updated`
    (one of 5 per org). Copy the generated token into `Rillet Webhook Token` (test configuration). Not in git, not in chat.
 4. Rillet UI: record a payment on INV-TEST-1, then delete it.
-5. Read each execution's Capture result (designer → executions), or `prism executions` read-only.
+5. Read each execution's Capture result (designer → executions), or
+   `npx prism executions step-result get -e <executionId> -s Capture --profile dealhub-dev --yes -p .tmp/…json`
+   (`--yes`: the CLI marks it as mutating because of the local file; it only queries. It then fails its own output
+   schema check, but the file is written. `executions steps/get` don't find test-instance executions)
 6. Record the answers in `docs/apps/rillet.md` (Webhooks, Discrepancies) and arc 0007. A sanitized body can become a
    fixture.
 7. Clean-up: delete the Rillet webhook, then this integration in DEV.

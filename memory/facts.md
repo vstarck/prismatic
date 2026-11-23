@@ -54,6 +54,10 @@
 - DealHub ids in Rillet: customers use the org-wide type **`dealhub`**; invoices and lines use **`CUSTOMER_CUSTOM`** (Rillet allows only its own integration types, one per object, on revenue-recognition-only invoices: ADR 0009). (No per-entity types; other DealHub ERPs use the ERP's native external id, so there was no name to copy.) Sandbox also has a stray `external_id` type (admin asked to delete). Default slug to be a config var, NetSuite-style. _(source: maintainer, 2026-11-16/17; docs/apps/rillet.md)_
 - Component release loop: commit both repos (the builder refuses a dirty component folder, README row included), maintainer pushes `DEV-51920` and runs `builder publish rillet --org dev --confirm dev`, then `status` and commit `published/dev.json`. New actions get no `debug` input (Spectral's debug logs bodies). _(source: session, 2026-11-17)_
 
+- prism 11 (2026-11-23): `executions steps/get/list` don't see designer test-instance executions; use
+  `executions step-result get -e <id> -s <step> --yes -p <file>` (flagged mutating only for the local file; it ends with
+  an `OUTPUT_SCHEMA_MISMATCH` error but writes the file). _(source: session + CLI source, 2026-11-23)_
+
 ## Environment
 - Repo lives at `~/code/dacodes/prismatic` on the maintainer's machine. _(source: session, 2026-10-29)_
 - Docs style: keep docs dry and simple: short lists and tables, no narrative, no repetition. _(source: maintainer, 2026-11-12)_
