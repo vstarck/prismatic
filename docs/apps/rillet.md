@@ -186,7 +186,7 @@ All from the spec. Lists take `limit` and `cursor`. `sort_by` sorts **descending
 
 Source: [Webhooks](https://docs.api.rillet.com/docs/webhooks); spec `webhooks` and `components.parameters`.
 
-**Observed (sandbox → Prismatic, 2026-11-23, one `invoice-payment-updated` delivery after a 1.00 payment):**
+**Observed (sandbox → Prismatic, 2026-11-23, `invoice-payment-updated` deliveries after a 1.00 payment and its deletion):**
 
 | Topic | Observed |
 |---|---|
@@ -197,6 +197,8 @@ Source: [Webhooks](https://docs.api.rillet.com/docs/webhooks); spec `webhooks` a
 | Body | the invoice after the payment (`PARTIALLY_PAID`, `amount_due` 1203.25), with `external_references`; compact JSON |
 | Latency | ~9 s from Rillet's timestamp to the Prismatic execution start |
 | Other events | no `invoice-updated` delivery for the payment |
+| Payment deleted | **fires the same `INVOICE`/`PAYMENT_UPDATED`**, body = the invoice after the deletion (`amount_due` back to 1204.25). Nothing tells an add from a delete: re-read the payments and compare |
+| Latency (2nd) | ~1 s |
 
 Source: `integrations/rillet-webhook-capture/`, Capture step results (arc 0007).
 
@@ -232,7 +234,7 @@ Source: `integrations/rillet-webhook-capture/`, Capture step results (arc 0007).
 - What `AR_ONLY` does, and whether Rillet supports it.
 - Whether the `Idempotency-Key` header is honoured on `POST /customers` and `POST /invoices/{id}/payments`.
 - Approval workflow: does the approved invoice keep its `external_references`? Does `invoice-created` fire on approval?
-- How a payment goes from `UNCLEARED` to cleared, and whether a deleted payment fires `invoice-payment-updated`.
-- Webhook signature key handling (see *Discrepancies*).
+- How a payment goes from `UNCLEARED` to cleared (a deleted payment does fire `invoice-payment-updated`: 2026-11-23).
+- ~~Webhook signature key handling~~: Base64-decoded token (2026-11-23, see Webhooks, Observed).
 - The default API version when no header is sent. (A request without the header still gets `200` on `/api-key`, observed 2026-11-04; that doesn't tell which version answered.)
 - Tax handling (tax rates are list-only; invoice tax update endpoint).

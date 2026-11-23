@@ -65,7 +65,7 @@ FX (cross-currency) payments.
 - [x] Component: List Invoice Payments (`GET /invoices/{id}/payments` → `{ payments }`; an unknown invoice gives
       200 `[]`, not 404: check with Get Invoice first; a 404 throws). v9 had a `found` flag; dropped in component 9612efe
       (2026-11-23), published as `rillet` v10 to DEV
-- [ ] Spike: capture a real delivery. Scratch integration `integrations/rillet-webhook-capture/` (DealHub DEV, maintainer
+- [x] Spike: capture a real delivery (done 2026-11-23: `docs/apps/rillet.md`, Webhooks, Observed). Scratch integration `integrations/rillet-webhook-capture/` (DealHub DEV, maintainer
       2026-11-23); runbook in its README. Events fired by the maintainer in Rillet's UI (payment, then its deletion)
 - [ ] Webhook signature check (code step or component trigger; key handling settled by the webhook spike)
 - [ ] Flow, steps, tests, YAML; mocked runs; end-to-end with DealHub
@@ -215,3 +215,7 @@ Send to DealHub's developers (maintainer: they will make reasonable changes). R1
   Base64 HMAC-SHA256 keyed by the **Base64-decoded** token over `timestamp.id.entity.event.rawBody`; body = the invoice;
   no `invoice-updated` delivery. Also a browser GET hit the open URL and ran the flow: the real flow must reject
   unsigned requests first. Details: `docs/apps/rillet.md` (Webhooks, Observed). Deletion still to test.
+- 2026-11-23: Deleting the payment fired the same `INVOICE`/`PAYMENT_UPDATED` (body = invoice, `amount_due` back to
+  1204.25): add and delete look alike, so the flow re-reads payments and compares with DealHub. A Rillet payment
+  missing from the list = deleted in Rillet (PRD's `PAYMENT_REMOVED_IN_ERP`; deletions after sync are out of scope:
+  decide whether to log them). Spike done; still open: the URL surviving a version update (needs a deployed instance).
