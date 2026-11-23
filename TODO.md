@@ -10,16 +10,18 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 - [x] ~~Re-import `rillet.yml` (rillet v7)~~ published as integration v4 · 0005
 - [ ] Export "Rillet" after the line-loop import (to commit), then publish it as integration v5 · 0005 · @maintainer
 - [ ] Update the customer instance to integration v5 (line loop; supersedes v4; instance-level version update, no marketplace, same config vars), then post one invoice end to end · 0005 · @DealHub
-- [ ] Send DealHub's devs the payment requirements R1–R7 (arc 0007) and PRD open item 1's answer (payments work on revenue-recognition-only invoices) · 0007 · @maintainer
+- [ ] Message DealHub's devs (brief from the 2026-11-23 session: what we do, endpoints, payloads): the HTTP 501 from `getPaymentsByInvoiceInternalId` in DEV (blocker), R1, unknown-invoice answer, `syncPayment` response, `invoice_balance` checked?, payment update; R1–R8 (arc 0007) and PRD open item 1's answer · 0007 · @maintainer
 - [ ] Report to DealHub (security): a Prismatic connection API key committed in `xero-webhooks-export.yml` (rotate), and the Xero verifier token logged by `verifySignature`; the Stripe "ACH Webhook" acting on unsigned events (fake payments possible), the Subskribe router's HMAC secret committed; plus the Xero delete-on-failure behavior (`docs/apps/dealhub-billy.md`, ERP payments) · @maintainer
 - [ ] Delete the sandbox Rillet webhook (Organization Settings → Webhooks; kills its token) · 0007 · @maintainer
-- [ ] Delete the scratch integration "DEV – Rillet Webhook Capture" in DEV (needs approval) · 0007 · @us
+- [ ] Delete the scratch integration "DEV – Rillet Webhook Capture" in DEV, after FIFO is confirmed on a deployed instance (needs approval) · 0007 · @us
+- [ ] Phase 1 after DealHub's answer: Webhook Token in the "Rillet" test config, full run with payments, publish + DEV instance update (approval), end to end incl. FIFO on the deployed instance (plan Tasks 11–12), then the whole-branch review · 0007 · @us
 - [ ] Tell Vasyl the idempotency step's job moved into the `rillet` component (v7: UUID v8 of `dealhub:invoice:<number>`); ask to coordinate edits to "Rillet" · 0005 · @maintainer
 
 ## Waiting on DealHub
 - [ ] An invoice with tax, a discount and quantity > 1 (or the field meanings: is line `amount` after discount?) · 0005 · @DealHub
 - [ ] Line quantities: `quantity` vs `precisionQuantity` (INV-000003 line 2: 1 vs 10), and how 10000 unit price gives 1,200,000; which quantity should Rillet get? · 0005 · @DealHub
 - [ ] Payments: a real "Payment Sync" payload sample (R5) · 0007 · @DealHub
+- [ ] Payments: why `getPaymentsByInvoiceInternalId` answers HTTP 501 in DEV (2026-11-23 17:49:51 UTC, invoice `47c0c27d-…` = INV-000001); is anything needed to enable the ERP payment endpoints for a Rillet tenant? · 0007 · @DealHub
 
 ## Not yet verified (Rillet MVP)
 - [ ] A bad invoice line through the real router: DealHub shows FAILURE (designer run 6 ends at "Return Line Error"; the router reads the last-ended step) · 0005
