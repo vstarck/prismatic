@@ -12,7 +12,8 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 - [ ] Update the customer instance to integration v5 (line loop; supersedes v4; instance-level version update, no marketplace, same config vars), then post one invoice end to end · 0005 · @DealHub
 - [ ] Send DealHub's devs the payment requirements R1–R7 (arc 0007) and PRD open item 1's answer (payments work on revenue-recognition-only invoices) · 0007 · @maintainer
 - [ ] Report to DealHub (security): a Prismatic connection API key committed in `xero-webhooks-export.yml` (rotate), and the Xero verifier token logged by `verifySignature`; the Stripe "ACH Webhook" acting on unsigned events (fake payments possible), the Subskribe router's HMAC secret committed; plus the Xero delete-on-failure behavior (`docs/apps/dealhub-billy.md`, ERP payments) · @maintainer
-- [ ] Spike: capture a real Rillet webhook delivery (sandbox webhook → scratch Prismatic flow that records headers and body; needs approval) · 0007 · @us
+- [ ] Spike: capture a real Rillet webhook delivery: import `integrations/rillet-webhook-capture/` into DEV, register the sandbox webhook + token, record and delete a payment on INV-TEST-1 (runbook in its README) · 0007 · @maintainer
+- [ ] After the spike: record the findings (`docs/apps/rillet.md`, arc 0007), delete the Rillet webhook and the scratch integration · 0007 · @us
 - [ ] Tell Vasyl the idempotency step's job moved into the `rillet` component (v7: UUID v8 of `dealhub:invoice:<number>`); ask to coordinate edits to "Rillet" · 0005 · @maintainer
 
 ## Waiting on DealHub

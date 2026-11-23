@@ -18,6 +18,7 @@ integrations/
 | [fizzbuzz](fizzbuzz/README.md) | Hand-authored reference (loop + code steps). Not yet imported |
 | [rillet](rillet/TARGET.md) | DealHub ⇄ Rillet. **Target doc draft only** (arc 0005) |
 | [rillet-dev](rillet-dev/README.md) | **Dev only.** "DEV – Rillet": health check, plus the invoice and account flows under construction (steps in `rillet/steps/`) |
+| [rillet-webhook-capture](rillet-webhook-capture/README.md) | **Scratch** (arc 0007): captures one Rillet webhook delivery in DealHub DEV. Delete after the spike |
 
 ## Rules
 
