@@ -132,8 +132,8 @@ No router input yet (R8).
 | 6 | List Invoice Payments | rillet → List Invoice Payments | `connection` = cv Rillet Connection · `invoiceId` = ref `getInput.results.invoiceId` |
 | 7 | Get DealHub Payments | code | `steps/get-dealhub-payments.cjs` (`POST /prismatic/getPaymentsByInvoiceInternalId`, Billy connection, Xero's HMAC) |
 | 8 | Get Missing Payments | code | `steps/get-missing-payments.cjs` (SUCCESSFUL and UNCLEARED payments DealHub lacks, oldest first; FAILED, synced-then-FAILED, deleted, and synced with a different amount (edited in Rillet): logged only) |
-| 9 | Loop Over Items | loop → Loop Over Items (Repeat for Each) | `items` = ref `getMissingPayments.results.missing` |
-| 9.1 | Sync Payment | code | `steps/sync-payment.cjs` (`POST /prismatic/syncPayment`; returns `{ ok, paymentId, error }`, never throws) |
+| 9 | Loop Over Items | loop → Loop Over Items (Repeat for Each) | `items` = ref `getMissingPayments.results.missingPayments` (`{ id, date, amount, currency, invoiceBalance }`) |
+| 9.1 | Sync Payment | code | `steps/sync-payment.cjs` (builds the `syncPayment` body, posts it; returns `{ shouldContinue, reason, paymentId }`, never throws) |
 | 10 | Build Response | code | `steps/build-payments-response.cjs` (throws naming the failed payments; else `{ id, tranId }`) |
 | 11 | Return Payments Response | stop-execution → Stop Execution | `statusCode` `200` · `jsonBody` = ref `buildResponse.results` |
 

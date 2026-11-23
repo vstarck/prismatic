@@ -181,7 +181,7 @@ const updateInvoicePayments = flow('Update Invoice Payments', 'Re-reads one Rill
   step(C.rillet, 'listInvoicePayments', 'List Invoice Payments', { connection: cv('Rillet Connection'), invoiceId: ref('getInput.results.invoiceId') }),
   code('Get DealHub Payments', 'get-dealhub-payments.cjs'),
   code('Get Missing Payments', 'get-missing-payments.cjs'),
-  loopOver('Loop Over Items', 'getMissingPayments.results.missing', [code('Sync Payment', 'sync-payment.cjs')]),
+  loopOver('Loop Over Items', 'getMissingPayments.results.missingPayments', [code('Sync Payment', 'sync-payment.cjs')]),
   code('Build Response', 'build-payments-response.cjs'),
   respond('Return Payments Response', 'buildResponse.results'),
 ], FIFO);

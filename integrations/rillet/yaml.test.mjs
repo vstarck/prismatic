@@ -218,7 +218,7 @@ test('Update Invoice Payments: async; Is Ours Else = Return Skipped; loop body =
   assert.deepEqual(branch('Update Invoice Payments', 'Is Ours', 'Else'), ['Return Skipped']);
   assert.deepEqual(stop('Update Invoice Payments', 'Return Skipped'), ['200', 'checkInvoice.results.response']);
   assert.deepEqual(stop('Update Invoice Payments', 'Return Payments Response'), ['200', 'buildResponse.results']);
-  assert.deepEqual(find('Update Invoice Payments', 'Loop Over Items').inputs.items, { type: 'reference', value: 'getMissingPayments.results.missing' });
+  assert.deepEqual(find('Update Invoice Payments', 'Loop Over Items').inputs.items, { type: 'reference', value: 'getMissingPayments.results.missingPayments' });
   assert.deepEqual(loopBody('Update Invoice Payments', 'Loop Over Items'), ['Sync Payment']);
   for (const name of ['Get Invoice', 'List Invoice Payments']) {
     assert.deepEqual(find('Update Invoice Payments', name).inputs, {

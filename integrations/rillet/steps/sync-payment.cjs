@@ -1,38 +1,59 @@
-// Code step "Sync Payment" (flow "Update Invoice Payments", inside "Loop Over Items").
-// Posts one payment built by "Get Missing Payments" to DealHub (POST /prismatic/syncPayment), as is.
-// Returns { ok, paymentId, error }. Never throws, so one failure doesn't stop the other payments; "Build Response"
-// fails the run at the end. A failure never touches the Rillet payment (no delete-on-failure, unlike Xero).
-const { createHmac } = require("crypto");
+// Posts one missing Rillet payment to DealHub. Never throws, so one failure doesn't stop the others: "Build Response"
+// fails the run at the end. Unlike Xero, a failure never deletes the payment on the ERP side.
+const crypto = require("crypto");
 
-module.exports = async ({ logger, configVars }, stepResults) => {
-  const payment = stepResults.loopOverItems.currentItem;
-  let error = null;
-  try {
-    const response = await signedRequest(configVars["Dealhub Billy Connection"], "/prismatic/syncPayment", payment);
-    if (!response.ok) error = `HTTP ${response.status}`;
-  } catch (e) {
-    error = String(e && e.message).startsWith("Dealhub Billy Connection") ? e.message : "network error";
-  }
-  if (error) logger.error(`syncPayment failed for Rillet payment ${payment.internalId}: ${error}`);
-
-  return { data: { ok: error === null, paymentId: payment.internalId, error } };
-};
-
-// DealHub endpoints for ERP payments, signed as Xero does (docs/apps/dealhub-billy.md): hex HMAC-SHA256(secretKey,
-// `timestamp.tenantId.body`), timestamp in Unix seconds. Same helper in get-dealhub-payments.cjs and sync-payment.cjs
-// (code steps cannot share modules). Never logs the secret, the signature or a body.
-async function signedRequest(connection, path, payload) {
-  const fields = (connection && connection.fields) || {};
-  for (const f of ["baseUrl", "secretKey", "tenantId"]) if (!fields[f]) throw new Error(`Dealhub Billy Connection lacks ${f}`);
-  const body = JSON.stringify(payload);
-  const timestamp = Math.floor(Date.now() / 1000).toString();
-  const signature = createHmac("sha256", fields.secretKey).update(`${timestamp}.${fields.tenantId}.${body}`).digest("hex");
-  const url = `${fields.baseUrl.replace(/\/+$/, "")}${path}?tenantId=${encodeURIComponent(fields.tenantId)}`;
-  const headers = {
+// Signed as DealHub's ERP payment endpoints expect (same as Xero): hex HMAC-SHA256 of `timestamp.tenantId.body`.
+function buildHmacHeaders({ body, secret, timestamp, tenantId }) {
+  const signature = crypto.createHmac("sha256", secret).update(`${timestamp}.${tenantId}.${body}`).digest("hex");
+  return {
     "Content-Type": "application/json",
-    "X-Prismatic-Tenant-Id": fields.tenantId,
+    "X-Prismatic-Tenant-Id": tenantId,
     "X-Prismatic-Timestamp": timestamp,
     "X-Prismatic-Signature": signature,
   };
-  return fetch(url, { method: "POST", headers, body });
 }
+
+module.exports = async ({ logger, configVars }, stepResults) => {
+  const invoiceId = stepResults.getInput.results.invoiceId;
+  const payment = stepResults.loopOverItems.currentItem;
+  const connection = configVars["Dealhub Billy Connection"]?.fields ?? {};
+
+  const fail = (reason, detail) => {
+    logger.error(`syncPayment failed for Rillet payment ${payment.id}: ${detail}`);
+    return { data: { shouldContinue: false, reason, paymentId: payment.id } };
+  };
+
+  const missingField = ["baseUrl", "secretKey", "tenantId"].find((field) => !connection[field]);
+  if (missingField) return fail("billy_connection_incomplete", `Dealhub Billy Connection lacks ${missingField}`);
+  const { baseUrl, secretKey, tenantId } = connection;
+
+  const body = JSON.stringify({
+    invoiceInternalId: invoiceId,
+    externalId: payment.id,
+    internalId: payment.id,
+    amount: Number(payment.amount),
+    invoice_balance: payment.invoiceBalance,
+    currency: payment.currency,
+    // Rillet gives a date only; noon UTC shows the same day in DealHub from UTC-11 to UTC+11.
+    payment_date: `${payment.date}T12:00:00Z`,
+    payment_type: "EXTERNAL",
+    note: `Imported from Rillet payment ${payment.id}`,
+  });
+  const timestamp = Math.floor(Date.now() / 1000).toString();
+  const url = `${baseUrl.replace(/\/+$/, "")}/prismatic/syncPayment?tenantId=${encodeURIComponent(tenantId)}`;
+
+  let response;
+  try {
+    response = await fetch(url, {
+      method: "POST",
+      headers: buildHmacHeaders({ body, secret: secretKey, timestamp, tenantId }),
+      body,
+    });
+  } catch {
+    return fail("dealhub_unreachable", "network error");
+  }
+  if (!response.ok) return fail(`dealhub_http_${response.status}`, `HTTP ${response.status}`);
+
+  logger.info(`Synced Rillet payment ${payment.id} to DealHub invoice ${invoiceId}`);
+  return { data: { shouldContinue: true, reason: null, paymentId: payment.id } };
+};

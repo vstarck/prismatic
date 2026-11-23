@@ -71,7 +71,7 @@ DealHub router (later, R8)    ─▶ "Update Invoice Payments" by name (not buil
   Get Missing Payments   code: Rillet SUCCESSFUL|UNCLEARED payments whose id DealHub lacks, oldest first; logs the
                          rest (FAILED skipped; DealHub ids missing in Rillet = deleted; synced then FAILED; synced
                          with another amount)
-  Loop Over Items        Sync Payment: code, POST /prismatic/syncPayment, returns { ok, paymentId, error }
+  Loop Over Items        Sync Payment: code, builds the body, POST /prismatic/syncPayment, returns { shouldContinue, reason, paymentId }
   Build Response         code: throws if any payment failed; else { id: invoice id, tranId: invoice number }
 ```
 

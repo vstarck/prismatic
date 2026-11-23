@@ -99,6 +99,8 @@ test('missing connection field throws naming the field', async () => {
   }
 });
 
+// What Get Missing Payments hands the loop, and the syncPayment body Sync Payment must build from it.
+const MISSING = { id: 'p1', date: '2026-11-19', amount: '100', currency: 'USD', invoiceBalance: 1304.25 };
 const SYNC_BODY = {
   invoiceInternalId: 'inv-1',
   externalId: 'p1',
@@ -110,26 +112,33 @@ const SYNC_BODY = {
   payment_type: 'EXTERNAL',
   note: 'Imported from Rillet payment p1',
 };
-const loopItem = { loopOverItems: { currentItem: SYNC_BODY, index: 0 } };
+const loopItem = { getInput: { results: { invoiceId: 'inv-1' } }, loopOverItems: { currentItem: MISSING, index: 0 } };
 
-test('syncPayment sends the item verbatim', async () => {
+test('syncPayment builds the body from the missing payment and signs it', async () => {
   const calls = stubFetch(() => ({ status: 200, body: 'dh-payment-9' }));
-  const { data } = await runLogged(syncPayment, loopItem);
-  assert.deepEqual(data, { ok: true, paymentId: 'p1', error: null });
+  const { data, logs } = await runLogged(syncPayment, loopItem);
+  assert.deepEqual(data, { shouldContinue: true, reason: null, paymentId: 'p1' });
   assert.equal(calls[0].url, 'https://dealhub.example.com/prismatic/syncPayment?tenantId=T-1');
   assert.equal(calls[0].body, JSON.stringify(SYNC_BODY));
   expectSigned(calls[0]);
+  assert.deepEqual(logs, ['info Synced Rillet payment p1 to DealHub invoice inv-1']);
 });
 
-test("syncPayment returns ok false on 409 and on a fetch rejection, and doesn't throw", async () => {
+test("syncPayment returns shouldContinue false on 409, a fetch rejection or an incomplete connection, and doesn't throw", async () => {
   stubFetch(() => ({ status: 409, body: 'duplicate' }));
   let r = await runLogged(syncPayment, loopItem);
-  assert.deepEqual(r.data, { ok: false, paymentId: 'p1', error: 'HTTP 409' });
+  assert.deepEqual(r.data, { shouldContinue: false, reason: 'dealhub_http_409', paymentId: 'p1' });
   assert.deepEqual(r.logs, ['error syncPayment failed for Rillet payment p1: HTTP 409']);
 
   stubFetch(() => new TypeError('fetch failed'));
   r = await runLogged(syncPayment, loopItem);
-  assert.deepEqual(r.data, { ok: false, paymentId: 'p1', error: 'network error' });
+  assert.deepEqual(r.data, { shouldContinue: false, reason: 'dealhub_unreachable', paymentId: 'p1' });
+
+  const calls = stubFetch(() => ({ status: 200, body: '' }));
+  r = await runLogged(syncPayment, loopItem, { fields: { ...BILLY.fields, tenantId: '' } });
+  assert.deepEqual(r.data, { shouldContinue: false, reason: 'billy_connection_incomplete', paymentId: 'p1' });
+  assert.deepEqual(r.logs, ['error syncPayment failed for Rillet payment p1: Dealhub Billy Connection lacks tenantId']);
+  assert.equal(calls.length, 0);
 });
 
 test('no log line holds the secret or a signature', async () => {
