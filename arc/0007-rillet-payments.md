@@ -237,3 +237,7 @@ Send to DealHub's developers (maintainer: they will make reasonable changes). R1
 - 2026-11-23: Client approved the in-instance approach and asked for one webhook URL per instance (easier customer setup).
   Maintainer chose option A, one "Rillet Webhook" entry flow (see *Webhook entry point*); not Prismatic's
   instance-specific endpoint type. Echo task line updated to R7 (was the dropped flow-state proposal).
+- 2026-11-23: Phase 1 design approved (`docs/superpowers/specs/2026-11-23-rillet-payments-webhook-design.md`) and
+  planned (`docs/superpowers/plans/2026-11-23-rillet-payments-webhook.md`). Builder: probe `prepare` hook (a trigger
+  probe signs its payload with the canary). Component v11 ready for publish (DealHub `abe8ed7`): trigger
+  `rilletWebhook` and the connection's optional Webhook Token; `builder check rillet` passes.

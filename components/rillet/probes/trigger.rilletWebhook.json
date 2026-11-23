@@ -1,0 +1,36 @@
+{
+  "connection": { "key": "rilletApiKey", "values": { "environment": "sandbox" } },
+  "prepare": "probes/rillet-webhook.prepare.mjs",
+  "cases": [
+    {
+      "name": "signed delivery",
+      "expect": "success",
+      "inputs": {},
+      "payload": {
+        "headers": { "Content-Type": "application/json", "X-Rillet-Entity": "INVOICE", "X-Rillet-Event": "PAYMENT_UPDATED", "X-Rillet-Id": "0199e21a-14c2-7abc-9d3e-000000000001", "X-Rillet-Timestamp": "{{NOW}}", "X-Rillet-Signature": "{{SIGN}}" },
+        "rawBody": { "data": "{\"id\":\"inv-1\",\"memo\":\"{{PII}}\"}", "contentType": "application/json" },
+        "body": { "data": { "id": "inv-1", "memo": "{{PII}}" }, "contentType": "application/json" }
+      }
+    },
+    {
+      "name": "bad signature",
+      "expect": "error",
+      "inputs": {},
+      "payload": {
+        "headers": { "Content-Type": "application/json", "X-Rillet-Entity": "INVOICE", "X-Rillet-Event": "PAYMENT_UPDATED", "X-Rillet-Id": "0199e21a-14c2-7abc-9d3e-000000000002", "X-Rillet-Timestamp": "{{NOW}}", "X-Rillet-Signature": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=" },
+        "rawBody": { "data": "{\"id\":\"inv-1\",\"memo\":\"{{PII}}\"}", "contentType": "application/json" },
+        "body": { "data": { "id": "inv-1", "memo": "{{PII}}" }, "contentType": "application/json" }
+      }
+    },
+    {
+      "name": "stale timestamp",
+      "expect": "error",
+      "inputs": {},
+      "payload": {
+        "headers": { "Content-Type": "application/json", "X-Rillet-Entity": "INVOICE", "X-Rillet-Event": "PAYMENT_UPDATED", "X-Rillet-Id": "0199e21a-14c2-7abc-9d3e-000000000003", "X-Rillet-Timestamp": "2026-01-01T00:00:00.000000000Z", "X-Rillet-Signature": "{{SIGN}}" },
+        "rawBody": { "data": "{\"id\":\"inv-1\",\"memo\":\"{{PII}}\"}", "contentType": "application/json" },
+        "body": { "data": { "id": "inv-1", "memo": "{{PII}}" }, "contentType": "application/json" }
+      }
+    }
+  ]
+}
