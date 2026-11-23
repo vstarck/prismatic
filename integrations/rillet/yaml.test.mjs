@@ -239,3 +239,11 @@ test('no stop step in the new flows has "account" in its name', () => {
     for (const s of allSteps(flow(f)).filter((x) => x.action.key === 'stopExecution')) assert.doesNotMatch(s.name, /account/i);
   }
 });
+
+// Keys from the scratch integration's export (2026-11-23): Sequential (FIFO), no dedup id, no retry (retries block the queue).
+test('Update Invoice Payments trigger runs Sequential (FIFO)', () => {
+  const f = doc.flows.find((x) => x.name === 'Update Invoice Payments');
+  assert.deepEqual(f.queueConfig, { singletonExecutions: false, usesFifoQueue: true });
+  for (const other of doc.flows.filter((x) => x.name !== 'Update Invoice Payments')) assert.equal(other.queueConfig, undefined, other.name);
+  assert.equal(flow('Update Invoice Payments')[0].errorConfig, undefined, 'no retry on the trigger');
+});

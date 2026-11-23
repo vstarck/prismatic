@@ -105,7 +105,7 @@ runs and passes on only `{ entity, event, eventId, timestamp, id }`: no step can
 
 | # | Step name | Component → action | Inputs |
 |---|---|---|---|
-| 1 | Rillet Webhook Trigger | rillet → Rillet Webhook | `connection` = cv Rillet Connection (its Webhook Token). YAML keys UNVERIFIED until the round-trip export |
+| 1 | Rillet Webhook Trigger | rillet → Rillet Webhook | `connection` = cv Rillet Connection (its Webhook Token). Rejections answer HTTP 400 with the reason (observed) |
 | 2 | Get Event | code | `steps/get-event.cjs` |
 | 3 | Payments Changed | branch → If Condition is Met | branch "Yes": `isTrue(ref getEvent.results.paymentsChanged)`; else branch "Else" (other events: logged, ignored) |
 | 3.Yes.1 | Update Payments | cross-flow → Invoke Flow | `flowName` = `Update Invoice Payments` · `data` = ref `getEvent.results.flowInput` (`{ invoiceId }`) |
@@ -116,7 +116,7 @@ Webhook Token. Without a token every delivery is rejected (fail closed).
 
 ## Flow "Update Invoice Payments"
 
-Webhook trigger, asynchronous, **Sequential (FIFO)** (keys from the round-trip export; no flow retry, no dedup id):
+Webhook trigger, asynchronous, **Sequential (FIFO)** (`queueConfig`, keys from the round-trip export; no flow retry, no dedup id; the designer test instance does not enforce it):
 two events for one invoice run one after the other, and the second re-reads DealHub. Works from `{ invoiceId }` alone,
 so the same flow serves Rillet Webhook and a manual resync (POST `{ "invoiceId": "<Rillet invoice id>" }` to its URL).
 No router input yet (R8).

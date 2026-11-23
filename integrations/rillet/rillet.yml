@@ -1094,6 +1094,9 @@ flows:
     isAgentFlow: false
     isSynchronous: false
     name: Update Invoice Payments
+    queueConfig:
+      singletonExecutions: false
+      usesFifoQueue: true
     steps:
       - action:
           component: *a5
