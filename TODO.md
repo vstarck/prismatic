@@ -10,6 +10,7 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 - [x] ~~Re-import `rillet.yml` (rillet v7)~~ published as integration v4 · 0005
 - [ ] Export "Rillet" after the line-loop import (to commit), then publish it as integration v5 · 0005 · @maintainer
 - [ ] Update the customer instance to integration v5 (line loop; supersedes v4; instance-level version update, no marketplace, same config vars), then post one invoice end to end · 0005 · @DealHub
+- [ ] Push `DEV-51920` (up to 9612efe, List Invoice Payments without `found`) and publish `rillet` v10 to DEV (`npm run builder -- publish rillet --org dev --confirm dev`) · 0007 · @maintainer
 - [ ] Send DealHub's devs the payment requirements R1–R7 (arc 0007) and PRD open item 1's answer (payments work on revenue-recognition-only invoices) · 0007 · @maintainer
 - [ ] Report to DealHub (security): a Prismatic connection API key committed in `xero-webhooks-export.yml` (rotate), and the Xero verifier token logged by `verifySignature`; the Stripe "ACH Webhook" acting on unsigned events (fake payments possible), the Subskribe router's HMAC secret committed; plus the Xero delete-on-failure behavior (`docs/apps/dealhub-billy.md`, ERP payments) · @maintainer
 - [ ] Spike: capture a real Rillet webhook delivery: import `integrations/rillet-webhook-capture/` into DEV, register the sandbox webhook + token, record and delete a payment on INV-TEST-1 (runbook in its README) · 0007 · @maintainer

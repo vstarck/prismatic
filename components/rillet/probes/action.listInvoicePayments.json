@@ -15,8 +15,8 @@
       ]
     },
     {
-      "name": "not found",
-      "expect": "success",
+      "name": "404 throws",
+      "expect": "error",
       "inputs": { "invoiceId": "0199e21a-14c2-7abc-9d3e-223344556677" },
       "http": [
         { "method": "GET", "url": "https://sandbox.api.rillet.com/invoices/0199e21a-14c2-7abc-9d3e-223344556677/payments", "status": 404, "body": { "title": "Not Found", "detail": "No invoice for {{PII}}" } }

@@ -62,8 +62,9 @@ FX (cross-currency) payments.
 ### Phase 1: Rillet → DealHub
 - [x] Component: Get Invoice (`GET /invoices/{id}` → `{ found, invoice }`, 404 → `found: false`; design
       `docs/superpowers/specs/2026-11-20-rillet-get-invoice-design.md`). Published as `rillet` v8 to DEV (component fd33527, 2026-11-20)
-- [x] Component: List Invoice Payments (`GET /invoices/{id}/payments` → `{ found, payments }`; an unknown invoice gives
-      200 `[]`, not 404: check with Get Invoice first). Published as `rillet` v9 to DEV (component 1b4247a, 2026-11-20)
+- [x] Component: List Invoice Payments (`GET /invoices/{id}/payments` → `{ payments }`; an unknown invoice gives
+      200 `[]`, not 404: check with Get Invoice first; a 404 throws). v9 had a `found` flag; dropped in component 9612efe
+      (2026-11-23), to publish as `rillet` v10
 - [ ] Spike: capture a real delivery. Scratch integration `integrations/rillet-webhook-capture/` (DealHub DEV, maintainer
       2026-11-23); runbook in its README. Events fired by the maintainer in Rillet's UI (payment, then its deletion)
 - [ ] Webhook signature check (code step or component trigger; key handling settled by the webhook spike)
@@ -204,3 +205,5 @@ Send to DealHub's developers (maintainer: they will make reasonable changes). R1
   fires the events in Rillet's UI (record a payment on INV-TEST-1, then delete it), so no API writes. Scratch
   integration with one code step that tries the four signature recipes and reports only which matched; `npm test`,
   `iview check` and `prism integrations validate-yaml` (DEV) pass.
+- 2026-11-23: Maintainer chose to drop `found` from List Invoice Payments (it said `true` for unknown invoices): result
+  `{ payments }`, a 404 throws (component 9612efe, probe updated). No flow used it. To do: push DEV-51920, publish v10.
