@@ -53,9 +53,10 @@ FX (cross-currency) payments.
       `syncPayment` idempotent on it (R1). NetSuite's second marker (writing back onto the ERP payment) isn't possible:
       a Rillet payment takes only amount, date and account
 - [ ] Echo: how a payment written by us is recognised when it comes back (Rillet webhook after our POST; DealHub event after our call).
-      **Proposal:** DealHub → Rillet: the outbound flow saves each created Rillet payment id (flow state) before it
-      returns, and the poll skips those ids, so the poll can't race the router's callback (the race Xero likely has).
-      Rillet → DealHub: DealHub sends no "Payment Sync" for a payment `syncPayment` created (R4)
+      **Proposal:** Rillet → DealHub: DealHub sends no "Payment Sync" for a payment `syncPayment` created (R4).
+      DealHub → Rillet: the Rillet webhook our own POST triggers can't be told apart in Prismatic (flow state is
+      written only at the end of an execution, too late: 2026-11-20), so DealHub links the incoming payment to its
+      in-flight one instead of creating a second (R7)
 - [ ] `account_code` (required on Rillet payments): a bank account's code (`GET /bank-accounts`); each bank account has
       one subsidiary and one currency, so the code depends on both. Config var per subsidiary/currency, or per payment method?
 
@@ -123,7 +124,8 @@ From `docs/apps/rillet.md` (Webhooks) and the Xero review; to turn into a design
   outbound execution writes the id. Only DealHub knows a payment is in flight: requirement R7.
 - Deletions are visible (unlike polling): PRD's `PAYMENT_REMOVED_IN_ERP` becomes possible.
 - Where: a "Rillet Webhook" flow inside the Rillet integration; every instance gets its own URL (endpoint type
-  `flow_specific`), registered in that customer's Rillet org. No separate router integration.
+  `flow_specific`), registered in that customer's Rillet org. No separate router integration. **Decided (client,
+  2026-11-23): in-instance, one webhook URL per instance**, see *Webhook entry point*.
 - Security: Rillet probably can't send Prismatic's `Api-Key` header (spike: check custom headers), so the flow runs
   without a Prismatic key and the HMAC check is the guard, as Prismatic's docs recommend. The check comes first, fails
   closed on an empty token, compares in constant time, accepts any of the comma-separated signatures (rotation), rejects
@@ -131,10 +133,10 @@ From `docs/apps/rillet.md` (Webhooks) and the Xero review; to turn into a design
   re-read payments from Rillet, act only on invoices with our `CUSTOMER_CUSTOM` reference. Residual risk (accepted by the
   maintainer, 2026-11-19): a flood of requests still starts executions (cost, org-wide concurrency). Stricter than DealHub's
   integrations, where only Xero and QuickBooks verify signatures (`docs/apps/dealhub-billy.md`, inbound webhook security).
-- Spike also checks: whether the webhook URL survives an integration version update.
-- Constraint (maintainer, 2026-11-19): DealHub's way first; harden within their patterns. Open: a flow inside the Rillet
-  integration (recommended; Xero's router exists only because Xero has one URL per app) vs a Xero-style separate
-  "Rillet - Webhooks" integration, if DealHub's way requires it.
+- Still open: whether the instance's webhook URL survives an integration version update. Check on the first DEV
+  deployment of the real flow (maintainer, 2026-11-23).
+- Constraint (maintainer, 2026-11-19): DealHub's way first; harden within their patterns. ~~Open: a flow inside the Rillet
+  integration vs a Xero-style separate "Rillet - Webhooks" integration.~~ Decided: inside the instance (client, 2026-11-23).
 - Local vs singleton (2026-11-20). Same in both: the outbound flow ("Payment Sync" router event → Rillet instance), the
   inbound processing (in the instance either way: it holds the Rillet and Billy connections), the signature code, the
   per-customer webhook registration and token. Singleton only: Rillet's webhook headers carry no organization id (body =
@@ -144,6 +146,17 @@ From `docs/apps/rillet.md` (Webhooks) and the Xero review; to turn into a design
   version updates (spike). Recommendation: both directions inside the Rillet instance.
 - Next: a spike with a real delivery: register a sandbox webhook (Rillet admin UI) pointing at a scratch Prismatic flow
   that only records headers and body (needs approval: a sandbox setting change plus one payment event).
+
+## Webhook entry point (decided 2026-11-23)
+Client (daily, via the maintainer): in-instance, not a singleton; **one webhook URL per instance**, so a customer
+registers one Rillet webhook (one URL, one token) for every event we handle. Maintainer chose option A:
+- One "Rillet Webhook" flow is the instance's only Rillet entry point. It verifies the signature once, then handles
+  the event by `X-Rillet-Entity`/`X-Rillet-Event`: inline while payments are the only event (`INVOICE`/`PAYMENT_UPDATED`),
+  dispatching to other flows (cross-flow Invoke Flow, DealHub's "Integration Router" pattern) when invoices or customers
+  follow. Unknown events: acknowledged and ignored.
+- Rejected: option B, Prismatic's `instance_specific` endpoint type with a preprocess flow. It is integration-wide, so it
+  would change how the Subskribe Generic Router reaches "Invoice Posted" and the other flows (it looks up each flow's own
+  URL; whether those survive is UNVERIFIED), and its YAML keys are unknown (designer only).
 
 ## Question for the client
 For Rillet → DealHub payments we can either poll each customer's Rillet on a schedule (like your NetSuite sync: no setup
@@ -169,6 +182,8 @@ Send to DealHub's developers (maintainer: they will make reasonable changes). R1
 - Partial payments: allowed both ways? Overpayments?
 - Which side wins if the same payment is entered in both systems by hand?
 - Is the Rillet webhook allowed in the client's org (5 per org; who configures it, where does the token live)?
+  Partly answered (client, 2026-11-23): one webhook per customer org. Who configures it: still open. The token goes in an
+  instance config var (our design, not the client's answer).
 
 ## Log
 - 2026-11-18: Planned at the client's request (Rillet → DealHub first, then DealHub → Rillet). Goal, scope and exit
@@ -219,3 +234,6 @@ Send to DealHub's developers (maintainer: they will make reasonable changes). R1
   1204.25): add and delete look alike, so the flow re-reads payments and compares with DealHub. A Rillet payment
   missing from the list = deleted in Rillet (PRD's `PAYMENT_REMOVED_IN_ERP`; deletions after sync are out of scope:
   decide whether to log them). Spike done; still open: the URL surviving a version update (needs a deployed instance).
+- 2026-11-23: Client approved the in-instance approach and asked for one webhook URL per instance (easier customer setup).
+  Maintainer chose option A, one "Rillet Webhook" entry flow (see *Webhook entry point*); not Prismatic's
+  instance-specific endpoint type. Echo task line updated to R7 (was the dropped flow-state proposal).
