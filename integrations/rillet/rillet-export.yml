@@ -107,7 +107,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 7
+            version: 11
           key: findCustomerByExternalReference
         description: ''
         inputs:
@@ -239,7 +239,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 7
+            version: 11
           key: findInvoiceByExternalReference
         description: ''
         inputs:
@@ -577,7 +577,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 7
+                    version: 11
                   key: createInvoice
                 description: ''
                 inputs:
@@ -771,7 +771,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 7
+            version: 11
           key: findCustomerByExternalReference
         description: ''
         inputs:
@@ -868,7 +868,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 7
+                    version: 11
                   key: createCustomer
                 description: ''
                 inputs:
@@ -1146,6 +1146,498 @@ flows:
             type: value
             value: '200'
         name: Return Callback Response
+  - description: >-
+      Rillet webhook for this instance: verified by the trigger; payment updates
+      go to Update Invoice Payments.
+    endpointSecurityType: customer_optional
+    isAgentFlow: false
+    isSynchronous: false
+    name: Rillet Webhook
+    steps:
+      - action:
+          component:
+            isPublic: false
+            key: rillet
+            version: 11
+          key: rilletWebhook
+        description: ''
+        inputs:
+          connection:
+            type: configVar
+            value: Rillet Connection
+        isTrigger: true
+        name: Rillet Webhook Trigger
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 11
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: |
+              module.exports = async ({ logger }, stepResults) => {
+                const { entity, event, eventId, id } = stepResults.rilletWebhookTrigger.results.body.data;
+
+                if (entity !== "INVOICE" || event !== "PAYMENT_UPDATED") {
+                  logger.info(`Ignored Rillet event ${entity}/${event} (${eventId})`);
+                  return { data: { paymentsChanged: false, flowInput: null } };
+                }
+                if (typeof id !== "string" || id === "") {
+                  throw new Error(`PAYMENT_UPDATED without an invoice id (event ${eventId})`);
+                }
+                return { data: { paymentsChanged: true, flowInput: { invoiceId: id } } };
+              };
+        name: Get Event
+      - action:
+          component:
+            isPublic: true
+            key: branch
+            version: 7
+          key: branchOnExpression
+        branches:
+          - name: 'Yes'
+            steps:
+              - action:
+                  component:
+                    isPublic: true
+                    key: cross-flow
+                    version: 4
+                  key: invokeFlow
+                description: ''
+                inputs:
+                  data:
+                    type: reference
+                    value: getEvent.results.flowInput
+                  flowName:
+                    type: value
+                    value: Update Invoice Payments
+                name: Update Payments
+          - name: Else
+            steps: []
+        description: ''
+        inputs:
+          conditions:
+            type: complex
+            value:
+              - name: 'Yes'
+                type: complex
+                value:
+                  - and
+                  - - isTrue
+                    - name: ''
+                      type: reference
+                      value: getEvent.results.paymentsChanged
+        name: Payments Changed
+  - description: >-
+      Re-reads one Rillet invoice and its payments, and syncs to DealHub the
+      payments it lacks. Invoked by Rillet Webhook; also callable for a manual
+      resync.
+    endpointSecurityType: customer_optional
+    isAgentFlow: false
+    isSynchronous: false
+    name: Update Invoice Payments
+    queueConfig:
+      singletonExecutions: false
+      usesFifoQueue: true
+    steps:
+      - action:
+          component:
+            isPublic: true
+            key: webhook-triggers
+            version: 9
+          key: webhook
+        description: ''
+        inputs:
+          body:
+            type: value
+            value: ''
+          contentType:
+            type: value
+            value: ''
+          headers:
+            type: complex
+            value: []
+          statusCode:
+            type: value
+            value: ''
+        isTrigger: true
+        name: Update Invoice Payments Trigger
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 11
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: |
+              module.exports = async (_context, stepResults) => {
+                const data = stepResults.updateInvoicePaymentsTrigger.results.body.data;
+                const valid =
+                  data !== null &&
+                  typeof data === "object" &&
+                  !Array.isArray(data) &&
+                  Object.keys(data).length === 1 &&
+                  typeof data.invoiceId === "string" &&
+                  data.invoiceId.trim() !== "";
+                if (!valid) throw new Error("Update Invoice Payments expects { invoiceId }");
+
+                return { data: { invoiceId: data.invoiceId.trim() } };
+              };
+        name: Get Input
+      - action:
+          component:
+            isPublic: false
+            key: rillet
+            version: 11
+          key: getInvoice
+        description: ''
+        inputs:
+          connection:
+            type: configVar
+            value: Rillet Connection
+          invoiceId:
+            type: reference
+            value: getInput.results.invoiceId
+        name: Get Invoice
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 11
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: |
+              module.exports = async ({ logger }, stepResults) => {
+                const invoiceId = stepResults.getInput.results.invoiceId;
+                const { found, invoice } = stepResults.getInvoice.results;
+
+                const skip = (skipped) => {
+                  logger.info(`Update Invoice Payments stopped: ${skipped} for Rillet invoice ${invoiceId}`);
+                  return { data: { ours: false, invoiceNumber: null, amountDue: null, response: { invoiceId, skipped } } };
+                };
+
+                if (!found || !invoice) {
+                  throw new Error(
+                    `Rillet invoice ${invoiceId} not found: the Rillet Connection may point at another Rillet org or environment than the webhook`,
+                  );
+                }
+                const references = Array.isArray(invoice.external_references) ? invoice.external_references : [];
+                if (!references.some((r) => /^customer_custom$/i.test(String(r && r.type)))) return skip("NOT_OURS");
+
+                return {
+                  data: { ours: true, invoiceNumber: invoice.invoice_number, amountDue: invoice.amount_due.amount, response: null },
+                };
+              };
+        name: Check Invoice
+      - action:
+          component:
+            isPublic: true
+            key: branch
+            version: 7
+          key: branchOnExpression
+        branches:
+          - name: 'Yes'
+            steps: []
+          - name: Else
+            steps:
+              - action:
+                  component:
+                    isPublic: true
+                    key: stop-execution
+                    version: 5
+                  key: stopExecution
+                description: ''
+                inputs:
+                  contentType:
+                    type: value
+                    value: application/json
+                  headers:
+                    type: complex
+                    value: []
+                  jsonBody:
+                    type: reference
+                    value: checkInvoice.results.response
+                  statusCode:
+                    type: value
+                    value: '200'
+                name: Return Skipped
+        description: ''
+        inputs:
+          conditions:
+            type: complex
+            value:
+              - name: 'Yes'
+                type: complex
+                value:
+                  - and
+                  - - isTrue
+                    - name: ''
+                      type: reference
+                      value: checkInvoice.results.ours
+        name: Is Ours
+      - action:
+          component:
+            isPublic: false
+            key: rillet
+            version: 11
+          key: listInvoicePayments
+        description: ''
+        inputs:
+          connection:
+            type: configVar
+            value: Rillet Connection
+          invoiceId:
+            type: reference
+            value: getInput.results.invoiceId
+        name: List Invoice Payments
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 11
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: |
+              const { createHmac } = require("crypto");
+
+              module.exports = async ({ configVars }, stepResults) => {
+                const invoiceId = stepResults.getInput.results.invoiceId;
+                const response = await signedRequest(configVars["Dealhub Billy Connection"], "/prismatic/getPaymentsByInvoiceInternalId", {
+                  invoiceInternalId: invoiceId,
+                });
+                if (!response.ok) throw new Error(`DealHub getPaymentsByInvoiceInternalId failed: HTTP ${response.status}`);
+                const payments = await response.json().catch(() => null);
+                if (!Array.isArray(payments)) throw new Error("DealHub getPaymentsByInvoiceInternalId failed: unexpected response");
+
+                return {
+                  data: {
+                    payments: payments.map((p) => ({
+                      id: p.id,
+                      paymentInternalId: typeof p.paymentInternalId === "string" && p.paymentInternalId !== "" ? p.paymentInternalId : null,
+                      amount: Number(p.amount),
+                    })),
+                  },
+                };
+              };
+
+              async function signedRequest(connection, path, payload) {
+                const fields = (connection && connection.fields) || {};
+                for (const f of ["baseUrl", "secretKey", "tenantId"]) if (!fields[f]) throw new Error(`Dealhub Billy Connection lacks ${f}`);
+                const body = JSON.stringify(payload);
+                const timestamp = Math.floor(Date.now() / 1000).toString();
+                const signature = createHmac("sha256", fields.secretKey).update(`${timestamp}.${fields.tenantId}.${body}`).digest("hex");
+                const url = `${fields.baseUrl.replace(/\/+$/, "")}${path}?tenantId=${encodeURIComponent(fields.tenantId)}`;
+                const headers = {
+                  "Content-Type": "application/json",
+                  "X-Prismatic-Tenant-Id": fields.tenantId,
+                  "X-Prismatic-Timestamp": timestamp,
+                  "X-Prismatic-Signature": signature,
+                };
+                return fetch(url, { method: "POST", headers, body });
+              }
+        name: Get DealHub Payments
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 11
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: |
+              const DECIMAL = /^-?\d+(\.\d+)?$/;
+              const DATE = /^\d{4}-\d{2}-\d{2}$/;
+              const SYNCED_STATUSES = ["SUCCESSFUL", "UNCLEARED"];
+
+              module.exports = async ({ logger }, stepResults) => {
+                const invoiceId = stepResults.getInput.results.invoiceId;
+                const amountDue = stepResults.checkInvoice.results.amountDue;
+                const rillet = stepResults.listInvoicePayments.results.payments || [];
+                const dealhub = stepResults.getDealhubPayments.results.payments || [];
+
+                if (!DECIMAL.test(String(amountDue))) throw new Error(`Rillet invoice ${invoiceId} has a malformed amount_due`);
+                rillet.forEach((p, index) => {
+                  const valid =
+                    p &&
+                    typeof p.id === "string" &&
+                    p.id !== "" &&
+                    DATE.test(String(p.date)) &&
+                    p.amount &&
+                    DECIMAL.test(String(p.amount.amount)) &&
+                    typeof p.amount.currency === "string";
+                  if (!valid) throw new Error(`Rillet payment ${(p && p.id) || `#${index}`} is malformed`);
+                });
+
+                const known = new Set(dealhub.map((p) => p.paymentInternalId).filter((id) => typeof id === "string" && id !== ""));
+                const inRillet = new Set(rillet.map((p) => p.id));
+
+                for (const p of rillet) {
+                  if (p.status === "FAILED" && known.has(p.id)) logger.warn(`Rillet payment ${p.id} is FAILED but synced to DealHub`);
+                  else if (p.status === "FAILED") logger.info(`Skipped FAILED Rillet payment ${p.id}`);
+                  else if (!SYNCED_STATUSES.includes(p.status)) logger.info(`Skipped ${p.status} Rillet payment ${p.id}`);
+                }
+                const rilletById = new Map(rillet.map((p) => [p.id, p]));
+                for (const d of dealhub) {
+                  const p = rilletById.get(d.paymentInternalId);
+                  if (p && SYNCED_STATUSES.includes(p.status) && Number.isFinite(d.amount) && Number(p.amount.amount) !== d.amount) {
+                    logger.warn(`Rillet payment ${p.id} is ${p.amount.amount} ${p.amount.currency} in Rillet but ${d.amount} in DealHub`);
+                  }
+                }
+                for (const id of known) {
+                  if (!inRillet.has(id)) logger.warn(`Rillet payment ${id} synced to DealHub no longer exists in Rillet`);
+                }
+
+                const missing = rillet
+                  .filter((p) => SYNCED_STATUSES.includes(p.status) && !known.has(p.id))
+                  .sort((a, b) => (a.date === b.date ? (a.id < b.id ? -1 : a.id > b.id ? 1 : 0) : a.date < b.date ? -1 : 1));
+
+                return {
+                  data: {
+                    missing: missing.map((p, i) => ({
+                      invoiceInternalId: invoiceId,
+                      externalId: p.id,
+                      internalId: p.id,
+                      amount: Number(p.amount.amount),
+                      invoice_balance: addDecimals([amountDue, ...missing.slice(i).map((m) => m.amount.amount)]),
+                      currency: p.amount.currency,
+                      payment_date: `${p.date}T00:00:00Z`,
+                      payment_type: "EXTERNAL",
+                      note: `Imported from Rillet payment ${p.id}`,
+                    })),
+                  },
+                };
+              };
+
+              function addDecimals(values) {
+                const scale = Math.max(0, ...values.map((v) => (String(v).split(".")[1] || "").length));
+                const total = values.reduce((sum, v) => {
+                  const [whole, fraction = ""] = String(v).replace("-", "").split(".");
+                  const n = BigInt(whole + fraction.padEnd(scale, "0"));
+                  return String(v).startsWith("-") ? sum - n : sum + n;
+                }, 0n);
+                const digits = (total < 0n ? -total : total).toString().padStart(scale + 1, "0");
+                const text = scale ? `${digits.slice(0, -scale)}.${digits.slice(-scale)}` : digits;
+                return Number(total < 0n ? `-${text}` : text);
+              }
+        name: Get Missing Payments
+      - action:
+          component:
+            isPublic: true
+            key: loop
+            version: 6
+          key: loopOverItems
+        description: ''
+        inputs:
+          items:
+            type: reference
+            value: getMissingPayments.results.missing
+        name: Loop Over Items
+        steps:
+          - action:
+              component:
+                isPublic: true
+                key: code
+                version: 11
+              key: runCode
+            description: ''
+            inputs:
+              code:
+                type: value
+                value: >
+                  const { createHmac } = require("crypto");
+
+
+                  module.exports = async ({ logger, configVars }, stepResults)
+                  => {
+                    const payment = stepResults.loopOverItems.currentItem;
+                    let error = null;
+                    try {
+                      const response = await signedRequest(configVars["Dealhub Billy Connection"], "/prismatic/syncPayment", payment);
+                      if (!response.ok) error = `HTTP ${response.status}`;
+                    } catch (e) {
+                      error = String(e && e.message).startsWith("Dealhub Billy Connection") ? e.message : "network error";
+                    }
+                    if (error) logger.error(`syncPayment failed for Rillet payment ${payment.internalId}: ${error}`);
+
+                    return { data: { ok: error === null, paymentId: payment.internalId, error } };
+                  };
+
+
+                  async function signedRequest(connection, path, payload) {
+                    const fields = (connection && connection.fields) || {};
+                    for (const f of ["baseUrl", "secretKey", "tenantId"]) if (!fields[f]) throw new Error(`Dealhub Billy Connection lacks ${f}`);
+                    const body = JSON.stringify(payload);
+                    const timestamp = Math.floor(Date.now() / 1000).toString();
+                    const signature = createHmac("sha256", fields.secretKey).update(`${timestamp}.${fields.tenantId}.${body}`).digest("hex");
+                    const url = `${fields.baseUrl.replace(/\/+$/, "")}${path}?tenantId=${encodeURIComponent(fields.tenantId)}`;
+                    const headers = {
+                      "Content-Type": "application/json",
+                      "X-Prismatic-Tenant-Id": fields.tenantId,
+                      "X-Prismatic-Timestamp": timestamp,
+                      "X-Prismatic-Signature": signature,
+                    };
+                    return fetch(url, { method: "POST", headers, body });
+                  }
+            name: Sync Payment
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 11
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: |
+              module.exports = async ({ logger }, stepResults) => {
+                const invoiceId = stepResults.getInput.results.invoiceId;
+                const invoiceNumber = stepResults.checkInvoice.results.invoiceNumber;
+                const loopResults = stepResults.loopOverItems && stepResults.loopOverItems.results;
+                const results = Array.isArray(loopResults) ? loopResults : [];
+
+                const failed = results.filter((r) => !r || !r.ok).map((r) => (r && r.paymentId) || "?");
+                if (failed.length) throw new Error(`syncPayment failed for Rillet payment(s): ${failed.join(", ")}`);
+
+                logger.info(`Synced ${results.length} Rillet payment(s) to DealHub for invoice ${invoiceId}`);
+                return { data: { id: invoiceId, tranId: invoiceNumber } };
+              };
+        name: Build Response
+      - action:
+          component:
+            isPublic: true
+            key: stop-execution
+            version: 5
+          key: stopExecution
+        description: ''
+        inputs:
+          contentType:
+            type: value
+            value: application/json
+          headers:
+            type: complex
+            value: []
+          jsonBody:
+            type: reference
+            value: buildResponse.results
+          statusCode:
+            type: value
+            value: '200'
+        name: Return Payments Response
 labels:
   - revhub
 name: Rillet
@@ -1154,7 +1646,7 @@ requiredConfigVars:
       component:
         isPublic: false
         key: rillet
-        version: 7
+        version: 11
       key: rilletApiKey
     dataType: connection
     inputs:
