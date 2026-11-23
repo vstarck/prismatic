@@ -198,7 +198,8 @@ Send to DealHub's developers (maintainer: they will make reasonable changes). R1
   an unknown invoice id gives 200 `[]` on the payments endpoint (not 404). Open for the maintainer: drop the `found`
   flag on this action? To do: push DEV-51920, publish `rillet` v9.
 - 2026-11-23: `rillet` v9 published to DEV (maintainer, 2026-11-20); record = live v9 (1b4247a). It ships with
-  `found`; dropping it now is a breaking surface change.
+  `found`; no flow reads it yet, so dropping it is free until Phase 1's flow does (the builder's surface
+  tracks inputs only, so it wouldn't flag the change).
 - 2026-11-23: Webhook spike prepared. Maintainer: capture flow in DealHub DEV (not the DaCodes sandbox); the maintainer
   fires the events in Rillet's UI (record a payment on INV-TEST-1, then delete it), so no API writes. Scratch
   integration with one code step that tries the four signature recipes and reports only which matched; `npm test`,
