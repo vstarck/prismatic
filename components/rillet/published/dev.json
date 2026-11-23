@@ -1,9 +1,9 @@
 {
-  "version": 8,
-  "signature": "764379f52b2714346fb2087f47d191038a6a2b02",
-  "date": "2026-11-20T19:33:20.889Z",
-  "componentCommit": "fd335271a76eba992345380e7250a1ab9a68cfd0",
-  "repoCommit": "ccb60f0d60815e373650739d449a07a35aac3cf0",
+  "version": 9,
+  "signature": "7d6c64786a7e5ce4eee562225c9a35c15d6f1928",
+  "date": "2026-11-20T19:47:01.325Z",
+  "componentCommit": "1b4247a1896535de2fa9cdc731b5613d6fef723c",
+  "repoCommit": "78343cc23eb89f555e20d3adfbdcb3cde739f8d4",
   "surface": {
     "actions": {
       "createCustomer": {
@@ -82,6 +82,18 @@
         "inputs": {
           "connection": {
             "type": "connection",
+            "required": true
+          }
+        }
+      },
+      "listInvoicePayments": {
+        "inputs": {
+          "connection": {
+            "type": "connection",
+            "required": true
+          },
+          "invoiceId": {
+            "type": "string",
             "required": true
           }
         }

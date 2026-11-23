@@ -63,8 +63,8 @@ FX (cross-currency) payments.
 - [x] Component: Get Invoice (`GET /invoices/{id}` → `{ found, invoice }`, 404 → `found: false`; design
       `docs/superpowers/specs/2026-11-20-rillet-get-invoice-design.md`). Published as `rillet` v8 to DEV (component fd33527, 2026-11-20)
 - [x] Component: List Invoice Payments (`GET /invoices/{id}/payments` → `{ found, payments }`; an unknown invoice gives
-      200 `[]`, not 404: check with Get Invoice first). Ready, not published (component 1b4247a)
-- [ ] Component: list payments of an invoice / list payments updated since (+ webhook verification if chosen)
+      200 `[]`, not 404: check with Get Invoice first). Published as `rillet` v9 to DEV (component 1b4247a, 2026-11-20)
+- [ ] Webhook signature check (code step or component trigger; key handling settled by the webhook spike)
 - [ ] Flow, steps, tests, YAML; mocked runs; end-to-end with DealHub
 
 ### Phase 2: DealHub → Rillet
@@ -190,6 +190,10 @@ Send to DealHub's developers (maintainer: they will make reasonable changes). R1
   Corrected the echo proposal (Prismatic state can't close the race); added R7 for DealHub.
 - 2026-11-20: Get Invoice added to the `rillet` component (DealHub commits 1c59f93, fd33527; builder surface + probe).
   Maintainer chose `found: false` on 404 (DealHub branches on conditions). Fresh review: ids `.`/`..` now rejected.
-  Live read-only tests pass. To do: push DEV-51920, publish `rillet` v8.- 2026-11-20: `rillet` v8 published to DEV (maintainer); record = live v8 (fd33527).- 2026-11-20: List Invoice Payments added to the component (1b4247a); Get Invoice now shares the id check. Live:
+  Live read-only tests pass. To do: push DEV-51920, publish `rillet` v8.
+- 2026-11-20: `rillet` v8 published to DEV (maintainer); record = live v8 (fd33527).
+- 2026-11-20: List Invoice Payments added to the component (1b4247a); Get Invoice now shares the id check. Live:
   an unknown invoice id gives 200 `[]` on the payments endpoint (not 404). Open for the maintainer: drop the `found`
   flag on this action? To do: push DEV-51920, publish `rillet` v9.
+- 2026-11-23: `rillet` v9 published to DEV (maintainer, 2026-11-20); record = live v9 (1b4247a). It ships with
+  `found`; dropping it now is a breaking surface change.
