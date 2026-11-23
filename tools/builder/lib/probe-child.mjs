@@ -1,16 +1,18 @@
 // Probe child: runs one item of a built bundle on the component's Node with the network disabled.
-// Job on stdin: { bundle, kind, key, connection, inputs, payload, http, nockPath, debug, debugInput, marker }.
+// Job on stdin: { bundle, kind, key, connection, inputs, payload, prepare, http, nockPath, debug, debugInput, marker }.
+// `prepare` (triggers): absolute path of a module whose default export turns the payload into the one to send.
 // `debug` switches Spectral's debug mode on (context.globalDebug); `debugInput` also sets the item's own `debug` input.
 // Result: one JSON line { ok, result, error, errorDetail, logs, console, pending, netConnect } on stdout, between two copies of
 // `marker` (the bundle may write to stdout itself; the parent ignores everything outside the markers and scans it).
 // Never prints anything else: the job holds canary values.
 import { readFileSync, writeSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
 import { formatWithOptions, inspect } from 'node:util';
 
 const require = createRequire(import.meta.url);
 const job = JSON.parse(readFileSync(0, 'utf8'));
-const out = { ok: false, result: null, error: null, errorDetail: null, logs: [], console: [], pending: [], netConnect: false };
+const out = { ok: false, result: null, error: null, errorDetail: null, prepareError: null, logs: [], console: [], pending: [], netConnect: false };
 
 // Deep, untruncated formatting so nested values cannot hide behind "[Object]" or "... more items".
 const FULL = { depth: Infinity, maxArrayLength: Infinity, maxStringLength: Infinity, breakLength: Infinity };
@@ -86,9 +88,21 @@ try {
     for (const i of item.inputs ?? []) if (i.type === 'connection') params[i.key] = value;
   }
   if (job.debugInput) params.debug = job.debug === true;
-  const res = job.kind === 'trigger' ? await item.perform(context(), job.payload ?? {}, params) : await item.perform(context(), params);
-  out.ok = true;
-  out.result = plain(res);
+  let payload = job.payload ?? {};
+  if (job.prepare) {
+    try {
+      const hook = (await import(pathToFileURL(job.prepare).href)).default;
+      payload = await hook({ payload, inputs: params, connectionFields: job.connection?.fields ?? {} });
+    } catch {
+      // The hook's own message may hold the canary: report only that it failed.
+      out.prepareError = 'prepare hook failed';
+    }
+  }
+  if (!out.prepareError) {
+    const res = job.kind === 'trigger' ? await item.perform(context(), payload, params) : await item.perform(context(), params);
+    out.ok = true;
+    out.result = plain(res);
+  }
 } catch (e) {
   out.ok = false;
   out.error = String(e?.message ?? e);

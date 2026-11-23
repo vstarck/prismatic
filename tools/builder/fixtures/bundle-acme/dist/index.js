@@ -106,6 +106,21 @@ exports.default = {
     }),
   },
   dataSources: {},
-  triggers: {},
+  triggers: {
+    // Succeeds only when x-acme-signature is the hex HMAC of the raw body keyed by the connection's apiKey: its
+    // probe needs a `prepare` hook, since the probe puts a fresh canary in apiKey on every run.
+    probeSigned: {
+      key: "probeSigned",
+      display: { label: "Signed webhook", description: "Verifies a signed webhook" },
+      inputs: [connectionInput],
+      perform: async (_ctx, payload, p) => {
+        const expected = require("node:crypto").createHmac("sha256", key(p)).update(String(payload.rawBody.data)).digest("hex");
+        if (payload.headers["x-acme-signature"] !== expected) throw new Error("bad signature");
+        return { payload: { ...payload, rawBody: { data: "" } } };
+      },
+      scheduleSupport: "invalid",
+      synchronousResponseSupport: "valid",
+    },
+  },
   hooks: { error: (e) => e },
 };

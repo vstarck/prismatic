@@ -122,6 +122,10 @@ personal-data canary, in inputs, payload, connection values and response bodies.
   and `http` (`method`, absolute `url` with query string, `status`, `body`). A request no entry matches, or an entry never
   requested, is a finding.
 - Every case runs twice: with Spectral's debug mode off, then on (and the item's boolean `debug` input, if any).
+- `prepare` (triggers only, optional): a module path relative to `components/<key>/`, inside it. Its default export
+  `({ payload, inputs, connectionFields }) => payload` runs in the probe child before `perform` (after the `{{PII}}`
+  substitution), so a case can sign its payload with the canary credential. A hook that throws is `probe-crashed`
+  ("prepare hook failed", without the hook's message).
 - Every shipped item needs a probe file.
 
 ## Rules

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -192,4 +192,43 @@ test('probe: the child does not inherit the parent environment', () => {
   } finally {
     delete process.env.BUILDER_PROBE_ENV_MARKER;
   }
+});
+
+// Trigger probes with a `prepare` hook: the payload is signed with the canary credential inside the probe run.
+const signedOnly = () => ({ ...DEF, actions: {}, dataSources: {}, triggers: { probeSigned: DEF.triggers.probeSigned } });
+const probeDirWith = (mutate) => {
+  const dir = mkdtempSync(join(tmpdir(), 'probe-prepare-'));
+  const repoDir = join(dir, 'components', 'acme');
+  const probes = join(repoDir, 'probes');
+  spawnSync('mkdir', ['-p', probes]);
+  const file = JSON.parse(readFileSync(join(DIR, 'probes', 'trigger.probeSigned.json'), 'utf8'));
+  writeFileSync(join(probes, 'sign.prepare.mjs'), readFileSync(join(DIR, 'probes', 'sign.prepare.mjs')));
+  writeFileSync(join(probes, 'throws.prepare.mjs'), `export default () => { throw new Error('prepare blew up'); };\n`);
+  writeFileSync(join(probes, 'trigger.probeSigned.json'), JSON.stringify(mutate(file)));
+  return repoDir;
+};
+
+test('probe: prepare signs a trigger payload with the canary credential', () => {
+  const { findings, jobs } = probe(signedOnly());
+  assert.deepEqual(findings, []);
+  assert.equal(jobs.length, 4, 'every case runs with debug off and on');
+  for (const j of jobs) assert.ok(JSON.parse(j).prepare, 'the job names the prepare hook');
+});
+
+test("probe: without prepare the signed trigger's success case fails", () => {
+  const repoDir = probeDirWith(({ prepare, ...rest }) => rest);
+  assert.deepEqual(rules(probe(signedOnly(), repoDir).findings), ['probe-unexpected-outcome@trigger:probeSigned']);
+});
+
+test('probe: prepare outside the component folder is invalid', () => {
+  const repoDir = probeDirWith((f) => ({ ...f, prepare: '../../outside.mjs' }));
+  assert.deepEqual(rules(probe(signedOnly(), repoDir).findings), ['probe-invalid@trigger:probeSigned']);
+});
+
+test('probe: a throwing prepare is a crash, not an error outcome', () => {
+  const repoDir = probeDirWith((f) => ({ ...f, prepare: 'probes/throws.prepare.mjs' }));
+  const { findings, canaries } = probe(signedOnly(), repoDir);
+  assert.deepEqual(rules(findings), ['probe-crashed@trigger:probeSigned']);
+  assert.match(findings[0].message, /prepare/);
+  for (const c of canaries) assert.ok(!findings[0].message.includes(c));
 });

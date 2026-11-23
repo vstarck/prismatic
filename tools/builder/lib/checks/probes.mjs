@@ -6,6 +6,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { distRelative } from './paths.mjs';
 
 const CHILD = fileURLToPath(new URL('../probe-child.mjs', import.meta.url));
 const KINDS = [['actions', 'action'], ['dataSources', 'dataSource'], ['triggers', 'trigger']];
@@ -45,9 +46,13 @@ const substitute = (v, pii) => {
 };
 
 /** @returns {string|null} why the probe file is malformed, or null */
-function invalid(probe, item, ship) {
+function invalid(probe, item, ship, kind) {
   if (!isObj(probe)) return 'probe file must hold an object';
   if (!Array.isArray(probe.cases)) return '"cases" must be an array';
+  if (probe.prepare !== undefined) {
+    if (kind !== 'trigger') return '"prepare" applies to triggers only';
+    if (distRelative(probe.prepare) === null) return '"prepare" must be a path inside the component folder';
+  }
   for (const c of probe.cases) {
     if (!isObj(c) || typeof c.name !== 'string' || !['success', 'error'].includes(c.expect)) return 'each case needs a "name" and "expect": "success" or "error"';
     if (c.http !== undefined && !Array.isArray(c.http)) return 'case "http" must be an array';
@@ -110,7 +115,7 @@ export function runProbes({ config, ship, shipDist, nodePath, deps }) {
         add('probe-invalid', 'probe file is not valid JSON');
         continue;
       }
-      const why = invalid(probe, item, ship);
+      const why = invalid(probe, item, ship, kind);
       if (why) {
         add('probe-invalid', why);
         continue;
@@ -168,6 +173,8 @@ function runOne({ c, debug, debugInput, kind, key, bundle, nockPath, nodePath, c
     connection: connDef ? { key: connDef.key, fields: connectionFields(connDef, probe.connection.values ?? {}, cred, pii) } : null,
     inputs: substitute(c.inputs ?? {}, pii),
     payload: substitute(c.payload ?? {}, pii),
+    // Runs in the child, after the {{PII}} substitution: it may sign the payload with the canary credential.
+    prepare: probe.prepare === undefined ? null : join(config.dir, distRelative(probe.prepare)),
     http: (c.http ?? []).map((h) => ({ ...h, body: substitute(h.body, pii) })),
     nockPath,
     debug,
@@ -202,6 +209,7 @@ function runOne({ c, debug, debugInput, kind, key, bundle, nockPath, nodePath, c
   let crashed = null;
   if (timedOut) crashed = `probe run timed out after ${TIMEOUT_MS / 1000} s`;
   else if (!out) crashed = `probe run produced no result (exit ${r.status ?? 'none'})`;
+  else if (out.prepareError) crashed = out.prepareError;
   return {
     cred,
     pii,

@@ -141,6 +141,8 @@ Proven by:
   **Every runnable surface item needs a probe** (my call): actions (`invoke`), data sources (`invokeDataSource`),
   the trigger (`invokeTrigger`), and the connection test if the component defines one. A missing probe fails the
   check. An API error detail passed into a message counts as an echo if it carries the canary: the probe decides.
+  A trigger that verifies a signature keyed by a connection secret can only succeed on a payload signed with that
+  run's canary: its probe file names a `prepare` module that signs the payload inside the probe child (2026-11-23).
   The builder's job ends at blocking. Fixing a component that fails is component work, in the component's own arc.
 
 ### Output

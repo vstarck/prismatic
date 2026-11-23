@@ -1,0 +1,16 @@
+{
+  "connection": { "key": "acmeApiKey", "values": { "baseUrl": "https://api.example.test" } },
+  "prepare": "probes/sign.prepare.mjs",
+  "cases": [
+    {
+      "name": "signed",
+      "expect": "success",
+      "payload": { "headers": { "x-acme-signature": "{{SIGN}}" }, "rawBody": { "data": "{\"owner\":\"{{PII}}\"}" } }
+    },
+    {
+      "name": "wrong signature",
+      "expect": "error",
+      "payload": { "headers": { "x-acme-signature": "0000" }, "rawBody": { "data": "{\"owner\":\"{{PII}}\"}" } }
+    }
+  ]
+}
