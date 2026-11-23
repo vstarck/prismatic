@@ -268,3 +268,6 @@ Send to DealHub's developers (maintainer: they will make reasonable changes). R1
   they give needed context (headers ≤ 3 lines; replaces the 2026-11-18 stripping rule); the new flow uses DealHub's
   `shouldContinue` / snake_case `reason`; Sync Payment builds the syncPayment body as Xero's does; Xero's
   `buildHmacHeaders` shape; success logs with counts and ids. Same values sent; needs a re-import into DEV.
+- 2026-11-23: Reworked `rillet.yml` re-imported into DEV (`--replace`, approved; backup `c67487b` = DEV before).
+  Re-export parses identical; test URLs unchanged by the re-import. Run 7 smoke test: every Rillet step passes with
+  the reworked code, DealHub still answers 501 (waiting on their team).
