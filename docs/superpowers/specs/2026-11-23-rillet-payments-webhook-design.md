@@ -64,12 +64,13 @@ DealHub router (later, R8)    ─▶ "Update Invoice Payments" by name (not buil
 
 "Update Invoice Payments" (async, universal webhook trigger, Sequential (FIFO))
   Get Input              code: invoice id from { invoiceId }; anything else → throw
-  Get Invoice            rillet/getInvoice                       → not found: stop, nothing to do
+  Get Invoice            rillet/getInvoice                       → not found: fail (see Consistency checks)
   Is Ours?               code: a CUSTOMER_CUSTOM reference (case-insensitive) → else stop
   List Invoice Payments  rillet/listInvoicePayments
   Get DealHub Payments   code: POST /prismatic/getPaymentsByInvoiceInternalId (Billy connection, Xero's HMAC)
   Get Missing Payments   code: Rillet SUCCESSFUL|UNCLEARED payments whose id DealHub lacks, oldest first; logs the
-                         rest (FAILED skipped; DealHub ids missing in Rillet = deleted; synced then FAILED)
+                         rest (FAILED skipped; DealHub ids missing in Rillet = deleted; synced then FAILED; synced
+                         with another amount)
   Loop Over Items        Sync Payment: code, POST /prismatic/syncPayment, returns { ok, paymentId, error }
   Build Response         code: throws if any payment failed; else { id: invoice id, tranId: invoice number }
 ```
@@ -102,6 +103,14 @@ DealHub router (later, R8)    ─▶ "Update Invoice Payments" by name (not buil
   shape is added with R8, once DealHub defines it, with a defined result for every stop path.
 - **Failures**: one failing `syncPayment` doesn't stop the others; the run fails at the end, listing the failed ids.
   Rillet already got its 2xx (async), so recovery is the next event on that invoice or a manual run.
+
+### Consistency checks (maintainer, 2026-11-23)
+Comparing the webhook body with the re-read would fail on normal traffic (changes between send and read, FIFO waits)
+and adds nothing the signature doesn't. Two checks instead:
+- **Invoice not found fails the run.** A signed event named it, so the connection points at another Rillet org or
+  environment than the webhook; a quiet stop would lose every payment. "Not ours" stays a quiet stop.
+- **Amount drift is logged.** A synced payment whose Rillet amount differs from DealHub's (Rillet allows editing an
+  `UNCLEARED` payment) gets a warning naming both amounts; nothing is changed (asked of DealHub: can a payment be updated).
 
 ### Concurrency and duplicates (maintainer, 2026-11-23: use Prismatic's FIFO)
 - Two events for one invoice seconds apart (two payments, a payment and its deletion, a Rillet retry) would otherwise

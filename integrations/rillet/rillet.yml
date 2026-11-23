@@ -1165,7 +1165,11 @@ flows:
                   return { data: { ours: false, invoiceNumber: null, amountDue: null, response: { invoiceId, skipped } } };
                 };
 
-                if (!found || !invoice) return skip("NOT_FOUND");
+                if (!found || !invoice) {
+                  throw new Error(
+                    `Rillet invoice ${invoiceId} not found: the Rillet Connection may point at another Rillet org or environment than the webhook`,
+                  );
+                }
                 const references = Array.isArray(invoice.external_references) ? invoice.external_references : [];
                 if (!references.some((r) => /^customer_custom$/i.test(String(r && r.type)))) return skip("NOT_OURS");
 
@@ -1310,6 +1314,13 @@ flows:
                   if (p.status === "FAILED" && known.has(p.id)) logger.warn(`Rillet payment ${p.id} is FAILED but synced to DealHub`);
                   else if (p.status === "FAILED") logger.info(`Skipped FAILED Rillet payment ${p.id}`);
                   else if (!SYNCED_STATUSES.includes(p.status)) logger.info(`Skipped ${p.status} Rillet payment ${p.id}`);
+                }
+                const rilletById = new Map(rillet.map((p) => [p.id, p]));
+                for (const d of dealhub) {
+                  const p = rilletById.get(d.paymentInternalId);
+                  if (p && SYNCED_STATUSES.includes(p.status) && Number.isFinite(d.amount) && Number(p.amount.amount) !== d.amount) {
+                    logger.warn(`Rillet payment ${p.id} is ${p.amount.amount} ${p.amount.currency} in Rillet but ${d.amount} in DealHub`);
+                  }
                 }
                 for (const id of known) {
                   if (!inRillet.has(id)) logger.warn(`Rillet payment ${id} synced to DealHub no longer exists in Rillet`);

@@ -2,7 +2,8 @@
 // Compares Rillet's payments on the invoice with DealHub's. DealHub knows a Rillet payment when one of its payments has
 // that id as paymentInternalId (payments recorded in DealHub itself have none and are left alone).
 // Missing = Rillet SUCCESSFUL or UNCLEARED payments DealHub doesn't know, oldest first (date, then id). Everything else
-// is logged, never acted on: FAILED payments, synced payments that turned FAILED, synced payments deleted in Rillet.
+// is logged, never acted on: FAILED payments, synced payments that turned FAILED, synced payments deleted in Rillet,
+// synced payments whose amount changed in Rillet (an UNCLEARED payment can be edited; maintainer, 2026-11-23).
 // Returns { missing: [syncPayment body] }. invoice_balance = the balance before the payment, as Xero computes it:
 // Rillet's amount_due plus this and every later missing payment, added exactly (decimal strings, no floats).
 
@@ -36,6 +37,13 @@ module.exports = async ({ logger }, stepResults) => {
     if (p.status === "FAILED" && known.has(p.id)) logger.warn(`Rillet payment ${p.id} is FAILED but synced to DealHub`);
     else if (p.status === "FAILED") logger.info(`Skipped FAILED Rillet payment ${p.id}`);
     else if (!SYNCED_STATUSES.includes(p.status)) logger.info(`Skipped ${p.status} Rillet payment ${p.id}`);
+  }
+  const rilletById = new Map(rillet.map((p) => [p.id, p]));
+  for (const d of dealhub) {
+    const p = rilletById.get(d.paymentInternalId);
+    if (p && SYNCED_STATUSES.includes(p.status) && Number.isFinite(d.amount) && Number(p.amount.amount) !== d.amount) {
+      logger.warn(`Rillet payment ${p.id} is ${p.amount.amount} ${p.amount.currency} in Rillet but ${d.amount} in DealHub`);
+    }
   }
   for (const id of known) {
     if (!inRillet.has(id)) logger.warn(`Rillet payment ${id} synced to DealHub no longer exists in Rillet`);

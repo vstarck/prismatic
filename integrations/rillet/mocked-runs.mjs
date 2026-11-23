@@ -33,7 +33,7 @@ const RUNS = [
   { run: 7, flow: 'Update Invoice Payments', title: 'a Rillet invoice of ours (--rillet-id)',
     check: 'the payments DealHub lacks are synced ({ id, tranId }); run it again: Get Missing Payments returns none' },
   { run: 8, flow: 'Update Invoice Payments', title: 'an invoice Rillet does not have',
-    check: 'stops at "Return Skipped" with { invoiceId, skipped: "NOT_FOUND" }; DealHub not called' },
+    check: 'fails at "Check Invoice": "Rillet invoice … not found: the Rillet Connection may point at another Rillet org or environment than the webhook"; DealHub not called' },
 ];
 
 /** The runs, with their flow and what to check. */

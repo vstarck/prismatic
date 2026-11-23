@@ -75,11 +75,12 @@ const INVOICE = {
 };
 const invoiceStep = (getInvoice) => ({ getInput: { results: { invoiceId: 'inv-1' } }, getInvoice: { results: getInvoice } });
 
-test('check-invoice: not found', async () => {
-  const { data, logs } = await runLogged(checkInvoice, invoiceStep({ found: false, invoice: null }));
-  assert.deepEqual(data, { ours: false, invoiceNumber: null, amountDue: null, response: { invoiceId: 'inv-1', skipped: 'NOT_FOUND' } });
-  assert.equal(logs.length, 1);
-  assert.match(logs[0], /^info .*NOT_FOUND.*inv-1/);
+// A signed event named this invoice, so Rillet has it: a connection that can't see it points at another Rillet org or
+// environment than the webhook. Fail loudly instead of stopping quietly (maintainer, 2026-11-23).
+test('check-invoice: not found fails the run, naming the likely misconfiguration', async () => {
+  await assert.rejects(runLogged(checkInvoice, invoiceStep({ found: false, invoice: null })), {
+    message: 'Rillet invoice inv-1 not found: the Rillet Connection may point at another Rillet org or environment than the webhook',
+  });
 });
 
 test('check-invoice: not ours (no reference, other type)', async () => {
@@ -211,4 +212,17 @@ test('build-payments-response: all ok → { id, tranId }; one failure → throws
   for (const none of [undefined, null, []]) {
     assert.deepEqual((await runLogged(buildPaymentsResponse, responseFor(none))).data, { id: 'inv-1', tranId: 'INV-1001' });
   }
+});
+
+// Rillet lets an UNCLEARED payment be edited after we synced it: DealHub would keep the old amount (maintainer, 2026-11-23).
+test('get-missing-payments: a synced payment whose amount changed in Rillet is logged, not synced again', async () => {
+  const rillet = [rp('p1', 'UNCLEARED', '120.50'), rp('p2', 'SUCCESSFUL', '100.10'), rp('p3', 'SUCCESSFUL', '5')];
+  const dealhub = [
+    { id: 'dh-1', paymentInternalId: 'p1', amount: 100 },
+    { id: 'dh-2', paymentInternalId: 'p2', amount: 100.1 },
+    { id: 'dh-3', paymentInternalId: 'p3', amount: Number.NaN },
+  ];
+  const { data, logs } = await runLogged(getMissingPayments, missingFor({ rillet, dealhub }));
+  assert.deepEqual(data.missing, []);
+  assert.deepEqual(logs, ['warn Rillet payment p1 is 120.50 USD in Rillet but 100 in DealHub']);
 });

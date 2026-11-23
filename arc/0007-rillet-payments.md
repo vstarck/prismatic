@@ -185,8 +185,10 @@ Send to DealHub's developers (maintainer: they will make reasonable changes). R1
 - Partial payments: allowed both ways? Overpayments?
 - Which side wins if the same payment is entered in both systems by hand?
 - Is the Rillet webhook allowed in the client's org (5 per org; who configures it, where does the token live)?
-  Partly answered (client, 2026-11-23): one webhook per customer org. Who configures it: still open. The token goes in an
-  instance config var (our design, not the client's answer).
+  Partly answered (client, 2026-11-23): one webhook per customer org. Who configures it: still open. The token goes in the
+  Rillet Connection's Webhook Token (our design, not the client's answer).
+- DealHub: can a synced payment be updated (a second `syncPayment` with the same `internalId`, or another endpoint)?
+  Rillet allows editing an `UNCLEARED` payment; today "Update Invoice Payments" only logs the amount drift.
 
 ## Log
 - 2026-11-18: Planned at the client's request (Rillet → DealHub first, then DealHub → Rillet). Goal, scope and exit
@@ -244,3 +246,6 @@ Send to DealHub's developers (maintainer: they will make reasonable changes). R1
   planned (`docs/superpowers/plans/2026-11-23-rillet-payments-webhook.md`). Builder: probe `prepare` hook (a trigger
   probe signs its payload with the canary). Component v11 ready for publish (DealHub `abe8ed7`): trigger
   `rilletWebhook` and the connection's optional Webhook Token; `builder check rillet` passes.
+- 2026-11-23: Consistency checks added (maintainer): an invoice the connection can't find fails the run (signed event ⇒
+  the connection and the webhook are on different Rillet orgs or environments), and a synced payment whose amount
+  changed in Rillet is logged. No body-vs-API comparison: it would fail on normal timing differences.

@@ -126,12 +126,12 @@ No router input yet (R8).
 | 1 | Update Invoice Payments Trigger | webhook-triggers → Universal Webhook | defaults |
 | 2 | Get Input | code | `steps/get-payments-input.cjs` (`{ invoiceId }` only, else throws) |
 | 3 | Get Invoice | rillet → Get Invoice | `connection` = cv Rillet Connection · `invoiceId` = ref `getInput.results.invoiceId` |
-| 4 | Check Invoice | code | `steps/check-invoice.cjs` (found, and a `CUSTOMER_CUSTOM` reference, case-insensitive) |
+| 4 | Check Invoice | code | `steps/check-invoice.cjs` (a `CUSTOMER_CUSTOM` reference, case-insensitive). Not found **fails the run**: a signed event named the invoice, so the connection points at another Rillet org or environment than the webhook |
 | 5 | Is Ours | branch → If Condition is Met | branch "Yes": `isTrue(ref checkInvoice.results.ours)`; else branch "Else" |
-| 5.Else.1 | Return Skipped | stop-execution → Stop Execution | `statusCode` `200` · `jsonBody` = ref `checkInvoice.results.response` (`{ invoiceId, skipped: "NOT_FOUND" \| "NOT_OURS" }`) |
+| 5.Else.1 | Return Skipped | stop-execution → Stop Execution | `statusCode` `200` · `jsonBody` = ref `checkInvoice.results.response` (`{ invoiceId, skipped: "NOT_OURS" }`) |
 | 6 | List Invoice Payments | rillet → List Invoice Payments | `connection` = cv Rillet Connection · `invoiceId` = ref `getInput.results.invoiceId` |
 | 7 | Get DealHub Payments | code | `steps/get-dealhub-payments.cjs` (`POST /prismatic/getPaymentsByInvoiceInternalId`, Billy connection, Xero's HMAC) |
-| 8 | Get Missing Payments | code | `steps/get-missing-payments.cjs` (SUCCESSFUL and UNCLEARED payments DealHub lacks, oldest first; FAILED, synced-then-FAILED and deleted: logged only) |
+| 8 | Get Missing Payments | code | `steps/get-missing-payments.cjs` (SUCCESSFUL and UNCLEARED payments DealHub lacks, oldest first; FAILED, synced-then-FAILED, deleted, and synced with a different amount (edited in Rillet): logged only) |
 | 9 | Loop Over Items | loop → Loop Over Items (Repeat for Each) | `items` = ref `getMissingPayments.results.missing` |
 | 9.1 | Sync Payment | code | `steps/sync-payment.cjs` (`POST /prismatic/syncPayment`; returns `{ ok, paymentId, error }`, never throws) |
 | 10 | Build Response | code | `steps/build-payments-response.cjs` (throws naming the failed payments; else `{ id, tranId }`) |
@@ -158,7 +158,7 @@ invented data) on stdout and what to check on stderr; `--list` shows the runs. A
 | 5 | Dealhub Callback | the router's callback for run 3's invoice (`--rillet-id <Rillet invoice id>`) |
 | 6 | Invoice Posted | invoice `INV-ID-<N>-bad` for `ACCT-<N>` (no new customer), line 1 without `amount` |
 | 7 | Update Invoice Payments | `{ invoiceId }` of a Rillet invoice of ours (`--rillet-id <id>`, no tag): syncs what DealHub lacks; a re-run syncs none (needs the Billy connection) |
-| 8 | Update Invoice Payments | an invoice Rillet doesn't have: stops at "Return Skipped" with `NOT_FOUND` |
+| 8 | Update Invoice Payments | an invoice Rillet doesn't have: fails at "Check Invoice" (not found = connection and webhook on different Rillet orgs) |
 
 "Rillet Webhook" can't take a pasted body (the trigger checks the signature): send a signed delivery to its test URL
 with `npm run rillet:webhook -- --url <URL> --invoice-id <Rillet invoice id>` (`RILLET_WEBHOOK_TOKEN` in `.env`, the
