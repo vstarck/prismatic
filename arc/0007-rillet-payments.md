@@ -255,3 +255,8 @@ Send to DealHub's developers (maintainer: they will make reasonable changes). R1
   invoked flow saw only the verified event. Invoke Flow is an HTTP POST to the callee's URL. **FIFO is not enforced in
   the test instance** (direct calls ran in parallel too), so whether invoked runs queue moves to the DEV instance
   (plan Task 11/12). Cards: generated YAML (`rillet.yml`, `rillet-webhook-capture.yml`) now excluded as evidence.
+- 2026-11-23: `rillet.yml` (Phase 1) imported over DEV "Rillet" (`--replace`, maintainer-approved; backup = the committed
+  `rillet-export.yml`, unchanged in DEV); re-export parses identical. Test runs: run 8 fails at Check Invoice with the
+  misconfiguration message (as designed); a signed delivery is refused 400 "no webhook token" (test config has none yet:
+  fail closed); run 7 on INV-000001 (`47c0c27d-…`) passes every Rillet step, then **DealHub answers HTTP 501 to
+  `getPaymentsByInvoiceInternalId`** (Billy connection of the test instance). Asked the maintainer / DealHub.
