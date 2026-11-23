@@ -1,6 +1,6 @@
 # Rillet → DealHub payments: webhook trigger and "Update Invoice Payments" (design)
 
-Status: draft for approval, 2026-11-23 · Arc 0007 Phase 1 · Integration: `integrations/rillet/` · Component: `external/prismatic/components/rillet`
+Status: approved 2026-11-23 (plan: `docs/superpowers/plans/2026-11-23-rillet-payments-webhook.md`) · Arc 0007 Phase 1 · Integration: `integrations/rillet/` · Component: `external/prismatic/components/rillet`
 
 ## Why
 Client request (arc 0007): a payment recorded in Rillet shows up on the DealHub invoice. The client chose Rillet's
