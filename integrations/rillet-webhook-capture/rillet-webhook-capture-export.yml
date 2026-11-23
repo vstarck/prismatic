@@ -1,0 +1,220 @@
+category: Testing & Sandbox
+configPages:
+  - elements:
+      - type: configVar
+        value: Rillet Webhook Token
+    name: Configuration
+    tagline: ''
+    userLevelConfigured: false
+defaultInstanceProfile: Default Instance Profile
+definitionVersion: 7
+description: >-
+  Scratch (arc 0007): captures Rillet webhook deliveries to settle the signature
+  recipe. Delete after the spike.
+documentation: ''
+endpointType: flow_specific
+flows:
+  - description: >-
+      Records one Rillet webhook delivery: headers, body shape, which signature
+      recipe matches. Scratch.
+    endpointSecurityType: customer_optional
+    isAgentFlow: false
+    isSynchronous: false
+    name: Capture Rillet Webhook
+    queueConfig:
+      singletonExecutions: false
+      usesFifoQueue: true
+    steps:
+      - action:
+          component:
+            isPublic: true
+            key: webhook-triggers
+            version: 9
+          key: webhook
+        description: ''
+        inputs:
+          body:
+            type: value
+            value: ''
+          contentType:
+            type: value
+            value: ''
+          headers:
+            type: complex
+            value: []
+          statusCode:
+            type: value
+            value: ''
+        isTrigger: true
+        name: Rillet Webhook Trigger
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 11
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: |-
+              module.exports = async () => {
+                await new Promise((r) => setTimeout(r, 10000));
+                return { data: null };
+              };
+        name: Code Block
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 11
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: >
+              const crypto = require('crypto');
+
+
+              const RILLET_HEADERS = ['x-rillet-entity', 'x-rillet-event',
+              'x-rillet-id', 'x-rillet-timestamp'];
+
+
+              const readRaw = (raw) => {
+                const data = raw && raw.data;
+                if (Buffer.isBuffer(data)) return { kind: 'buffer', text: data.toString('utf8') };
+                if (data && data.type === 'Buffer' && Array.isArray(data.data)) return { kind: 'serialized-buffer', text: Buffer.from(data.data).toString('utf8') };
+                if (typeof data === 'string') return { kind: 'string', text: data };
+                return { kind: data === undefined ? 'missing' : typeof data, text: null };
+              };
+
+
+              const sameBytes = (a, b) => a.length === b.length &&
+              crypto.timingSafeEqual(a, b);
+
+
+              module.exports = async ({ logger, configVars, webhookUrls, flow,
+              instance }, stepResults) => {
+                const trigger = stepResults.rilletWebhookTrigger.results;
+
+                const headers = {};
+                for (const [name, val] of Object.entries(trigger.headers || {})) headers[name.toLowerCase()] = val;
+                const rillet = {};
+                for (const name of RILLET_HEADERS) rillet[name] = headers[name] === undefined ? null : String(headers[name]);
+
+                const signatures = String(headers['x-rillet-signature'] || '')
+                  .split(',')
+                  .map((s) => s.trim())
+                  .filter(Boolean);
+
+                const raw = readRaw(trigger.rawBody);
+                const parsed = trigger.body ? trigger.body.data : undefined;
+                const reserialized = parsed === undefined ? null : JSON.stringify(parsed);
+                const bodies = { raw: raw.text, reserialized };
+
+                const token = String(configVars['Rillet Webhook Token'] || '');
+                const keys = token ? { token: Buffer.from(token, 'utf8'), base64Decoded: Buffer.from(token, 'base64') } : {};
+
+                const prefix = [rillet['x-rillet-timestamp'], rillet['x-rillet-id'], rillet['x-rillet-entity'], rillet['x-rillet-event']].join('.');
+                const matches = [];
+                for (const [keyName, key] of Object.entries(keys)) {
+                  for (const [bodyName, body] of Object.entries(bodies)) {
+                    if (body === null) continue;
+                    const digest = crypto.createHmac('sha256', key).update(`${prefix}.${body}`).digest();
+                    for (const [encoding, expected] of [['base64', digest.toString('base64')], ['hex', digest.toString('hex')]]) {
+                      if (signatures.some((sig) => sameBytes(Buffer.from(sig, 'utf8'), Buffer.from(expected, 'utf8')))) {
+                        matches.push(`${keyName}/${bodyName}/${encoding}`);
+                      }
+                    }
+                  }
+                }
+
+                const ts = rillet['x-rillet-timestamp'];
+                const tsNumber = Number(ts);
+                const now = Date.now();
+                const timestamp = {
+                  value: ts,
+                  ageIfSeconds: Number.isFinite(tsNumber) ? Math.round(now / 1000 - tsNumber) : null,
+                  ageIfMilliseconds: Number.isFinite(tsNumber) ? Math.round((now - tsNumber) / 1000) : null,
+                  ageIfIso: ts && !Number.isFinite(tsNumber) && !Number.isNaN(Date.parse(ts)) ? Math.round((now - Date.parse(ts)) / 1000) : null,
+                };
+
+                const object = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
+                const body = {
+                  type: Array.isArray(parsed) ? 'array' : typeof parsed,
+                  keys: object ? Object.keys(object).sort() : null,
+                  id: object ? object.id ?? null : null,
+                  status: object ? object.status ?? null : null,
+                  amountDue: object ? object.amount_due ?? null : null,
+                  externalReferences: object && Array.isArray(object.external_references) ? object.external_references : null,
+                };
+
+                const capture = {
+                  headerNames: Object.keys(trigger.headers || {}).sort(),
+                  rillet,
+                  signature: { count: signatures.length, lengths: signatures.map((s) => s.length) },
+                  rawBody: { kind: raw.kind, length: raw.text === null ? null : raw.text.length, equalsReserialized: raw.text === null ? null : raw.text === reserialized },
+                  verification: { tokenSet: Boolean(token), matches },
+                  timestamp,
+                  body,
+                  webhookUrl: webhookUrls && flow ? webhookUrls[flow.name] ?? null : null,
+                  instanceId: instance ? instance.id ?? null : null,
+                };
+
+                logger.info(`Rillet webhook ${rillet['x-rillet-entity']}/${rillet['x-rillet-event']} ${rillet['x-rillet-id']}: matches ${matches.join(', ') || 'none'}`);
+                return { data: capture };
+              };
+        name: Capture
+  - description: ''
+    endpointSecurityType: customer_optional
+    isAgentFlow: false
+    isSynchronous: false
+    name: Probe Rillet Trigger
+    steps:
+      - action:
+          component:
+            isPublic: false
+            key: rillet
+            version: 11
+          key: rilletWebhook
+        description: ''
+        inputs:
+          connection:
+            type: configVar
+            value: Rillet Connection
+        isTrigger: true
+        name: Probe Rillet Trigger Trigger
+      - action:
+          component:
+            isPublic: true
+            key: cross-flow
+            version: 4
+          key: invokeFlow
+        description: ''
+        inputs:
+          data:
+            type: reference
+            value: probeRilletTriggerTrigger.results.body.data
+          flowName:
+            type: value
+            value: Capture Rillet Webhook
+        name: Invoke Flow
+name: DEV – Rillet Webhook Capture
+requiredConfigVars:
+  - dataType: string
+    defaultValue: ''
+    description: >-
+      The token Rillet generated for this webhook (Organization Settings →
+      Webhooks). Set on the instance only.
+    key: Rillet Webhook Token
+    meta:
+      visibleToCustomerDeployer: false
+      visibleToOrgDeployer: true
+    orgOnly: true
+  - dataType: connection
+    key: Rillet Connection
+    meta:
+      visibleToCustomerDeployer: false
+      visibleToOrgDeployer: false
+    useScopedConfigVar: rillet-connection

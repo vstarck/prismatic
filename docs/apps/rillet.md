@@ -207,6 +207,12 @@ Source: `integrations/rillet-webhook-capture/`, Capture step results (arc 0007).
   Use a universal webhook trigger, then a code step that recomputes the HMAC from `rawBody.data` and the
   `X-Rillet-*` headers and throws on mismatch (or write a custom trigger in a custom connector).
 - Rillet's 30 s timeout vs Prismatic: use **asynchronous** flows for Rillet webhooks. Prismatic acks immediately.
+- **A component trigger runs inside the request, even on an asynchronous flow** (observed, rillet v11 "Rillet Webhook",
+  DealHub DEV, 2026-11-23): a delivery it rejects gets **HTTP 400** `{"error":"Rillet webhook rejected: <reason>"}` and
+  an ERROR execution; an accepted one gets 200 `{executionId}` at once. So Rillet sees a 400 for a bad signature, a
+  stale timestamp or a missing token. Whether Rillet then retries: still to observe (its docs: groups of 3, up to 5).
+- The execution record of that trigger shows the verified event only: no `X-Rillet-Signature`, empty `rawBody`
+  (observed, same run). Header names arrived lowercased there (`x-rillet-entity`, …) from our test sender.
 - **5 webhooks per org** while Prismatic gives one URL per flow per instance: plan one router flow per Rillet org
   (route on `X-Rillet-Entity`/`X-Rillet-Event`), not one webhook per entity flow.
 - `invoice-payment-updated` doesn't say which payment changed: the flow must re-read `GET /invoices/{id}/payments`.

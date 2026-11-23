@@ -4,13 +4,13 @@
 | | |
 |---|---|
 | Component key | `dealhub-billy` (**private** custom component) |
-| Versions in our exports | v5 (4 steps) |
-| Used in | dealhub-dev/xero-export.yml |
+| Versions in our exports | v5 (6 steps) |
+| Used in | dealhub-dev/xero-export.yml, rillet/rillet-export.yml |
 | Docs | none (private component) |
 
 **Legend:** ✅ YAML key seen in a real export (safe to write) · ❓ docs label with no observed key (UNVERIFIED: get it from an export, never guess) · ⚠️ key seen in an export (safe to write) but not matched to a docs label · ≈ label matched to the key by name similarity (inference).
 
-## `dealhubCallback`: used in 4 steps
+## `dealhubCallback`: used in 6 steps
 
 | | YAML key | Docs label | Types seen | Example |
 |---|---|---|---|---|

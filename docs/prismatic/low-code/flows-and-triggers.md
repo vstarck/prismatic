@@ -203,7 +203,7 @@ Configured on the trigger's **Flow control** tab. Available only for **webhook-b
 | **Throttled** | Concurrency limit of **2–15**. Excess requests queue. |
 | **Sequential (FIFO)** | Concurrency 1, processed in arrival order |
 
-- **Deduplication ID**: a request field, e.g. a header such as `x-acme-webhook-id`. A repeat within **10 minutes** is dropped. The code-native syntax for the field path is `body.data.<field>` / `headers.<name>`.
+- **Deduplication ID**: a request field, e.g. a header such as `x-acme-webhook-id`. A repeat within **10 minutes** is dropped. The code-native syntax for the field path is `body.data.<field>` / `headers.<name>`. Designer wording (DealHub DEV, 2026-11-23): "Deduplication ID · Configure Reference · Prevents duplicate delivery. Messages with the same deduplication ID within 10 minutes are acknowledged but not delivered. Leave blank to disable deduplication."
 - Queue facts:
   - No hard limit on queue length.
   - Pausing an instance stops new queueing, and existing items resume when it is re-enabled.
@@ -211,7 +211,8 @@ Configured on the trigger's **Flow control** tab. Available only for **webhook-b
   - With flow retry enabled, retries happen in order and **block the queue** until they succeed or finally fail.
   - Queued executions appear among executions, with log lines like `Queuing Execution… Total Queued Executions: N`.
 - Queues can be managed via GraphQL (`fifoQueueStats`, `clearAllFifoData`, `removeFifoQueueItems` 1–100, `clearFifoWorkingSet`). The instance must be disabled before clearing.
-- YAML keys: UNVERIFIED (none in exports). The code-native equivalent is `queueConfig { concurrencyLimit, usesFifoQueue, dedupeIdField, singletonExecutions }`.
+- YAML keys (verified, export of "DEV – Rillet Webhook Capture", 2026-11-23): flow-level `queueConfig: { singletonExecutions: false, usesFifoQueue: true }` for Sequential (FIFO) with no deduplication ID. Throttled's and the dedup field's keys: not seen yet (code-native names: `concurrencyLimit`, `dedupeIdField`).
+- **Not enforced in the designer's test instance** (observed, DealHub DEV, 2026-11-23): with FIFO set and a 10 s wait step, 3 parallel POSTs to the flow's test URL ran concurrently (same start, same end). Whether a deployed instance queues them: to observe. The docs page doesn't mention test instances.
 
 Source: https://prismatic.io/docs/integrations/triggers/fifo-queue.md
 

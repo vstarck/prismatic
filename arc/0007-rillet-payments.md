@@ -249,3 +249,9 @@ Send to DealHub's developers (maintainer: they will make reasonable changes). R1
 - 2026-11-23: Consistency checks added (maintainer): an invoice the connection can't find fails the run (signed event ⇒
   the connection and the webhook are on different Rillet orgs or environments), and a synced payment whose amount
   changed in Rillet is logged. No body-vs-API comparison: it would fail on normal timing differences.
+- 2026-11-23: Designer round-trip (scratch "DEV – Rillet Webhook Capture", rillet v11): trigger keys = the generator's;
+  FIFO = flow `queueConfig { singletonExecutions: false, usesFifoQueue: true }`. Rejections answer HTTP 400 with the
+  reason (the trigger runs in the request, even on an async flow); the execution shows no signature or raw body; the
+  invoked flow saw only the verified event. Invoke Flow is an HTTP POST to the callee's URL. **FIFO is not enforced in
+  the test instance** (direct calls ran in parallel too), so whether invoked runs queue moves to the DEV instance
+  (plan Task 11/12). Cards: generated YAML (`rillet.yml`, `rillet-webhook-capture.yml`) now excluded as evidence.

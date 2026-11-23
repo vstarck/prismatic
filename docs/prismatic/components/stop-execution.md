@@ -4,13 +4,13 @@
 | | |
 |---|---|
 | Component key | `stop-execution` |
-| Versions in our exports | v3 (40 steps), v5 (27 steps), v23 (10 steps) |
-| Used in | dacodes-stm/generic-router-export.yml, dacodes-stm/netsuite-v1.yaml, dealhub-dev/dev-rillet-export.yml, dealhub-dev/generic-router-export.yml, dealhub-dev/netsuite-v-1-export.yml, dealhub-dev/sage-native-export.yml, dealhub-dev/subskribe-generic-router-export.yml, dealhub-dev/xero-export.yml |
+| Versions in our exports | v3 (40 steps), v5 (35 steps), v23 (10 steps) |
+| Used in | dacodes-stm/generic-router-export.yml, dacodes-stm/netsuite-v1.yaml, dealhub-dev/dev-rillet-export.yml, dealhub-dev/generic-router-export.yml, dealhub-dev/netsuite-v-1-export.yml, dealhub-dev/sage-native-export.yml, dealhub-dev/subskribe-generic-router-export.yml, dealhub-dev/xero-export.yml, rillet/rillet-export.yml |
 | Docs | https://prismatic.io/docs/components/stop-execution · `pdocs show '#520'` |
 
 **Legend:** ✅ YAML key seen in a real export (safe to write) · ❓ docs label with no observed key (UNVERIFIED: get it from an export, never guess) · ⚠️ key seen in an export (safe to write) but not matched to a docs label · ≈ label matched to the key by name similarity (inference).
 
-## `stopExecution` ("Stop Execution"): used in 77 steps
+## `stopExecution` ("Stop Execution"): used in 85 steps
 
 > Terminates the current execution
 

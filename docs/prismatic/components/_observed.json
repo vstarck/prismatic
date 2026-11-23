@@ -8,10 +8,14 @@
     "examples/dealhub-dev/netsuite-v-1-export.yml",
     "examples/dealhub-dev/sage-native-export.yml",
     "examples/dealhub-dev/subskribe-generic-router-export.yml",
-    "examples/dealhub-dev/xero-export.yml"
+    "examples/dealhub-dev/xero-export.yml",
+    "integrations/rillet-webhook-capture/rillet-webhook-capture-export.yml",
+    "integrations/rillet/rillet-export.yml"
   ],
   "excluded": [
-    "integrations/fizzbuzz/integration.yaml"
+    "integrations/fizzbuzz/integration.yaml",
+    "integrations/rillet/rillet.yml",
+    "integrations/rillet-webhook-capture/rillet-webhook-capture.yml"
   ],
   "actions": {
     "branch/branchOnExpression": {
@@ -24,7 +28,8 @@
         "examples/dealhub-dev/netsuite-v-1-export.yml",
         "examples/dealhub-dev/sage-native-export.yml",
         "examples/dealhub-dev/subskribe-generic-router-export.yml",
-        "examples/dealhub-dev/xero-export.yml"
+        "examples/dealhub-dev/xero-export.yml",
+        "integrations/rillet/rillet-export.yml"
       ],
       "inputs": {
         "conditions": [
@@ -36,7 +41,8 @@
           "examples/dealhub-dev/netsuite-v-1-export.yml",
           "examples/dealhub-dev/sage-native-export.yml",
           "examples/dealhub-dev/subskribe-generic-router-export.yml",
-          "examples/dealhub-dev/xero-export.yml"
+          "examples/dealhub-dev/xero-export.yml",
+          "integrations/rillet/rillet-export.yml"
         ]
       }
     },
@@ -50,7 +56,9 @@
         "examples/dealhub-dev/netsuite-v-1-export.yml",
         "examples/dealhub-dev/sage-native-export.yml",
         "examples/dealhub-dev/subskribe-generic-router-export.yml",
-        "examples/dealhub-dev/xero-export.yml"
+        "examples/dealhub-dev/xero-export.yml",
+        "integrations/rillet-webhook-capture/rillet-webhook-capture-export.yml",
+        "integrations/rillet/rillet-export.yml"
       ],
       "inputs": {
         "code": [
@@ -62,7 +70,9 @@
           "examples/dealhub-dev/netsuite-v-1-export.yml",
           "examples/dealhub-dev/sage-native-export.yml",
           "examples/dealhub-dev/subskribe-generic-router-export.yml",
-          "examples/dealhub-dev/xero-export.yml"
+          "examples/dealhub-dev/xero-export.yml",
+          "integrations/rillet-webhook-capture/rillet-webhook-capture-export.yml",
+          "integrations/rillet/rillet-export.yml"
         ]
       }
     },
@@ -82,7 +92,8 @@
         "examples/dealhub-dev/dev-rillet-export.yml",
         "examples/dealhub-dev/netsuite-v-1-export.yml",
         "examples/dealhub-dev/sage-native-export.yml",
-        "examples/dealhub-dev/xero-export.yml"
+        "examples/dealhub-dev/xero-export.yml",
+        "integrations/rillet/rillet-export.yml"
       ],
       "inputs": {}
     },
@@ -91,20 +102,26 @@
         "examples/dacodes-stm/netsuite-v1.yaml",
         "examples/dealhub-dev/netsuite-v-1-export.yml",
         "examples/dealhub-dev/sage-native-export.yml",
-        "examples/dealhub-dev/xero-export.yml"
+        "examples/dealhub-dev/xero-export.yml",
+        "integrations/rillet-webhook-capture/rillet-webhook-capture-export.yml",
+        "integrations/rillet/rillet-export.yml"
       ],
       "inputs": {
         "data": [
           "examples/dacodes-stm/netsuite-v1.yaml",
           "examples/dealhub-dev/netsuite-v-1-export.yml",
           "examples/dealhub-dev/sage-native-export.yml",
-          "examples/dealhub-dev/xero-export.yml"
+          "examples/dealhub-dev/xero-export.yml",
+          "integrations/rillet-webhook-capture/rillet-webhook-capture-export.yml",
+          "integrations/rillet/rillet-export.yml"
         ],
         "flowName": [
           "examples/dacodes-stm/netsuite-v1.yaml",
           "examples/dealhub-dev/netsuite-v-1-export.yml",
           "examples/dealhub-dev/sage-native-export.yml",
-          "examples/dealhub-dev/xero-export.yml"
+          "examples/dealhub-dev/xero-export.yml",
+          "integrations/rillet-webhook-capture/rillet-webhook-capture-export.yml",
+          "integrations/rillet/rillet-export.yml"
         ]
       }
     },
@@ -190,26 +207,33 @@
     },
     "dealhub-billy/dealhubCallback": {
       "files": [
-        "examples/dealhub-dev/xero-export.yml"
+        "examples/dealhub-dev/xero-export.yml",
+        "integrations/rillet/rillet-export.yml"
       ],
       "inputs": {
         "connectionInput": [
-          "examples/dealhub-dev/xero-export.yml"
+          "examples/dealhub-dev/xero-export.yml",
+          "integrations/rillet/rillet-export.yml"
         ],
         "customerExternalId": [
-          "examples/dealhub-dev/xero-export.yml"
+          "examples/dealhub-dev/xero-export.yml",
+          "integrations/rillet/rillet-export.yml"
         ],
         "debugInput": [
-          "examples/dealhub-dev/xero-export.yml"
+          "examples/dealhub-dev/xero-export.yml",
+          "integrations/rillet/rillet-export.yml"
         ],
         "entity": [
-          "examples/dealhub-dev/xero-export.yml"
+          "examples/dealhub-dev/xero-export.yml",
+          "integrations/rillet/rillet-export.yml"
         ],
         "entityData": [
-          "examples/dealhub-dev/xero-export.yml"
+          "examples/dealhub-dev/xero-export.yml",
+          "integrations/rillet/rillet-export.yml"
         ],
         "entityId": [
-          "examples/dealhub-dev/xero-export.yml"
+          "examples/dealhub-dev/xero-export.yml",
+          "integrations/rillet/rillet-export.yml"
         ]
       }
     },
@@ -353,7 +377,8 @@
         "examples/dealhub-dev/netsuite-v-1-export.yml",
         "examples/dealhub-dev/sage-native-export.yml",
         "examples/dealhub-dev/subskribe-generic-router-export.yml",
-        "examples/dealhub-dev/xero-export.yml"
+        "examples/dealhub-dev/xero-export.yml",
+        "integrations/rillet/rillet-export.yml"
       ],
       "inputs": {
         "items": [
@@ -363,7 +388,8 @@
           "examples/dealhub-dev/netsuite-v-1-export.yml",
           "examples/dealhub-dev/sage-native-export.yml",
           "examples/dealhub-dev/subskribe-generic-router-export.yml",
-          "examples/dealhub-dev/xero-export.yml"
+          "examples/dealhub-dev/xero-export.yml",
+          "integrations/rillet/rillet-export.yml"
         ]
       }
     },
@@ -759,6 +785,77 @@
           "examples/dealhub-dev/generic-router-export.yml",
           "examples/dealhub-dev/subskribe-generic-router-export.yml",
           "examples/dealhub-dev/xero-export.yml"
+        ]
+      }
+    },
+    "rillet/createCustomer": {
+      "files": [
+        "integrations/rillet/rillet-export.yml"
+      ],
+      "inputs": {
+        "connection": [
+          "integrations/rillet/rillet-export.yml"
+        ],
+        "customer": [
+          "integrations/rillet/rillet-export.yml"
+        ]
+      }
+    },
+    "rillet/createInvoice": {
+      "files": [
+        "integrations/rillet/rillet-export.yml"
+      ],
+      "inputs": {
+        "connection": [
+          "integrations/rillet/rillet-export.yml"
+        ],
+        "idempotencyKey": [
+          "integrations/rillet/rillet-export.yml"
+        ],
+        "invoice": [
+          "integrations/rillet/rillet-export.yml"
+        ]
+      }
+    },
+    "rillet/findCustomerByExternalReference": {
+      "files": [
+        "integrations/rillet/rillet-export.yml"
+      ],
+      "inputs": {
+        "connection": [
+          "integrations/rillet/rillet-export.yml"
+        ],
+        "externalReferenceId": [
+          "integrations/rillet/rillet-export.yml"
+        ],
+        "externalReferenceType": [
+          "integrations/rillet/rillet-export.yml"
+        ]
+      }
+    },
+    "rillet/findInvoiceByExternalReference": {
+      "files": [
+        "integrations/rillet/rillet-export.yml"
+      ],
+      "inputs": {
+        "connection": [
+          "integrations/rillet/rillet-export.yml"
+        ],
+        "externalReferenceId": [
+          "integrations/rillet/rillet-export.yml"
+        ],
+        "externalReferenceType": [
+          "integrations/rillet/rillet-export.yml"
+        ]
+      }
+    },
+    "rillet/rilletWebhook": {
+      "files": [
+        "integrations/rillet-webhook-capture/rillet-webhook-capture-export.yml"
+      ],
+      "inputs": {
+        "connection": [
+          "integrations/rillet-webhook-capture/rillet-webhook-capture-export.yml"
         ]
       }
     },
@@ -1209,7 +1306,8 @@
         "examples/dealhub-dev/netsuite-v-1-export.yml",
         "examples/dealhub-dev/sage-native-export.yml",
         "examples/dealhub-dev/subskribe-generic-router-export.yml",
-        "examples/dealhub-dev/xero-export.yml"
+        "examples/dealhub-dev/xero-export.yml",
+        "integrations/rillet/rillet-export.yml"
       ],
       "inputs": {
         "contentType": [
@@ -1220,7 +1318,8 @@
           "examples/dealhub-dev/netsuite-v-1-export.yml",
           "examples/dealhub-dev/sage-native-export.yml",
           "examples/dealhub-dev/subskribe-generic-router-export.yml",
-          "examples/dealhub-dev/xero-export.yml"
+          "examples/dealhub-dev/xero-export.yml",
+          "integrations/rillet/rillet-export.yml"
         ],
         "headers": [
           "examples/dacodes-stm/generic-router-export.yml",
@@ -1230,7 +1329,8 @@
           "examples/dealhub-dev/netsuite-v-1-export.yml",
           "examples/dealhub-dev/sage-native-export.yml",
           "examples/dealhub-dev/subskribe-generic-router-export.yml",
-          "examples/dealhub-dev/xero-export.yml"
+          "examples/dealhub-dev/xero-export.yml",
+          "integrations/rillet/rillet-export.yml"
         ],
         "jsonBody": [
           "examples/dacodes-stm/generic-router-export.yml",
@@ -1240,7 +1340,8 @@
           "examples/dealhub-dev/netsuite-v-1-export.yml",
           "examples/dealhub-dev/sage-native-export.yml",
           "examples/dealhub-dev/subskribe-generic-router-export.yml",
-          "examples/dealhub-dev/xero-export.yml"
+          "examples/dealhub-dev/xero-export.yml",
+          "integrations/rillet/rillet-export.yml"
         ],
         "statusCode": [
           "examples/dacodes-stm/generic-router-export.yml",
@@ -1250,7 +1351,8 @@
           "examples/dealhub-dev/netsuite-v-1-export.yml",
           "examples/dealhub-dev/sage-native-export.yml",
           "examples/dealhub-dev/subskribe-generic-router-export.yml",
-          "examples/dealhub-dev/xero-export.yml"
+          "examples/dealhub-dev/xero-export.yml",
+          "integrations/rillet/rillet-export.yml"
         ]
       }
     },
@@ -1264,7 +1366,9 @@
         "examples/dealhub-dev/netsuite-v-1-export.yml",
         "examples/dealhub-dev/sage-native-export.yml",
         "examples/dealhub-dev/subskribe-generic-router-export.yml",
-        "examples/dealhub-dev/xero-export.yml"
+        "examples/dealhub-dev/xero-export.yml",
+        "integrations/rillet-webhook-capture/rillet-webhook-capture-export.yml",
+        "integrations/rillet/rillet-export.yml"
       ],
       "inputs": {
         "body": [
@@ -1276,7 +1380,9 @@
           "examples/dealhub-dev/netsuite-v-1-export.yml",
           "examples/dealhub-dev/sage-native-export.yml",
           "examples/dealhub-dev/subskribe-generic-router-export.yml",
-          "examples/dealhub-dev/xero-export.yml"
+          "examples/dealhub-dev/xero-export.yml",
+          "integrations/rillet-webhook-capture/rillet-webhook-capture-export.yml",
+          "integrations/rillet/rillet-export.yml"
         ],
         "contentType": [
           "examples/dacodes-stm/generic-router-export.yml",
@@ -1287,7 +1393,9 @@
           "examples/dealhub-dev/netsuite-v-1-export.yml",
           "examples/dealhub-dev/sage-native-export.yml",
           "examples/dealhub-dev/subskribe-generic-router-export.yml",
-          "examples/dealhub-dev/xero-export.yml"
+          "examples/dealhub-dev/xero-export.yml",
+          "integrations/rillet-webhook-capture/rillet-webhook-capture-export.yml",
+          "integrations/rillet/rillet-export.yml"
         ],
         "headers": [
           "examples/dacodes-stm/generic-router-export.yml",
@@ -1298,7 +1406,9 @@
           "examples/dealhub-dev/netsuite-v-1-export.yml",
           "examples/dealhub-dev/sage-native-export.yml",
           "examples/dealhub-dev/subskribe-generic-router-export.yml",
-          "examples/dealhub-dev/xero-export.yml"
+          "examples/dealhub-dev/xero-export.yml",
+          "integrations/rillet-webhook-capture/rillet-webhook-capture-export.yml",
+          "integrations/rillet/rillet-export.yml"
         ],
         "statusCode": [
           "examples/dacodes-stm/generic-router-export.yml",
@@ -1309,7 +1419,9 @@
           "examples/dealhub-dev/netsuite-v-1-export.yml",
           "examples/dealhub-dev/sage-native-export.yml",
           "examples/dealhub-dev/subskribe-generic-router-export.yml",
-          "examples/dealhub-dev/xero-export.yml"
+          "examples/dealhub-dev/xero-export.yml",
+          "integrations/rillet-webhook-capture/rillet-webhook-capture-export.yml",
+          "integrations/rillet/rillet-export.yml"
         ]
       }
     },
