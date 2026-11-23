@@ -45,13 +45,22 @@ const CODES = [
   ['Update Invoice Payments', 'Build Response', 'build-payments-response.cjs'],
 ];
 
-test('code steps carry the tested step files, without comments', () => {
+// Maintainer, 2026-11-23: a DealHub developer will maintain these blocks, so they ship as written, comments included
+// (only where they give needed context). Replaces the 2026-11-18 rule that stripped comment lines.
+test('code steps carry the tested step files verbatim', () => {
   const embedded = allSteps(doc.flows.flatMap((f) => f.steps)).filter((s) => s.action.key === 'runCode');
   assert.equal(embedded.length, CODES.length);
-  for (const [f, name, file] of CODES) {
-    const code = find(f, name).inputs.code.value;
-    assert.equal(code, stripComments(stepFile(file)), name);
-    assert.doesNotMatch(code, /^\s*\/\//m, name);
+  for (const [f, name, file] of CODES) assert.equal(find(f, name).inputs.code.value, stepFile(file), name);
+});
+
+test('step comments stay short: a header of at most 3 lines, no comment block over 3 lines', () => {
+  for (const [, , file] of CODES) {
+    const lines = stepFile(file).split('\n');
+    let run = 0;
+    for (const line of lines) {
+      run = /^\s*\/\//.test(line) ? run + 1 : 0;
+      assert.ok(run <= 3, `${file}: a comment block over 3 lines`);
+    }
   }
 });
 
@@ -189,6 +198,7 @@ test('Rillet Webhook trigger is rillet/rilletWebhook on the Rillet Connection', 
 });
 
 test('Payments Changed invokes Update Invoice Payments with getEvent.results.flowInput', () => {
+  assert.deepEqual(find('Rillet Webhook', 'Payments Changed').inputs.conditions.value[0].value[1][1].value, 'getEvent.results.shouldContinue');
   assert.deepEqual(branch('Rillet Webhook', 'Payments Changed', 'Yes'), ['Update Payments']);
   assert.deepEqual(branch('Rillet Webhook', 'Payments Changed', 'Else'), []);
   const invoke = find('Rillet Webhook', 'Update Payments');
@@ -216,7 +226,8 @@ test('Update Invoice Payments: async; Is Ours Else = Return Skipped; loop body =
   assert.equal(doc.flows.find((f) => f.name === 'Update Invoice Payments').isSynchronous, false);
   assert.deepEqual(branch('Update Invoice Payments', 'Is Ours', 'Yes'), []);
   assert.deepEqual(branch('Update Invoice Payments', 'Is Ours', 'Else'), ['Return Skipped']);
-  assert.deepEqual(stop('Update Invoice Payments', 'Return Skipped'), ['200', 'checkInvoice.results.response']);
+  assert.equal(find('Update Invoice Payments', 'Is Ours').inputs.conditions.value[0].value[1][1].value, 'checkInvoice.results.shouldContinue');
+  assert.deepEqual(stop('Update Invoice Payments', 'Return Skipped'), ['200', 'checkInvoice.results']);
   assert.deepEqual(stop('Update Invoice Payments', 'Return Payments Response'), ['200', 'buildResponse.results']);
   assert.deepEqual(find('Update Invoice Payments', 'Loop Over Items').inputs.items, { type: 'reference', value: 'getMissingPayments.results.missingPayments' });
   assert.deepEqual(loopBody('Update Invoice Payments', 'Loop Over Items'), ['Sync Payment']);

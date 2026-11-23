@@ -3,7 +3,6 @@
 import { readFileSync } from 'node:fs';
 import Module from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { stripComments } from '../build-yaml.mjs';
 
 export const CONFIG_VARS = {
   'External Reference Type': 'dealhub',
@@ -13,13 +12,13 @@ export const CONFIG_VARS = {
 
 const silent = { info() {}, warn() {}, error() {}, debug() {} };
 
-/** Loads a step file (CommonJS), relative to this folder, without its comments: the code rillet.yml ships. */
+/** Loads a step file (CommonJS), relative to this folder, as written: the code rillet.yml ships. */
 export const loadStep = (relPath) => {
   const file = fileURLToPath(new URL(`./${relPath}`, import.meta.url));
   const step = new Module(file);
   step.filename = file;
   step.paths = Module._nodeModulePaths(file);
-  step._compile(stripComments(readFileSync(file, 'utf8')), file);
+  step._compile(readFileSync(file, 'utf8'), file);
   return step.exports;
 };
 

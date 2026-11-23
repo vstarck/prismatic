@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Builds rillet.yml, the importable YAML of the "Rillet" integration (MVP), from the build sheet (README.md)
-// and the tested code steps in steps/. The step files are embedded without their comment lines (stripComments; the
-// tests run the same stripped code), so the YAML never drifts from `npm test`.
+// and the tested code steps in steps/. The step files are embedded as written, comments included (maintainer,
+// 2026-11-23: DealHub's developers will maintain them), so the YAML never drifts from `npm test`.
 //
 //   node integrations/rillet/build-yaml.mjs           print the YAML
 //   node integrations/rillet/build-yaml.mjs --write   write rillet.yml
@@ -39,7 +39,8 @@ const IGNORE_ERRORS = {
   errorConfig: { delaySeconds: null, errorHandlerType: 'ignore', ignoreFinalError: null, maxAttempts: null, usesExponentialBackoff: null },
 };
 
-/** The code without its whole-line comments and repeated blank lines (the source files keep the comments). */
+/** The code without its whole-line comments and repeated blank lines. rillet.yml ships code as written since
+ * 2026-11-23; the scratch capture integration still strips. */
 export const stripComments = (src) =>
   src
     .split('\n')
@@ -50,7 +51,7 @@ export const stripComments = (src) =>
 
 const step = (component, key, name, inputs, extra = {}) => ({ action: { component, key }, description: '', inputs, name, ...extra });
 const code = (name, file) =>
-  step(C.code, 'runCode', name, { code: value(stripComments(readFileSync(new URL(`./steps/${file}`, import.meta.url), 'utf8'))) });
+  step(C.code, 'runCode', name, { code: value(readFileSync(new URL(`./steps/${file}`, import.meta.url), 'utf8')) });
 const webhookTrigger = (name) =>
   step(C.webhook, 'webhook', name, { body: value(''), contentType: value(''), headers: { type: 'complex', value: [] }, statusCode: value('') }, { isTrigger: true });
 // Stop Execution: the flow's response, or an early return. The router reads `error` in its body as FAILURE.
@@ -162,7 +163,7 @@ const dealhubCallback = flow('Dealhub Callback', 'Called by the Subskribe Generi
 const rilletWebhook = flow('Rillet Webhook', 'Rillet webhook for this instance: verified by the trigger; payment updates go to Update Invoice Payments.', false, [
   rilletWebhookTrigger('Rillet Webhook Trigger'),
   code('Get Event', 'get-event.cjs'),
-  ifTrue('Payments Changed', 'getEvent.results.paymentsChanged', [
+  ifTrue('Payments Changed', 'getEvent.results.shouldContinue', [
     step(C.crossFlow, 'invokeFlow', 'Update Payments', { data: ref('getEvent.results.flowInput'), flowName: value('Update Invoice Payments') }),
   ], []),
 ]);
@@ -177,7 +178,7 @@ const updateInvoicePayments = flow('Update Invoice Payments', 'Re-reads one Rill
   code('Get Input', 'get-payments-input.cjs'),
   step(C.rillet, 'getInvoice', 'Get Invoice', { connection: cv('Rillet Connection'), invoiceId: ref('getInput.results.invoiceId') }),
   code('Check Invoice', 'check-invoice.cjs'),
-  ifTrue('Is Ours', 'checkInvoice.results.ours', [], [respond('Return Skipped', 'checkInvoice.results.response')]),
+  ifTrue('Is Ours', 'checkInvoice.results.shouldContinue', [], [respond('Return Skipped', 'checkInvoice.results')]),
   step(C.rillet, 'listInvoicePayments', 'List Invoice Payments', { connection: cv('Rillet Connection'), invoiceId: ref('getInput.results.invoiceId') }),
   code('Get DealHub Payments', 'get-dealhub-payments.cjs'),
   code('Get Missing Payments', 'get-missing-payments.cjs'),

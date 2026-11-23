@@ -1,13 +1,6 @@
-// Code step "Build Line" (flow "Invoice Posted", last step of "Loop Over Items"). Maps the loop's current Subskribe
-// invoice line, already checked by "Validate Line", to one item of Rillet's POST /invoices body. The loop collects what
-// this step returns; "Build Invoice" sends those items. Fixed mapping (MVP, option A): one product from a config var.
-// - Reference: exactly one CUSTOMER_CUSTOM per line; Rillet rejects other types here (ADR 0009).
-// - Tax: on the lines only. Rillet sums them; an invoice-level tax_amount as well counts it twice.
-// - Dates: Subskribe sends Unix seconds at the tenant's local midnight (sample: 08:00 or 07:00 UTC for US Pacific).
-//   Rounding to the nearest UTC midnight gives the tenant's date for any offset within ±12 h. Period ends are exclusive
-//   in Subskribe and inclusive in Rillet, so one day is taken off (never before the start). UNVERIFIED on real tenants.
-// - Code steps can't share modules: toDate, configVar and assert are copies of the ones in build-invoice.cjs.
-
+// One CUSTOMER_CUSTOM reference per line (Rillet rejects other types here). Tax goes on the lines only: Rillet sums
+// them, so an invoice-level tax_amount would count it twice. Period ends are exclusive in Subskribe and inclusive in
+// Rillet, so one day is taken off. toDate, configVar and assert are copies of build-invoice.cjs's.
 const REFERENCE_TYPE = "CUSTOMER_CUSTOM";
 const DAY = 86400;
 

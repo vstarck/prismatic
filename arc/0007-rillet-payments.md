@@ -264,3 +264,7 @@ Send to DealHub's developers (maintainer: they will make reasonable changes). R1
   fail closed); run 7 on INV-000001 (`47c0c27d-…`) passes every Rillet step, then **DealHub answers HTTP 501 to
   `getPaymentsByInvoiceInternalId`** (Billy connection of the test instance). Asked the maintainer / DealHub.
 - 2026-11-23: `payment_date` = the Rillet date at noon UTC (was midnight: shows the day before in the Americas).
+- 2026-11-23: Code blocks reworked for DealHub's developers (maintainer): steps ship as written, comments only where
+  they give needed context (headers ≤ 3 lines; replaces the 2026-11-18 stripping rule); the new flow uses DealHub's
+  `shouldContinue` / snake_case `reason`; Sync Payment builds the syncPayment body as Xero's does; Xero's
+  `buildHmacHeaders` shape; success logs with counts and ids. Same values sent; needs a re-import into DEV.

@@ -1,10 +1,6 @@
-// Code steps "Build Existing Invoice Response" and "Build Invoice Response" (flow "Invoice Posted").
-// Picks the Rillet invoice (found, or just created) and returns { held, response }. response is { id, tranId } for
-// the Stop Execution steps "Return Existing Invoice" and "Return Invoice Response". The router reads it:
-// internalId = id (Rillet invoice id), externalId = tranId (the DealHub invoice number, which Rillet keeps).
-// A held invoice (approval workflow, 202) is not an invoice yet: held is true and response is { error } for the
-// early return "Return Approval Pending", so the router reports FAILURE rather than SUCCESS.
-
+// response { id, tranId } is what the router reads: internalId = the Rillet invoice id, externalId = the DealHub
+// invoice number. An invoice held for approval isn't an invoice yet: it returns { error }, so the router reports
+// FAILURE.
 module.exports = async ({ logger, configVars }, stepResults) => {
   const number = stepResults.getInvoicePayload.results.invoice.invoiceNumber;
   const found = stepResults.findInvoice.results;

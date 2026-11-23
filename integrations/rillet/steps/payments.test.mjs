@@ -29,13 +29,13 @@ const event = (over = {}) => ({
 
 test('get-event: payment update yields the invoice id', async () => {
   const { data } = await runLogged(getEvent, event());
-  assert.deepEqual(data, { paymentsChanged: true, flowInput: { invoiceId: 'inv-1' } });
+  assert.deepEqual(data, { shouldContinue: true, reason: null, flowInput: { invoiceId: 'inv-1' } });
 });
 
 test('get-event: other entity or event is ignored and logged', async () => {
   for (const over of [{ entity: 'CUSTOMER' }, { event: 'UPDATED' }]) {
     const { data, logs } = await runLogged(getEvent, event(over));
-    assert.deepEqual(data, { paymentsChanged: false, flowInput: null });
+    assert.deepEqual(data, { shouldContinue: false, reason: 'event_not_handled', flowInput: null });
     const e = { entity: 'INVOICE', event: 'PAYMENT_UPDATED', ...over };
     assert.deepEqual(logs, [`info Ignored Rillet event ${e.entity}/${e.event} (evt-1)`]);
   }
@@ -86,8 +86,8 @@ test('check-invoice: not found fails the run, naming the likely misconfiguration
 test('check-invoice: not ours (no reference, other type)', async () => {
   for (const external_references of [[], undefined, [{ type: 'dealhub', id: 'X' }]]) {
     const { data, logs } = await runLogged(checkInvoice, invoiceStep({ found: true, invoice: { ...INVOICE, external_references } }));
-    assert.deepEqual(data, { ours: false, invoiceNumber: null, amountDue: null, response: { invoiceId: 'inv-1', skipped: 'NOT_OURS' } });
-    assert.match(logs[0], /^info .*NOT_OURS.*inv-1/);
+    assert.deepEqual(data, { shouldContinue: false, reason: 'invoice_not_ours', invoiceId: 'inv-1', invoiceNumber: null, amountDue: null });
+    assert.deepEqual(logs, ['info Rillet invoice inv-1 was not created by this integration (no CUSTOMER_CUSTOM reference). Skipping.']);
   }
 });
 
@@ -95,7 +95,7 @@ test('check-invoice: ours with Customer_Custom and CUSTOMER_CUSTOM', async () =>
   for (const type of ['Customer_Custom', 'CUSTOMER_CUSTOM']) {
     const invoice = { ...INVOICE, external_references: [{ type, id: 'INV-ID-0001' }] };
     const { data } = await runLogged(checkInvoice, invoiceStep({ found: true, invoice }));
-    assert.deepEqual(data, { ours: true, invoiceNumber: 'INV-1001', amountDue: '1304.25', response: null });
+    assert.deepEqual(data, { shouldContinue: true, reason: null, invoiceId: 'inv-1', invoiceNumber: 'INV-1001', amountDue: '1304.25' });
   }
 });
 

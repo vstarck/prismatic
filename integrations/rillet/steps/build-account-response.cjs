@@ -1,10 +1,5 @@
-// Code step "Build Account Response" (flow "Create Account Rillet").
-// Picks the Rillet customer (found, or just created) and returns:
-// - found: false when there is no customer id; then response is { error } for the early return "Return Customer Error";
-// - response: { id, tranId } for the Stop Execution step "Return Account Response" (what callers read);
-// - callback: the ACCOUNT payload for the "Send Account Callback" step (dealhub-billy, entityData).
-// Rillet customers have no number, so externalId/tranId = the DealHub account id (spec §5.1).
-
+// Rillet customers have no number, so tranId is the DealHub account id. found: false (no customer id) feeds
+// "Return Customer Error"; callback is the ACCOUNT payload for "Send Account Callback".
 module.exports = async ({ logger, configVars }, stepResults) => {
   const input = stepResults.getAccountInput.results;
   const found = stepResults.findCustomer.results;

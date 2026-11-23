@@ -51,7 +51,11 @@ module.exports = async ({ logger }, stepResults) => {
     const p = rilletById.get(d.paymentInternalId);
     if (!p) {
       logger.warn(`Rillet payment ${d.paymentInternalId} synced to DealHub no longer exists in Rillet`);
-    } else if (SYNCED_STATUSES.includes(p.status) && Number.isFinite(d.amount) && Number(p.amount.amount) !== d.amount) {
+    } else if (
+      SYNCED_STATUSES.includes(p.status) &&
+      Number.isFinite(d.amount) &&
+      Number(p.amount.amount) !== d.amount
+    ) {
       logger.warn(`Rillet payment ${p.id} is ${p.amount.amount} ${p.amount.currency} in Rillet but ${d.amount} in DealHub`);
     }
   }

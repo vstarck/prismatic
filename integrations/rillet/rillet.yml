@@ -58,6 +58,9 @@ flows:
           code:
             type: value
             value: |
+              // invoiceId is the router's entityId (the DealHub invoice id). Never change the idempotencyKey format: a re-sent
+              // invoice held for approval must get the same key (Create Invoice turns it into a UUID v8).
+              // accountFlowInput is the body for Invoke Flow → "Create Account Rillet" (the shape Xero sends its account flow).
               module.exports = async ({ logger, configVars }, stepResults) => {
                 const data = stepResults.invoicePostedTrigger.results.body.data;
                 assert(data && typeof data === "object", "MAPPING_INCOMPLETE: the event has no body.");
@@ -96,6 +99,7 @@ flows:
                 };
               };
 
+              // Throws with `message` when `condition` is falsy. The message becomes the HTTP 400 body of a synchronous flow.
               function assert(condition, message) {
                 if (!condition) throw new Error(message);
               }
@@ -166,6 +170,8 @@ flows:
           code:
             type: value
             value: |
+              // The customer "Find Customer" found, else the one "Sync Account" (Invoke Flow → "Create Account Rillet") returned.
+              // found: false feeds "Return Customer Error" (the router reads `error` as FAILURE).
               module.exports = async ({ logger, configVars }, stepResults) => {
                 const number = stepResults.getInvoicePayload.results.invoice.invoiceNumber;
                 const found = stepResults.findCustomer.results;
@@ -255,6 +261,9 @@ flows:
                   code:
                     type: value
                     value: |
+                      // response { id, tranId } is what the router reads: internalId = the Rillet invoice id, externalId = the DealHub
+                      // invoice number. An invoice held for approval isn't an invoice yet: it returns { error }, so the router reports
+                      // FAILURE.
                       module.exports = async ({ logger, configVars }, stepResults) => {
                         const number = stepResults.getInvoicePayload.results.invoice.invoiceNumber;
                         const found = stepResults.findInvoice.results;
@@ -272,6 +281,7 @@ flows:
                         return { data: { held: false, response: { id, tranId: number } } };
                       };
 
+                      // Throws with `message` when `condition` is falsy. The message becomes the HTTP 400 body of a synchronous flow.
                       function assert(condition, message) {
                         if (!condition) throw new Error(message);
                       }
@@ -317,6 +327,8 @@ flows:
                       code:
                         type: value
                         value: |
+                          // The first failed check wins; { valid: false, response: { error } } feeds "Return Line Error" (the router reads
+                          // `error` as FAILURE). Subskribe sends numbers, never numeric strings.
                           const REQUIRED_NUMBERS = ["amount", "quantity"];
                           const OPTIONAL_NUMBERS = ["taxAmount", "periodStartDate", "periodEndDate"];
 
@@ -391,6 +403,9 @@ flows:
                       code:
                         type: value
                         value: |
+                          // One CUSTOMER_CUSTOM reference per line (Rillet rejects other types here). Tax goes on the lines only: Rillet sums
+                          // them, so an invoice-level tax_amount would count it twice. Period ends are exclusive in Subskribe and inclusive in
+                          // Rillet, so one day is taken off. toDate, configVar and assert are copies of build-invoice.cjs's.
                           const REFERENCE_TYPE = "CUSTOMER_CUSTOM";
                           const DAY = 86400;
 
@@ -424,11 +439,13 @@ flows:
                             return value;
                           }
 
+                          // Rillet money: { amount: "1234.50", currency }, rounded to the currency's decimals (2 for USD, 0 for JPY).
                           function money(value, currency) {
                             const decimals = currencyDecimals(currency);
                             return { amount: (toMinor(value, decimals) / 10 ** decimals).toFixed(decimals), currency };
                           }
 
+                          // Amount in minor units (cents) as an integer, so float noise (0.1 + 0.2) rounds away.
                           function toMinor(value, decimals) {
                             return Math.round(Number(value) * 10 ** decimals);
                           }
@@ -437,6 +454,7 @@ flows:
                             return new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits;
                           }
 
+                          // Unix seconds at a local midnight → "YYYY-MM-DD": the nearest UTC midnight's date.
                           function toDate(seconds) {
                             assert(Number.isFinite(seconds), "MAPPING_INCOMPLETE: a date is not a Unix timestamp.");
                             return new Date(Math.round(seconds / DAY) * DAY * 1000).toISOString().slice(0, 10);
@@ -454,6 +472,9 @@ flows:
                   code:
                     type: value
                     value: |
+                      // Recorded as issued by another system (REVENUE_RECOGNITION_ONLY), with one CUSTOMER_CUSTOM reference (Rillet rejects
+                      // other types here). Items are the "Loop Over Items" results, one per line in order; this step checks they all came
+                      // back. No invoice-level tax_amount: tax is on the lines, and Rillet would count it twice.
                       const REFERENCE_TYPE = "CUSTOMER_CUSTOM";
                       const DAY = 86400;
 
@@ -506,11 +527,13 @@ flows:
                         return value;
                       }
 
+                      // Unix seconds at a local midnight → "YYYY-MM-DD": the nearest UTC midnight's date.
                       function toDate(seconds) {
                         assert(Number.isFinite(seconds), "MAPPING_INCOMPLETE: a date is not a Unix timestamp.");
                         return new Date(Math.round(seconds / DAY) * DAY * 1000).toISOString().slice(0, 10);
                       }
 
+                      // Throws with `message` when `condition` is falsy. The message becomes the HTTP 400 body of a synchronous flow.
                       function assert(condition, message) {
                         if (!condition) throw new Error(message);
                       }
@@ -552,6 +575,9 @@ flows:
           code:
             type: value
             value: |
+              // response { id, tranId } is what the router reads: internalId = the Rillet invoice id, externalId = the DealHub
+              // invoice number. An invoice held for approval isn't an invoice yet: it returns { error }, so the router reports
+              // FAILURE.
               module.exports = async ({ logger, configVars }, stepResults) => {
                 const number = stepResults.getInvoicePayload.results.invoice.invoiceNumber;
                 const found = stepResults.findInvoice.results;
@@ -569,6 +595,7 @@ flows:
                 return { data: { held: false, response: { id, tranId: number } } };
               };
 
+              // Throws with `message` when `condition` is falsy. The message becomes the HTTP 400 body of a synchronous flow.
               function assert(condition, message) {
                 if (!condition) throw new Error(message);
               }
@@ -664,6 +691,8 @@ flows:
           code:
             type: value
             value: |
+              // Two callers: Invoice Posted through Invoke Flow ({ id, encodedId, account, billingContact, shippingContact,
+              // customerExternalId }), or a direct call in NetSuite Subskribe's account-flow shape (the same keys without id).
               module.exports = async ({ logger, configVars }, stepResults) => {
                 const data = stepResults.createAccountRilletTrigger.results.body.data;
                 assert(data && typeof data === "object", "MAPPING_INCOMPLETE: the request has no body.");
@@ -682,6 +711,7 @@ flows:
                 };
               };
 
+              // Throws with `message` when `condition` is falsy. The message becomes the HTTP 400 body of a synchronous flow.
               function assert(condition, message) {
                 if (!condition) throw new Error(message);
               }
@@ -717,6 +747,8 @@ flows:
                   code:
                     type: value
                     value: |
+                      // Fixed mapping (MVP): name, the DealHub account id as external reference, the billing address and email.
+                      // Rillet's own invoice and reminder emails are switched off: DealHub owns invoicing.
                       module.exports = async ({ logger, configVars }, stepResults) => {
                         const input = stepResults.getAccountInput.results;
                         assert(input.name, `MAPPING_INCOMPLETE: account ${input.accountId} has no name. Rillet requires one.`);
@@ -740,6 +772,8 @@ flows:
                         return { data: body };
                       };
 
+                      // Subskribe contact address → Rillet Address. Rillet requires line1, city, zip_code and a two-letter country
+                      // (US: also a state). An incomplete address is left out (logged), rather than failing the customer.
                       function toAddress(contact, label, logger) {
                         const a = contact && contact.address;
                         if (!a) return null;
@@ -766,6 +800,7 @@ flows:
                         return String(value || "").trim();
                       }
 
+                      // Throws with `message` when `condition` is falsy. The message becomes the HTTP 400 body of a synchronous flow.
                       function assert(condition, message) {
                         if (!condition) throw new Error(message);
                       }
@@ -804,6 +839,8 @@ flows:
           code:
             type: value
             value: |+
+              // Rillet customers have no number, so tranId is the DealHub account id. found: false (no customer id) feeds
+              // "Return Customer Error"; callback is the ACCOUNT payload for "Send Account Callback".
               module.exports = async ({ logger, configVars }, stepResults) => {
                 const input = stepResults.getAccountInput.results;
                 const found = stepResults.findCustomer.results;
@@ -946,6 +983,8 @@ flows:
           code:
             type: value
             value: |
+              // The Subskribe router posts here after every routed flow. On FAILURE the message names the flow, as in the Xero and
+              // NetSuite integrations (a port of Xero's parseDealhubCallbackData without its Xero-specific error parsing).
               module.exports = async ({ logger, configVars }, stepResults) => {
                 const data = stepResults.dealhubCallbackTrigger.results.body.data;
                 assert(data && typeof data === "object", "MAPPING_INCOMPLETE: the callback has no body.");
@@ -966,11 +1005,13 @@ flows:
                 };
               };
 
+              // The router passes the execution error as is: a string, or an object.
               function toText(error) {
                 if (error && typeof error === "object") return error.message || JSON.stringify(error);
                 return String(error || "");
               }
 
+              // Throws with `message` when `condition` is falsy.
               function assert(condition, message) {
                 if (!condition) throw new Error(message);
               }
@@ -1042,17 +1083,17 @@ flows:
           code:
             type: value
             value: |
+              // The trigger has already verified the signature and passes on only { entity, event, eventId, timestamp, id }.
               module.exports = async ({ logger }, stepResults) => {
                 const { entity, event, eventId, id } = stepResults.rilletWebhookTrigger.results.body.data;
 
                 if (entity !== "INVOICE" || event !== "PAYMENT_UPDATED") {
                   logger.info(`Ignored Rillet event ${entity}/${event} (${eventId})`);
-                  return { data: { paymentsChanged: false, flowInput: null } };
+                  return { data: { shouldContinue: false, reason: "event_not_handled", flowInput: null } };
                 }
-                if (typeof id !== "string" || id === "") {
-                  throw new Error(`PAYMENT_UPDATED without an invoice id (event ${eventId})`);
-                }
-                return { data: { paymentsChanged: true, flowInput: { invoiceId: id } } };
+                if (!id) throw new Error(`PAYMENT_UPDATED without an invoice id (event ${eventId})`);
+
+                return { data: { shouldContinue: true, reason: null, flowInput: { invoiceId: id } } };
               };
         name: Get Event
       - action:
@@ -1087,7 +1128,7 @@ flows:
                   - - isTrue
                     - name: ""
                       type: reference
-                      value: getEvent.results.paymentsChanged
+                      value: getEvent.results.shouldContinue
         name: Payments Changed
   - description: Re-reads one Rillet invoice and its payments, and syncs to DealHub the payments it lacks. Invoked by Rillet Webhook; also callable for a manual resync.
     endpointSecurityType: customer_optional
@@ -1125,18 +1166,14 @@ flows:
           code:
             type: value
             value: |
+              // Takes { invoiceId } only (from Rillet Webhook, or a manual call): every fact is re-read from Rillet and DealHub.
               module.exports = async (_context, stepResults) => {
                 const data = stepResults.updateInvoicePaymentsTrigger.results.body.data;
-                const valid =
-                  data !== null &&
-                  typeof data === "object" &&
-                  !Array.isArray(data) &&
-                  Object.keys(data).length === 1 &&
-                  typeof data.invoiceId === "string" &&
-                  data.invoiceId.trim() !== "";
-                if (!valid) throw new Error("Update Invoice Payments expects { invoiceId }");
+                const isPlainObject = data !== null && typeof data === "object" && !Array.isArray(data);
+                const invoiceId = isPlainObject && typeof data.invoiceId === "string" ? data.invoiceId.trim() : "";
 
-                return { data: { invoiceId: data.invoiceId.trim() } };
+                if (!invoiceId || Object.keys(data).length !== 1) throw new Error("Update Invoice Payments expects { invoiceId }");
+                return { data: { invoiceId } };
               };
         name: Get Input
       - action:
@@ -1163,21 +1200,30 @@ flows:
                 const invoiceId = stepResults.getInput.results.invoiceId;
                 const { found, invoice } = stepResults.getInvoice.results;
 
-                const skip = (skipped) => {
-                  logger.info(`Update Invoice Payments stopped: ${skipped} for Rillet invoice ${invoiceId}`);
-                  return { data: { ours: false, invoiceNumber: null, amountDue: null, response: { invoiceId, skipped } } };
-                };
-
+                // A signed Rillet event named this invoice, so not finding it means the connection is on another org or environment.
                 if (!found || !invoice) {
                   throw new Error(
                     `Rillet invoice ${invoiceId} not found: the Rillet Connection may point at another Rillet org or environment than the webhook`,
                   );
                 }
+
+                // Invoice Posted gives every invoice one CUSTOMER_CUSTOM reference; Rillet returns it as Customer_Custom.
                 const references = Array.isArray(invoice.external_references) ? invoice.external_references : [];
-                if (!references.some((r) => /^customer_custom$/i.test(String(r && r.type)))) return skip("NOT_OURS");
+                if (!references.some((r) => r?.type?.toUpperCase() === "CUSTOMER_CUSTOM")) {
+                  logger.info(`Rillet invoice ${invoiceId} was not created by this integration (no CUSTOMER_CUSTOM reference). Skipping.`);
+                  return {
+                    data: { shouldContinue: false, reason: "invoice_not_ours", invoiceId, invoiceNumber: null, amountDue: null },
+                  };
+                }
 
                 return {
-                  data: { ours: true, invoiceNumber: invoice.invoice_number, amountDue: invoice.amount_due.amount, response: null },
+                  data: {
+                    shouldContinue: true,
+                    reason: null,
+                    invoiceId,
+                    invoiceNumber: invoice.invoice_number,
+                    amountDue: invoice.amount_due.amount,
+                  },
                 };
               };
         name: Check Invoice
@@ -1202,7 +1248,7 @@ flows:
                     value: []
                   jsonBody:
                     type: reference
-                    value: checkInvoice.results.response
+                    value: checkInvoice.results
                   statusCode:
                     type: value
                     value: "200"
@@ -1219,7 +1265,7 @@ flows:
                   - - isTrue
                     - name: ""
                       type: reference
-                      value: checkInvoice.results.ours
+                      value: checkInvoice.results.shouldContinue
         name: Is Ours
       - action:
           component: *a3
@@ -1241,43 +1287,54 @@ flows:
           code:
             type: value
             value: |
-              const { createHmac } = require("crypto");
+              // paymentInternalId is the ERP payment id DealHub stored: the Rillet payment id for payments this flow synced, empty
+              // for payments recorded in DealHub itself.
+              const crypto = require("crypto");
 
-              module.exports = async ({ configVars }, stepResults) => {
+              // Signed as DealHub's ERP payment endpoints expect (same as Xero): hex HMAC-SHA256 of `timestamp.tenantId.body`.
+              function buildHmacHeaders({ body, secret, timestamp, tenantId }) {
+                const signature = crypto.createHmac("sha256", secret).update(`${timestamp}.${tenantId}.${body}`).digest("hex");
+                return {
+                  "Content-Type": "application/json",
+                  "X-Prismatic-Tenant-Id": tenantId,
+                  "X-Prismatic-Timestamp": timestamp,
+                  "X-Prismatic-Signature": signature,
+                };
+              }
+
+              module.exports = async ({ logger, configVars }, stepResults) => {
                 const invoiceId = stepResults.getInput.results.invoiceId;
-                const response = await signedRequest(configVars["Dealhub Billy Connection"], "/prismatic/getPaymentsByInvoiceInternalId", {
-                  invoiceInternalId: invoiceId,
+                const connection = configVars["Dealhub Billy Connection"]?.fields ?? {};
+
+                const missingField = ["baseUrl", "secretKey", "tenantId"].find((field) => !connection[field]);
+                if (missingField) throw new Error(`Dealhub Billy Connection lacks ${missingField}`);
+                const { baseUrl, secretKey, tenantId } = connection;
+
+                const body = JSON.stringify({ invoiceInternalId: invoiceId });
+                const timestamp = Math.floor(Date.now() / 1000).toString();
+                const path = "/prismatic/getPaymentsByInvoiceInternalId";
+                const url = `${baseUrl.replace(/\/+$/, "")}${path}?tenantId=${encodeURIComponent(tenantId)}`;
+
+                const response = await fetch(url, {
+                  method: "POST",
+                  headers: buildHmacHeaders({ body, secret: secretKey, timestamp, tenantId }),
+                  body,
                 });
                 if (!response.ok) throw new Error(`DealHub getPaymentsByInvoiceInternalId failed: HTTP ${response.status}`);
                 const payments = await response.json().catch(() => null);
                 if (!Array.isArray(payments)) throw new Error("DealHub getPaymentsByInvoiceInternalId failed: unexpected response");
 
+                logger.info(`Retrieved ${payments.length} DealHub payment(s) for invoice ${invoiceId}`);
                 return {
                   data: {
                     payments: payments.map((p) => ({
                       id: p.id,
-                      paymentInternalId: typeof p.paymentInternalId === "string" && p.paymentInternalId !== "" ? p.paymentInternalId : null,
+                      paymentInternalId: typeof p.paymentInternalId === "string" && p.paymentInternalId ? p.paymentInternalId : null,
                       amount: Number(p.amount),
                     })),
                   },
                 };
               };
-
-              async function signedRequest(connection, path, payload) {
-                const fields = (connection && connection.fields) || {};
-                for (const f of ["baseUrl", "secretKey", "tenantId"]) if (!fields[f]) throw new Error(`Dealhub Billy Connection lacks ${f}`);
-                const body = JSON.stringify(payload);
-                const timestamp = Math.floor(Date.now() / 1000).toString();
-                const signature = createHmac("sha256", fields.secretKey).update(`${timestamp}.${fields.tenantId}.${body}`).digest("hex");
-                const url = `${fields.baseUrl.replace(/\/+$/, "")}${path}?tenantId=${encodeURIComponent(fields.tenantId)}`;
-                const headers = {
-                  "Content-Type": "application/json",
-                  "X-Prismatic-Tenant-Id": fields.tenantId,
-                  "X-Prismatic-Timestamp": timestamp,
-                  "X-Prismatic-Signature": signature,
-                };
-                return fetch(url, { method: "POST", headers, body });
-              }
         name: Get DealHub Payments
       - action:
           component: *a1
@@ -1287,10 +1344,13 @@ flows:
           code:
             type: value
             value: |
+              // A Rillet payment is in DealHub when a DealHub payment carries its id as paymentInternalId (payments recorded in
+              // DealHub itself have none). Only SUCCESSFUL and UNCLEARED payments are synced; the rest is logged, never acted on.
               const SYNCED_STATUSES = ["SUCCESSFUL", "UNCLEARED"];
               const DECIMAL = /^-?\d+(\.\d+)?$/;
               const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
+              // Exact sum of decimal strings: "0.10" + "0.20" = 0.3, where floats give 0.30000000000000004.
               function addDecimals(values) {
                 const scale = Math.max(...values.map((v) => v.split(".")[1]?.length ?? 0));
                 let total = 0n;
@@ -1331,16 +1391,22 @@ flows:
                   else logger.info(`Skipped ${p.status} Rillet payment ${p.id}`);
                 }
 
+                // Changes after a sync are only reported: deleted in Rillet, or amount edited (an UNCLEARED payment can be).
                 for (const d of dealhubPayments) {
                   if (!d.paymentInternalId) continue;
                   const p = rilletById.get(d.paymentInternalId);
                   if (!p) {
                     logger.warn(`Rillet payment ${d.paymentInternalId} synced to DealHub no longer exists in Rillet`);
-                  } else if (SYNCED_STATUSES.includes(p.status) && Number.isFinite(d.amount) && Number(p.amount.amount) !== d.amount) {
+                  } else if (
+                    SYNCED_STATUSES.includes(p.status) &&
+                    Number.isFinite(d.amount) &&
+                    Number(p.amount.amount) !== d.amount
+                  ) {
                     logger.warn(`Rillet payment ${p.id} is ${p.amount.amount} ${p.amount.currency} in Rillet but ${d.amount} in DealHub`);
                   }
                 }
 
+                // Oldest first. invoiceBalance is the balance just before each payment: amount_due plus it and every later one.
                 const missing = rilletPayments
                   .filter((p) => SYNCED_STATUSES.includes(p.status) && !syncedIds.has(p.id))
                   .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
@@ -1374,8 +1440,11 @@ flows:
               code:
                 type: value
                 value: |
+                  // Posts one missing Rillet payment to DealHub. Never throws, so one failure doesn't stop the others: "Build Response"
+                  // fails the run at the end. Unlike Xero, a failure never deletes the payment on the ERP side.
                   const crypto = require("crypto");
 
+                  // Signed as DealHub's ERP payment endpoints expect (same as Xero): hex HMAC-SHA256 of `timestamp.tenantId.body`.
                   function buildHmacHeaders({ body, secret, timestamp, tenantId }) {
                     const signature = crypto.createHmac("sha256", secret).update(`${timestamp}.${tenantId}.${body}`).digest("hex");
                     return {
@@ -1407,6 +1476,7 @@ flows:
                       amount: Number(payment.amount),
                       invoice_balance: payment.invoiceBalance,
                       currency: payment.currency,
+                      // Rillet gives a date only; noon UTC shows the same day in DealHub from UTC-11 to UTC+11.
                       payment_date: `${payment.date}T12:00:00Z`,
                       payment_type: "EXTERNAL",
                       note: `Imported from Rillet payment ${payment.id}`,
@@ -1438,6 +1508,8 @@ flows:
           code:
             type: value
             value: |
+              // Fails the run when any payment failed: Rillet already got its 2xx, so recovery is the next event on the invoice or
+              // a manual run. Otherwise returns DealHub's usual { id, tranId }.
               module.exports = async ({ logger }, stepResults) => {
                 const invoiceId = stepResults.getInput.results.invoiceId;
                 const invoiceNumber = stepResults.checkInvoice.results.invoiceNumber;

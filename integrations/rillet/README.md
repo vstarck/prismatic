@@ -20,7 +20,8 @@ It pins `rillet` v7, `dealhub-billy` v5, the latest public components (code 11, 
 imports into DealHub DEV only.
 
 **Build sheet:** the tables below are what `rillet.yml` contains, and the manual fallback. Code steps: the file from `steps/`
-without its comment lines (`stripComments` in `build-yaml.mjs`; the tests run that same stripped code). Step **names** must be exactly as
+as written, comments included (since 2026-11-23: DealHub's developers will maintain these blocks, so a comment is there
+only when it gives needed context; headers of at most 3 lines, checked by `yaml.test.mjs`). Step **names** must be exactly as
 written: they set the step ids the code reads (`Get Account Input` → `getAccountInput`).
 
 ## Config vars (page "Configuration")
@@ -107,7 +108,7 @@ runs and passes on only `{ entity, event, eventId, timestamp, id }`: no step can
 |---|---|---|---|
 | 1 | Rillet Webhook Trigger | rillet → Rillet Webhook | `connection` = cv Rillet Connection (its Webhook Token). Rejections answer HTTP 400 with the reason (observed) |
 | 2 | Get Event | code | `steps/get-event.cjs` |
-| 3 | Payments Changed | branch → If Condition is Met | branch "Yes": `isTrue(ref getEvent.results.paymentsChanged)`; else branch "Else" (other events: logged, ignored) |
+| 3 | Payments Changed | branch → If Condition is Met | branch "Yes": `isTrue(ref getEvent.results.shouldContinue)` (`reason` `event_not_handled` when false); else branch "Else" (other events: logged, ignored) |
 | 3.Yes.1 | Update Payments | cross-flow → Invoke Flow | `flowName` = `Update Invoice Payments` · `data` = ref `getEvent.results.flowInput` (`{ invoiceId }`) |
 
 **Rillet setup (per customer):** Rillet → Organization Settings → Webhooks: add the instance's "Rillet Webhook" URL for
@@ -127,8 +128,8 @@ No router input yet (R8).
 | 2 | Get Input | code | `steps/get-payments-input.cjs` (`{ invoiceId }` only, else throws) |
 | 3 | Get Invoice | rillet → Get Invoice | `connection` = cv Rillet Connection · `invoiceId` = ref `getInput.results.invoiceId` |
 | 4 | Check Invoice | code | `steps/check-invoice.cjs` (a `CUSTOMER_CUSTOM` reference, case-insensitive). Not found **fails the run**: a signed event named the invoice, so the connection points at another Rillet org or environment than the webhook |
-| 5 | Is Ours | branch → If Condition is Met | branch "Yes": `isTrue(ref checkInvoice.results.ours)`; else branch "Else" |
-| 5.Else.1 | Return Skipped | stop-execution → Stop Execution | `statusCode` `200` · `jsonBody` = ref `checkInvoice.results.response` (`{ invoiceId, skipped: "NOT_OURS" }`) |
+| 5 | Is Ours | branch → If Condition is Met | branch "Yes": `isTrue(ref checkInvoice.results.shouldContinue)` (`reason` `invoice_not_ours` when false); else branch "Else" |
+| 5.Else.1 | Return Skipped | stop-execution → Stop Execution | `statusCode` `200` · `jsonBody` = ref `checkInvoice.results` (`{ shouldContinue: false, reason: "invoice_not_ours", invoiceId, … }`) |
 | 6 | List Invoice Payments | rillet → List Invoice Payments | `connection` = cv Rillet Connection · `invoiceId` = ref `getInput.results.invoiceId` |
 | 7 | Get DealHub Payments | code | `steps/get-dealhub-payments.cjs` (`POST /prismatic/getPaymentsByInvoiceInternalId`, Billy connection, Xero's HMAC) |
 | 8 | Get Missing Payments | code | `steps/get-missing-payments.cjs` (SUCCESSFUL and UNCLEARED payments DealHub lacks, oldest first; FAILED, synced-then-FAILED, deleted, and synced with a different amount (edited in Rillet): logged only) |

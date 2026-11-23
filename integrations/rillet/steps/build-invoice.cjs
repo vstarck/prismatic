@@ -1,12 +1,6 @@
-// Code step "Build Invoice" (flow "Invoice Posted").
-// Maps the Subskribe invoice into Rillet's POST /invoices body, recorded as issued by another system
-// (scope REVENUE_RECOGNITION_ONLY). Fixed mapping (MVP, option A): one subsidiary from a config var.
-// The items are the results of "Loop Over Items" (one per line, from "Build Line", in line order); this step only
-// checks that every line came back, in order (each item carries its line's id as reference). "Create Invoice" sends what this step returns.
-// - Reference: exactly one CUSTOMER_CUSTOM on the invoice; Rillet rejects other types here (ADR 0009).
-// - No invoice-level tax_amount: tax is on the lines (Build Line), and Rillet would count it twice.
-// - Dates: Subskribe sends Unix seconds at the tenant's local midnight; see Build Line for the rounding.
-
+// Recorded as issued by another system (REVENUE_RECOGNITION_ONLY), with one CUSTOMER_CUSTOM reference (Rillet rejects
+// other types here). Items are the "Loop Over Items" results, one per line in order; this step checks they all came
+// back. No invoice-level tax_amount: tax is on the lines, and Rillet would count it twice.
 const REFERENCE_TYPE = "CUSTOMER_CUSTOM";
 const DAY = 86400;
 

@@ -1,8 +1,5 @@
-// Code step "Validate Line" (flow "Invoice Posted", inside "Loop Over Items"). Checks the loop's current invoice line
-// before "Build Line" maps it. Returns { valid: true }, or { valid: false, response: { error } } for the early
-// return "Return Line Error" (the router reads `error` as FAILURE). The first failed check wins.
-// Present means not null or undefined; a number must be a finite JS number (Subskribe sends numbers, never strings).
-
+// The first failed check wins; { valid: false, response: { error } } feeds "Return Line Error" (the router reads
+// `error` as FAILURE). Subskribe sends numbers, never numeric strings.
 const REQUIRED_NUMBERS = ["amount", "quantity"];
 const OPTIONAL_NUMBERS = ["taxAmount", "periodStartDate", "periodEndDate"];
 

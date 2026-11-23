@@ -67,7 +67,8 @@ test('getPayments maps paymentInternalId and keeps null', async () => {
       { id: 'dh-3', amount: 5 },
     ],
   }));
-  const { data } = await runLogged(getDealhubPayments, getPaymentsResults);
+  const { data, logs } = await runLogged(getDealhubPayments, getPaymentsResults);
+  assert.deepEqual(logs, ['info Retrieved 3 DealHub payment(s) for invoice inv-1']);
   assert.deepEqual(data, {
     payments: [
       { id: 'dh-1', paymentInternalId: 'p1', amount: 100.5 },
