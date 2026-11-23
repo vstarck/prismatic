@@ -97,3 +97,118 @@ test('check-invoice: ours with Customer_Custom and CUSTOMER_CUSTOM', async () =>
     assert.deepEqual(data, { ours: true, invoiceNumber: 'INV-1001', amountDue: '1304.25', response: null });
   }
 });
+
+// --- Get Missing Payments (flow "Update Invoice Payments") ---
+
+const getMissingPayments = loadStep('get-missing-payments.cjs');
+const buildPaymentsResponse = loadStep('build-payments-response.cjs');
+
+const rp = (id, status, amount, date = '2026-11-19', currency = 'USD') => ({ id, status, amount: { amount, currency }, date, invoice_id: 'inv-1' });
+const missingFor = ({ amountDue = '1000', rillet = [], dealhub = [] }) => ({
+  getInput: { results: { invoiceId: 'inv-1' } },
+  checkInvoice: { results: { ours: true, invoiceNumber: 'INV-1001', amountDue, response: null } },
+  listInvoicePayments: { results: { payments: rillet } },
+  getDealhubPayments: { results: { payments: dealhub } },
+});
+const ids = (data) => data.missing.map((m) => m.internalId);
+
+test('get-missing-payments: only SUCCESSFUL and UNCLEARED payments DealHub lacks, oldest first', async () => {
+  const rillet = [
+    rp('p4', 'SUCCESSFUL', '10', '2026-11-20'),
+    rp('p1', 'SUCCESSFUL', '10', '2026-11-18'),
+    rp('p3', 'UNCLEARED', '10', '2026-11-19'),
+    rp('p2', 'SUCCESSFUL', '10', '2026-11-19'),
+    rp('p5', 'FAILED', '10', '2026-11-17'),
+    rp('p6', 'SUCCESSFUL', '10', '2026-11-17'),
+  ];
+  const dealhub = [{ id: 'dh-6', paymentInternalId: 'p6', amount: 10 }];
+  const { data } = await runLogged(getMissingPayments, missingFor({ rillet, dealhub }));
+  assert.deepEqual(ids(data), ['p1', 'p2', 'p3', 'p4']);
+});
+
+test('get-missing-payments: sync body fields', async () => {
+  const { data } = await runLogged(getMissingPayments, missingFor({ amountDue: '1204.25', rillet: [rp('p1', 'SUCCESSFUL', '100')] }));
+  assert.deepEqual(data.missing, [
+    {
+      invoiceInternalId: 'inv-1',
+      externalId: 'p1',
+      internalId: 'p1',
+      amount: 100,
+      invoice_balance: 1304.25,
+      currency: 'USD',
+      payment_date: '2026-11-19T00:00:00Z',
+      payment_type: 'EXTERNAL',
+      note: 'Imported from Rillet payment p1',
+    },
+  ]);
+});
+
+test('get-missing-payments: invoice_balance counts this and every later missing payment', async () => {
+  const rillet = [rp('p2', 'SUCCESSFUL', '50', '2026-11-19'), rp('p1', 'SUCCESSFUL', '100', '2026-11-18')];
+  const { data } = await runLogged(getMissingPayments, missingFor({ amountDue: '1000', rillet }));
+  assert.deepEqual(data.missing.map((m) => [m.internalId, m.invoice_balance]), [['p1', 1150], ['p2', 1050]]);
+});
+
+test('get-missing-payments: invoice_balance sums decimals exactly', async () => {
+  const rillet = [rp('p1', 'SUCCESSFUL', '0.10', '2026-11-18'), rp('p2', 'SUCCESSFUL', '0.20', '2026-11-19')];
+  let { data } = await runLogged(getMissingPayments, missingFor({ amountDue: '0', rillet }));
+  assert.deepEqual(data.missing.map((m) => m.invoice_balance), [0.3, 0.2]);
+  ({ data } = await runLogged(getMissingPayments, missingFor({ amountDue: '500', rillet: [rp('p1', 'SUCCESSFUL', '1000', '2026-11-18', 'JPY')] })));
+  assert.deepEqual([data.missing[0].invoice_balance, data.missing[0].currency], [1500, 'JPY']);
+  ({ data } = await runLogged(getMissingPayments, missingFor({ amountDue: '1.005', rillet: [rp('p1', 'SUCCESSFUL', '2.1', '2026-11-18')] })));
+  assert.equal(data.missing[0].invoice_balance, 3.105);
+});
+
+test('get-missing-payments: DealHub payments without paymentInternalId are ignored', async () => {
+  const dealhub = [{ id: 'dh-1', paymentInternalId: null, amount: 100 }, { id: 'dh-2', paymentInternalId: null, amount: 5 }];
+  const { data, logs } = await runLogged(getMissingPayments, missingFor({ rillet: [rp('p1', 'SUCCESSFUL', '100')], dealhub }));
+  assert.deepEqual(ids(data), ['p1']);
+  assert.ok(!logs.some((l) => /no longer exists/.test(l)), logs.join('\n'));
+});
+
+test('get-missing-payments: FAILED, synced-then-FAILED and deleted are logged, not acted on', async () => {
+  const rillet = [rp('p1', 'FAILED', '10'), rp('p2', 'FAILED', '10')];
+  const dealhub = [
+    { id: 'dh-2', paymentInternalId: 'p2', amount: 10 },
+    { id: 'dh-9', paymentInternalId: 'p9', amount: 10 },
+  ];
+  const { data, logs } = await runLogged(getMissingPayments, missingFor({ rillet, dealhub }));
+  assert.deepEqual(data.missing, []);
+  assert.deepEqual(logs.sort(), [
+    'info Skipped FAILED Rillet payment p1',
+    'warn Rillet payment p2 is FAILED but synced to DealHub',
+    'warn Rillet payment p9 synced to DealHub no longer exists in Rillet',
+  ]);
+});
+
+test('get-missing-payments: malformed payment throws', async () => {
+  const bad = [
+    [{ ...rp('p1', 'SUCCESSFUL', '10'), date: '19/11/2026' }, /p1/],
+    [{ ...rp('p1', 'SUCCESSFUL', '1e3') }, /p1/],
+    [{ ...rp('p1', 'SUCCESSFUL', '10'), amount: undefined }, /p1/],
+    [{ ...rp('', 'SUCCESSFUL', '10') }, /#0/],
+  ];
+  for (const [payment, names] of bad) {
+    await assert.rejects(runLogged(getMissingPayments, missingFor({ rillet: [payment] })), names);
+  }
+});
+
+// --- Build Response (flow "Update Invoice Payments") ---
+
+const responseFor = (loopResults) => ({
+  getInput: { results: { invoiceId: 'inv-1' } },
+  checkInvoice: { results: { ours: true, invoiceNumber: 'INV-1001', amountDue: '0', response: null } },
+  loopOverItems: { results: loopResults },
+});
+
+test('build-payments-response: all ok → { id, tranId }; one failure → throws naming it; no loop results → { id, tranId }', async () => {
+  const ok = (id) => ({ ok: true, paymentId: id, error: null });
+  const failed = (id) => ({ ok: false, paymentId: id, error: 'HTTP 500' });
+  assert.deepEqual((await runLogged(buildPaymentsResponse, responseFor([ok('p1'), ok('p2')]))).data, { id: 'inv-1', tranId: 'INV-1001' });
+  await assert.rejects(runLogged(buildPaymentsResponse, responseFor([ok('p1'), failed('p2'), failed('p3')])), {
+    message: 'syncPayment failed for Rillet payment(s): p2, p3',
+  });
+  for (const none of [undefined, null, []]) {
+    assert.deepEqual((await runLogged(buildPaymentsResponse, responseFor(none))).data, { id: 'inv-1', tranId: 'INV-1001' });
+  }
+});
