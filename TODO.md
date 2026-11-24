@@ -34,10 +34,10 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 ## Later
 - [ ] Use `accountSyncData.erpInternalId` to skip Find Customer · 0005
 - [ ] Delete the old "DEV Rillet" integration (`SW5…YTNhMjc5`) in DEV · 0005 · @maintainer
-- [ ] Component: pre-existing Biome format drift (examplePayloads, findCustomer inputs) · 0005
 - [ ] Report Error steps (rillet-dev) still use step-id constants · 0005
 
 ## Done
+- 2026-11-24: Rillet component Biome format drift fixed (16 files, line width 100; DealHub commit `ffecbbf`) · 0005
 - 2026-11-24: `getPaymentsByInvoiceInternalId` 501 solved: the Billy connection's Test Runner credentials had the wrong `baseUrl`/`tenantId` (corrected) and the feature was off for the tenant (enabled by the client); signed call answers 200 `[]` for INV-000001 · 0007
 - 2026-11-23: Spike: real Rillet webhook deliveries captured (signature recipe, headers, payment add and delete) · 0007
 - 2026-11-23: `rillet` v10 (List Invoice Payments without `found`) pushed and published to DEV · 0007
