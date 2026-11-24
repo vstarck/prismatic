@@ -1,9 +1,9 @@
 {
-  "version": 11,
-  "signature": "e75484d00b8ce69f00dd7692a4d113a8a5ba2021",
-  "date": "2026-11-23T17:17:43.537Z",
-  "componentCommit": "abe8ed717f71cffb77fb68b279ce5e74b453bb43",
-  "repoCommit": "b1418b0d066d5bcdee5542e3613ef7fb732ab7c0",
+  "version": 12,
+  "signature": "70e223fa6994d6a6a035ee7bcd565c53bce233ad",
+  "date": "2026-11-24T15:49:20.507Z",
+  "componentCommit": "ffecbbfe9b9f64cf841c7c59edafc054c51cc70b",
+  "repoCommit": "012f6203574d9e49d0307d0fd4fed75977be1c2f",
   "surface": {
     "actions": {
       "createCustomer": {
@@ -79,6 +79,14 @@
         }
       },
       "healthCheck": {
+        "inputs": {
+          "connection": {
+            "type": "connection",
+            "required": true
+          }
+        }
+      },
+      "listBankAccounts": {
         "inputs": {
           "connection": {
             "type": "connection",
