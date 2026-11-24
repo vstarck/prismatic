@@ -271,3 +271,7 @@ Send to DealHub's developers (maintainer: they will make reasonable changes). R1
 - 2026-11-23: Reworked `rillet.yml` re-imported into DEV (`--replace`, approved; backup `c67487b` = DEV before).
   Re-export parses identical; test URLs unchanged by the re-import. Run 7 smoke test: every Rillet step passes with
   the reworked code, DealHub still answers 501 (waiting on their team).
+- 2026-11-24: The 501 had two causes on DealHub's side of the setup, not in the endpoint: the Billy connection's Test
+  Runner credentials (used by designer runs) had the wrong `baseUrl`/`tenantId`, corrected by the maintainer, and the
+  feature was off for the tenant, enabled by the client. A signed `getPaymentsByInvoiceInternalId` for INV-000001
+  now answers `200 []`. Phase 1 is unblocked; the DealHub message keeps the other questions.

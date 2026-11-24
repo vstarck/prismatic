@@ -129,6 +129,12 @@ Called with `fetch` from code steps; no `dealhub-billy` action exists for them. 
 hex HMAC-SHA256(`secretKey`, `timestamp.tenantId.body`), headers `X-Prismatic-Timestamp`, `X-Prismatic-Signature`,
 `X-Prismatic-Tenant-Id`, query `?tenantId=`.
 
+- **Designer test runs use the Billy connection's Test Runner credentials**, not a customer's values. In DEV they had
+  a `baseUrl` and `tenantId` that were not the real ones, and `getPaymentsByInvoiceInternalId` answered **HTTP 501**
+  (2026-11-23). The endpoints also need a feature enabled for the tenant (enabled by the client; its name is
+  UNKNOWN). After both fixes the signed call answered `200 []` (2026-11-24, maintainer's cURL). That connection is
+  shared by every integration using it (Xero, NetSuite, router): agree with DealHub before changing it.
+
 | Endpoint | Body | Returns | Used by |
 |---|---|---|---|
 | `POST /prismatic/getPaymentsByInvoiceInternalId` | `{ invoiceInternalId }` (= the invoice's ERP internal id) | DealHub's payments on the invoice, each with `paymentInternalId` (the ERP payment id) | Xero, NetSuite |
