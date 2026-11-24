@@ -1,0 +1,26 @@
+{
+  "connection": { "key": "rilletApiKey", "values": { "environment": "sandbox" } },
+  "cases": [
+    {
+      "name": "listed",
+      "expect": "success",
+      "inputs": {},
+      "http": [
+        {
+          "method": "GET",
+          "url": "https://sandbox.api.rillet.com/bank-accounts",
+          "status": 200,
+          "body": { "accounts": [{ "id": "0199e21a-14c2-7abc-9d3e-667788990011", "name": "{{PII}}", "currency": "USD", "account_code": "11111", "status": "ACTIVE" }] }
+        }
+      ]
+    },
+    {
+      "name": "api error echoes the request",
+      "expect": "error",
+      "inputs": {},
+      "http": [
+        { "method": "GET", "url": "https://sandbox.api.rillet.com/bank-accounts", "status": 422, "body": { "detail": "Unprocessable request for {{PII}}" } }
+      ]
+    }
+  ]
+}
