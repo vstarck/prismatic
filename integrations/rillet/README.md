@@ -7,7 +7,7 @@ The DealHub Subskribe → Rillet integration. Arc 0005. What and why: `TARGET.md
 |---|---|
 | Name / category | "Rillet" / "Accounting & Finance" |
 | Org / stack | "DealHub - EU - Dev", `https://app.eu-west-2.prismatic.io` |
-| Component | `rillet` v11 (private, `external/prismatic/components/rillet`) |
+| Component | `rillet` v12 (private, `external/prismatic/components/rillet`) |
 | Endpoint configuration | **Instance and Flow Specific** (`flow_specific`): the router looks up each flow's own URL |
 | Flow security | **Secured by Customer (optional)** on every flow, as in Xero: the router posts with no `Api-Key` header and ignores errors, so a secured flow would fail silently (TARGET Q14) |
 | Integration ID | `SW50ZWdyYXRpb246NjA0MDQ5YTItMTMzYS00ZmU1LThiYjEtOWVmNDQ4YWUwNzA3` (imported from `rillet.yml`, 2026-11-17) |
@@ -131,14 +131,16 @@ No router input yet (R8).
 | 5 | Is Ours | branch → If Condition is Met | branch "Yes": `isTrue(ref checkInvoice.results.shouldContinue)` (`reason` `invoice_not_ours` when false); else branch "Else" |
 | 5.Else.1 | Return Skipped | stop-execution → Stop Execution | `statusCode` `200` · `jsonBody` = ref `checkInvoice.results` (`{ shouldContinue: false, reason: "invoice_not_ours", invoiceId, … }`) |
 | 6 | List Invoice Payments | rillet → List Invoice Payments | `connection` = cv Rillet Connection · `invoiceId` = ref `getInput.results.invoiceId` |
-| 7 | Get DealHub Payments | code | `steps/get-dealhub-payments.cjs` (`POST /prismatic/getPaymentsByInvoiceInternalId`, Billy connection, Xero's HMAC) |
-| 8 | Get Missing Payments | code | `steps/get-missing-payments.cjs` (SUCCESSFUL and UNCLEARED payments DealHub lacks, oldest first; FAILED, synced-then-FAILED, deleted, and synced with a different amount (edited in Rillet): logged only) |
-| 9 | Loop Over Items | loop → Loop Over Items (Repeat for Each) | `items` = ref `getMissingPayments.results.missingPayments` (`{ id, date, amount, currency, invoiceBalance }`) |
-| 9.1 | Sync Payment | code | `steps/sync-payment.cjs` (builds the `syncPayment` body, posts it; returns `{ shouldContinue, reason, paymentId }`, never throws) |
-| 10 | Build Response | code | `steps/build-payments-response.cjs` (throws naming the failed payments; else `{ id, tranId }`) |
-| 11 | Return Payments Response | stop-execution → Stop Execution | `statusCode` `200` · `jsonBody` = ref `buildResponse.results` |
+| 7 | List Bank Accounts | rillet → List Bank Accounts | `connection` = cv Rillet Connection (trial until DealHub answers TARGET Q22) |
+| 8 | Get DealHub Payments | code | `steps/get-dealhub-payments.cjs` (`POST /prismatic/getPaymentsByInvoiceInternalId`, Billy connection, Xero's HMAC) |
+| 9 | Get Missing Payments | code | `steps/get-missing-payments.cjs` (SUCCESSFUL and UNCLEARED payments DealHub lacks, oldest first; FAILED, synced-then-FAILED, deleted, and synced with a different amount (edited in Rillet): logged only; each carries the one Rillet bank account with its `account_code`, else `bankAccountId` null) |
+| 10 | Loop Over Items | loop → Loop Over Items (Repeat for Each) | `items` = ref `getMissingPayments.results.missingPayments` (`{ id, date, amount, currency, accountCode, bankAccountId, invoiceBalance }`) |
+| 10.1 | Sync Payment | code | `steps/sync-payment.cjs` (builds the `syncPayment` body, posts it; returns `{ shouldContinue, reason, paymentId }`, never throws; no bank account → `bank_account_not_found` without a request; a rejection logs DealHub's `message`, capped at 200 characters) |
+| 11 | Build Response | code | `steps/build-payments-response.cjs` (throws naming the failed payments; else `{ id, tranId }`) |
+| 12 | Return Payments Response | stop-execution → Stop Execution | `statusCode` `200` · `jsonBody` = ref `buildResponse.results` |
 
-Sync Payment body (Xero's fields): `invoiceInternalId` = Rillet invoice id · `externalId` = `internalId` = Rillet payment
+Sync Payment body (Xero's fields): `invoiceInternalId` = Rillet invoice id · `payment_bank_account_id` = the Rillet bank
+account's id (trial until DealHub answers TARGET Q22; Xero has the field commented out) · `externalId` = `internalId` = Rillet payment
 id · `amount` · `invoice_balance` = balance before the payment (`amount_due` + this and every later missing payment) ·
 `currency` · `payment_date` = the payment's date at `T12:00:00Z` (noon UTC: same calendar day in any timezone from UTC−11 to UTC+11) · `payment_type` `EXTERNAL` · `note` `Imported from
 Rillet payment <id>`. A failed sync never touches the Rillet payment.

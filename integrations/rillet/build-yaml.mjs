@@ -24,7 +24,7 @@ const C = {
   branch: { isPublic: true, key: 'branch', version: 7 },
   crossFlow: { isPublic: true, key: 'cross-flow', version: 4 },
   stop: { isPublic: true, key: 'stop-execution', version: 5 },
-  rillet: { isPublic: false, key: 'rillet', version: 11 },
+  rillet: { isPublic: false, key: 'rillet', version: 12 },
   billy: { isPublic: false, key: 'dealhub-billy', version: 5 },
   loop: { isPublic: true, key: 'loop', version: 6 },
 };
@@ -180,6 +180,7 @@ const updateInvoicePayments = flow('Update Invoice Payments', 'Re-reads one Rill
   code('Check Invoice', 'check-invoice.cjs'),
   ifTrue('Is Ours', 'checkInvoice.results.shouldContinue', [], [respond('Return Skipped', 'checkInvoice.results')]),
   step(C.rillet, 'listInvoicePayments', 'List Invoice Payments', { connection: cv('Rillet Connection'), invoiceId: ref('getInput.results.invoiceId') }),
+  step(C.rillet, 'listBankAccounts', 'List Bank Accounts', { connection: cv('Rillet Connection') }),
   code('Get DealHub Payments', 'get-dealhub-payments.cjs'),
   code('Get Missing Payments', 'get-missing-payments.cjs'),
   loopOver('Loop Over Items', 'getMissingPayments.results.missingPayments', [code('Sync Payment', 'sync-payment.cjs')]),

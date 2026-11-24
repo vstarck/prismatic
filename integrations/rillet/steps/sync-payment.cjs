@@ -26,9 +26,14 @@ module.exports = async ({ logger, configVars }, stepResults) => {
   const missingField = ["baseUrl", "secretKey", "tenantId"].find((field) => !connection[field]);
   if (missingField) return fail("billy_connection_incomplete", `Dealhub Billy Connection lacks ${missingField}`);
   const { baseUrl, secretKey, tenantId } = connection;
+  if (!payment.bankAccountId) {
+    return fail("bank_account_not_found", `no Rillet bank account with account_code ${payment.accountCode}`);
+  }
 
   const body = JSON.stringify({
     invoiceInternalId: invoiceId,
+    // Trial until DealHub answers TARGET Q22: Rillet's bank account id, as Xero once sent Xero's (commented out there).
+    payment_bank_account_id: payment.bankAccountId,
     externalId: payment.id,
     internalId: payment.id,
     amount: Number(payment.amount),
@@ -52,7 +57,12 @@ module.exports = async ({ logger, configVars }, stepResults) => {
   } catch {
     return fail("dealhub_unreachable", "network error");
   }
-  if (!response.ok) return fail(`dealhub_http_${response.status}`, `HTTP ${response.status}`);
+  if (!response.ok) {
+    // DealHub's error body is { code, message }: log the message only, never the rest of the body.
+    const { message } = await response.json().catch(() => ({}));
+    const detail = typeof message === "string" && message ? `: ${message.slice(0, 200)}` : "";
+    return fail(`dealhub_http_${response.status}`, `HTTP ${response.status}${detail}`);
+  }
 
   logger.info(`Synced Rillet payment ${payment.id} to DealHub invoice ${invoiceId}`);
   return { data: { shouldContinue: true, reason: null, paymentId: payment.id } };

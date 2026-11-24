@@ -104,11 +104,13 @@ test('check-invoice: ours with Customer_Custom and CUSTOMER_CUSTOM', async () =>
 const getMissingPayments = loadStep('get-missing-payments.cjs');
 const buildPaymentsResponse = loadStep('build-payments-response.cjs');
 
-const rp = (id, status, amount, date = '2026-11-19', currency = 'USD') => ({ id, status, amount: { amount, currency }, date, invoice_id: 'inv-1' });
-const missingFor = ({ amountDue = '1000', rillet = [], dealhub = [] }) => ({
+const rp = (id, status, amount, date = '2026-11-19', currency = 'USD') => ({ id, status, amount: { amount, currency }, date, account_code: '11111', invoice_id: 'inv-1' });
+const BANK_ACCOUNTS = [{ id: 'b-11111', account_code: '11111' }, { id: 'b-21110', account_code: '21110' }];
+const missingFor = ({ amountDue = '1000', rillet = [], dealhub = [], bankAccounts = BANK_ACCOUNTS }) => ({
   getInput: { results: { invoiceId: 'inv-1' } },
   checkInvoice: { results: { ours: true, invoiceNumber: 'INV-1001', amountDue, response: null } },
   listInvoicePayments: { results: { payments: rillet } },
+  listBankAccounts: { results: { accounts: bankAccounts } },
   getDealhubPayments: { results: { payments: dealhub } },
 });
 const ids = (data) => data.missingPayments.map((m) => m.id);
@@ -129,7 +131,9 @@ test('get-missing-payments: only SUCCESSFUL and UNCLEARED payments DealHub lacks
 
 test('get-missing-payments: each missing payment carries its Rillet facts and the balance before it', async () => {
   const { data, logs } = await runLogged(getMissingPayments, missingFor({ amountDue: '1204.25', rillet: [rp('p1', 'SUCCESSFUL', '100')] }));
-  assert.deepEqual(data.missingPayments, [{ id: 'p1', date: '2026-11-19', amount: '100', currency: 'USD', invoiceBalance: 1304.25 }]);
+  assert.deepEqual(data.missingPayments, [
+    { id: 'p1', date: '2026-11-19', amount: '100', currency: 'USD', accountCode: '11111', bankAccountId: 'b-11111', invoiceBalance: 1304.25 },
+  ]);
   assert.deepEqual(logs, ['info Found 1 Rillet payment(s) missing in DealHub for invoice inv-1']);
 });
 
@@ -182,6 +186,26 @@ test('get-missing-payments: malformed payment throws', async () => {
   for (const [payment, names] of bad) {
     await assert.rejects(runLogged(getMissingPayments, missingFor({ rillet: [payment] })), names);
   }
+});
+
+// Trial until DealHub answers TARGET Q22: the Rillet bank account a payment went into, by its account_code.
+test('get-missing-payments: the bank account is the one Rillet bank account with the payment\'s account_code', async () => {
+  const rillet = [{ ...rp('p1', 'SUCCESSFUL', '10', '2026-11-18'), account_code: '21110' }, rp('p2', 'SUCCESSFUL', '10', '2026-11-19')];
+  const { data } = await runLogged(getMissingPayments, missingFor({ rillet }));
+  assert.deepEqual(data.missingPayments.map((m) => [m.id, m.accountCode, m.bankAccountId]), [['p1', '21110', 'b-21110'], ['p2', '11111', 'b-11111']]);
+});
+
+test('get-missing-payments: no bank account, or several, with the code gives bankAccountId null', async () => {
+  const rillet = [
+    { ...rp('p1', 'SUCCESSFUL', '10', '2026-11-17'), account_code: '99999' },
+    { ...rp('p2', 'SUCCESSFUL', '10', '2026-11-18'), account_code: undefined },
+    rp('p3', 'SUCCESSFUL', '10', '2026-11-19'),
+  ];
+  const bankAccounts = [{ id: 'b-a', account_code: '11111' }, { id: 'b-b', account_code: '11111' }];
+  let { data } = await runLogged(getMissingPayments, missingFor({ rillet, bankAccounts }));
+  assert.deepEqual(data.missingPayments.map((m) => [m.id, m.accountCode, m.bankAccountId]), [['p1', '99999', null], ['p2', null, null], ['p3', '11111', null]]);
+  ({ data } = await runLogged(getMissingPayments, { ...missingFor({ rillet: [rp('p1', 'SUCCESSFUL', '10')] }), listBankAccounts: { results: {} } }));
+  assert.equal(data.missingPayments[0].bankAccountId, null);
 });
 
 // --- Build Response (flow "Update Invoice Payments") ---

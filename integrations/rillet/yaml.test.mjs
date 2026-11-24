@@ -76,7 +76,7 @@ test('steps use the latest public component versions', () => {
     'webhook-triggers': 9,
     code: 11,
     'cross-flow': 4,
-    rillet: 11,
+    rillet: 12,
     branch: 7,
     'stop-execution': 5,
     'dealhub-billy': 5,
@@ -217,6 +217,7 @@ test('Update Invoice Payments: async; Is Ours Else = Return Skipped; loop body =
     'Check Invoice',
     'Is Ours',
     'List Invoice Payments',
+    'List Bank Accounts',
     'Get DealHub Payments',
     'Get Missing Payments',
     'Loop Over Items',
@@ -237,12 +238,15 @@ test('Update Invoice Payments: async; Is Ours Else = Return Skipped; loop body =
       invoiceId: { type: 'reference', value: 'getInput.results.invoiceId' },
     }, name);
   }
+  const bankAccounts = find('Update Invoice Payments', 'List Bank Accounts');
+  assert.deepEqual([bankAccounts.action.component.key, bankAccounts.action.key], ['rillet', 'listBankAccounts']);
+  assert.deepEqual(bankAccounts.inputs, { connection: { type: 'configVar', value: 'Rillet Connection' } });
 });
 
-test('every rillet step pins version 11', () => {
+test('every rillet step pins version 12', () => {
   const rillet = doc.flows.flatMap((f) => allSteps(f.steps)).filter((s) => s.action.component.key === 'rillet');
-  assert.equal(rillet.length, 8); // 5 in the invoice and account flows, the trigger, Get Invoice, List Invoice Payments
-  for (const s of rillet) assert.equal(s.action.component.version, 11, s.name);
+  assert.equal(rillet.length, 9); // 5 in the invoice and account flows, the trigger, Get Invoice, List Invoice Payments, List Bank Accounts
+  for (const s of rillet) assert.equal(s.action.component.version, 12, s.name);
 });
 
 test('no stop step in the new flows has "account" in its name', () => {
