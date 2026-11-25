@@ -217,7 +217,6 @@ test('Update Invoice Payments: async; Is Ours Else = Return Skipped; loop body =
     'Check Invoice',
     'Is Ours',
     'List Invoice Payments',
-    'List Bank Accounts',
     'Get DealHub Payments',
     'Get Missing Payments',
     'Loop Over Items',
@@ -238,14 +237,11 @@ test('Update Invoice Payments: async; Is Ours Else = Return Skipped; loop body =
       invoiceId: { type: 'reference', value: 'getInput.results.invoiceId' },
     }, name);
   }
-  const bankAccounts = find('Update Invoice Payments', 'List Bank Accounts');
-  assert.deepEqual([bankAccounts.action.component.key, bankAccounts.action.key], ['rillet', 'listBankAccounts']);
-  assert.deepEqual(bankAccounts.inputs, { connection: { type: 'configVar', value: 'Rillet Connection' } });
 });
 
 test('every rillet step pins version 12', () => {
   const rillet = doc.flows.flatMap((f) => allSteps(f.steps)).filter((s) => s.action.component.key === 'rillet');
-  assert.equal(rillet.length, 9); // 5 in the invoice and account flows, the trigger, Get Invoice, List Invoice Payments, List Bank Accounts
+  assert.equal(rillet.length, 8); // 5 in the invoice and account flows, the trigger, Get Invoice, List Invoice Payments
   for (const s of rillet) assert.equal(s.action.component.version, 12, s.name);
 });
 
@@ -261,4 +257,16 @@ test('Update Invoice Payments trigger runs Sequential (FIFO)', () => {
   assert.deepEqual(f.queueConfig, { singletonExecutions: false, usesFifoQueue: true });
   for (const other of doc.flows.filter((x) => x.name !== 'Update Invoice Payments')) assert.equal(other.queueConfig, undefined, other.name);
   assert.equal(flow('Update Invoice Payments')[0].errorConfig, undefined, 'no retry on the trigger');
+});
+
+test('DealHub Bank Account Id: empty string config var on the Configuration page (TARGET Q22, interim)', () => {
+  const cv = doc.requiredConfigVars.find((v) => v.key === 'DealHub Bank Account Id');
+  assert.deepEqual([cv.dataType, cv.defaultValue, cv.orgOnly], ['string', '', false]);
+  assert.deepEqual(doc.configPages[0].elements.map((e) => e.value), [
+    'Rillet Connection',
+    'Rillet Subsidiary Id',
+    'Rillet Product Id',
+    'DealHub Bank Account Id',
+    'External Reference Type',
+  ]);
 });

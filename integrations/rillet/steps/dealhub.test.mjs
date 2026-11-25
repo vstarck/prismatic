@@ -29,10 +29,10 @@ const stubFetch = (respond) => {
   return calls;
 };
 
-const runLogged = async (step, stepResults, connection = BILLY) => {
+const runLogged = async (step, stepResults, connection = BILLY, configVars = {}) => {
   const logs = [];
   const logger = Object.fromEntries(['info', 'warn', 'error', 'debug'].map((l) => [l, (m) => logs.push(`${l} ${m}`)]));
-  const { data } = await step({ logger, configVars: { 'Dealhub Billy Connection': connection } }, stepResults);
+  const { data } = await step({ logger, configVars: { 'Dealhub Billy Connection': connection, ...configVars } }, stepResults);
   return { data, logs };
 };
 
@@ -101,10 +101,9 @@ test('missing connection field throws naming the field', async () => {
 });
 
 // What Get Missing Payments hands the loop, and the syncPayment body Sync Payment must build from it.
-const MISSING = { id: 'p1', date: '2026-11-19', amount: '100', currency: 'USD', accountCode: '11111', bankAccountId: 'b-1', invoiceBalance: 1304.25 };
+const MISSING = { id: 'p1', date: '2026-11-19', amount: '100', currency: 'USD', invoiceBalance: 1304.25 };
 const SYNC_BODY = {
   invoiceInternalId: 'inv-1',
-  payment_bank_account_id: 'b-1',
   externalId: 'p1',
   internalId: 'p1',
   amount: 100,
@@ -143,13 +142,22 @@ test("syncPayment returns shouldContinue false on 409, a fetch rejection or an i
   assert.equal(calls.length, 0);
 });
 
-test('syncPayment fails a payment without a bank account before any request', async () => {
+// TARGET Q22 (interim): one DealHub bank account for every payment, from the "DealHub Bank Account Id" config var.
+test('syncPayment sends the configured DealHub bank account id, trimmed', async () => {
   const calls = stubFetch(() => ({ status: 200, body: '' }));
-  const item = { ...loopItem, loopOverItems: { currentItem: { ...MISSING, bankAccountId: null }, index: 0 } };
-  const { data, logs } = await runLogged(syncPayment, item);
-  assert.deepEqual(data, { shouldContinue: false, reason: 'bank_account_not_found', paymentId: 'p1' });
-  assert.deepEqual(logs, ['error syncPayment failed for Rillet payment p1: no Rillet bank account with account_code 11111']);
-  assert.equal(calls.length, 0);
+  const { data } = await runLogged(syncPayment, loopItem, BILLY, { 'DealHub Bank Account Id': ' BANK-9FYFPGN ' });
+  assert.deepEqual(data, { shouldContinue: true, reason: null, paymentId: 'p1' });
+  const { invoiceInternalId, ...rest } = SYNC_BODY;
+  assert.equal(calls[0].body, JSON.stringify({ invoiceInternalId, payment_bank_account_id: 'BANK-9FYFPGN', ...rest }));
+  expectSigned(calls[0]);
+});
+
+test('syncPayment sends no bank account when the config var is empty or absent, as Xero', async () => {
+  for (const configVars of [{ 'DealHub Bank Account Id': '' }, { 'DealHub Bank Account Id': '   ' }, {}]) {
+    const calls = stubFetch(() => ({ status: 200, body: '' }));
+    await runLogged(syncPayment, loopItem, BILLY, configVars);
+    assert.equal(calls[0].body, JSON.stringify(SYNC_BODY), JSON.stringify(configVars));
+  }
 });
 
 // DealHub's error body is { code, message } (observed 2026-11-24): its message is logged, capped; any other body is not.

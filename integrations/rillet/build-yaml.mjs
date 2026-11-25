@@ -180,7 +180,6 @@ const updateInvoicePayments = flow('Update Invoice Payments', 'Re-reads one Rill
   code('Check Invoice', 'check-invoice.cjs'),
   ifTrue('Is Ours', 'checkInvoice.results.shouldContinue', [], [respond('Return Skipped', 'checkInvoice.results')]),
   step(C.rillet, 'listInvoicePayments', 'List Invoice Payments', { connection: cv('Rillet Connection'), invoiceId: ref('getInput.results.invoiceId') }),
-  step(C.rillet, 'listBankAccounts', 'List Bank Accounts', { connection: cv('Rillet Connection') }),
   code('Get DealHub Payments', 'get-dealhub-payments.cjs'),
   code('Get Missing Payments', 'get-missing-payments.cjs'),
   loopOver('Loop Over Items', 'getMissingPayments.results.missingPayments', [code('Sync Payment', 'sync-payment.cjs')]),
@@ -216,6 +215,13 @@ const requiredConfigVars = [
   },
   {
     dataType: 'string',
+    defaultValue: '',
+    description: 'DealHub bank account id (BANK-…). Every payment from Rillet is recorded in this bank account. Empty: none is sent.',
+    key: 'DealHub Bank Account Id',
+    orgOnly: false,
+  },
+  {
+    dataType: 'string',
     defaultValue: 'dealhub',
     description: "Slug of the Rillet external reference type that stores the DealHub account id on customers. Must exist in the customer's Rillet org.",
     key: 'External Reference Type',
@@ -235,7 +241,7 @@ export function integration() {
     category: 'Accounting & Finance',
     configPages: [
       {
-        elements: ['Rillet Connection', 'Rillet Subsidiary Id', 'Rillet Product Id', 'External Reference Type'].map((v) => ({ type: 'configVar', value: v })),
+        elements: ['Rillet Connection', 'Rillet Subsidiary Id', 'Rillet Product Id', 'DealHub Bank Account Id', 'External Reference Type'].map((v) => ({ type: 'configVar', value: v })),
         name: 'Configuration',
         tagline: '',
         userLevelConfigured: false,

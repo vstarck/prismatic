@@ -26,14 +26,12 @@ module.exports = async ({ logger, configVars }, stepResults) => {
   const missingField = ["baseUrl", "secretKey", "tenantId"].find((field) => !connection[field]);
   if (missingField) return fail("billy_connection_incomplete", `Dealhub Billy Connection lacks ${missingField}`);
   const { baseUrl, secretKey, tenantId } = connection;
-  if (!payment.bankAccountId) {
-    return fail("bank_account_not_found", `no Rillet bank account with account_code ${payment.accountCode}`);
-  }
+  // TARGET Q22 (interim): one DealHub bank account (BANK-…) for every payment. Empty: none sent, as Xero.
+  const bankAccountId = (configVars["DealHub Bank Account Id"] ?? "").trim();
 
   const body = JSON.stringify({
     invoiceInternalId: invoiceId,
-    // Trial until DealHub answers TARGET Q22: Rillet's bank account id, as Xero once sent Xero's (commented out there).
-    payment_bank_account_id: payment.bankAccountId,
+    ...(bankAccountId && { payment_bank_account_id: bankAccountId }),
     externalId: payment.id,
     internalId: payment.id,
     amount: Number(payment.amount),

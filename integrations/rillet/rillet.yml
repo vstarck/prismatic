@@ -9,6 +9,8 @@ configPages:
       - type: configVar
         value: Rillet Product Id
       - type: configVar
+        value: DealHub Bank Account Id
+      - type: configVar
         value: External Reference Type
     name: Configuration
     tagline: ""
@@ -1280,15 +1282,6 @@ flows:
             value: getInput.results.invoiceId
         name: List Invoice Payments
       - action:
-          component: *a3
-          key: listBankAccounts
-        description: ""
-        inputs:
-          connection:
-            type: configVar
-            value: Rillet Connection
-        name: List Bank Accounts
-      - action:
           component: *a1
           key: runCode
         description: ""
@@ -1385,7 +1378,6 @@ flows:
                 const amountDue = String(stepResults.checkInvoice.results.amountDue);
                 const rilletPayments = stepResults.listInvoicePayments.results.payments ?? [];
                 const dealhubPayments = stepResults.getDealhubPayments.results.payments ?? [];
-                const bankAccounts = stepResults.listBankAccounts.results.accounts ?? [];
 
                 if (!DECIMAL.test(amountDue)) throw new Error(`Rillet invoice ${invoiceId} has a malformed amount_due`);
                 rilletPayments.forEach((p, index) => {
@@ -1416,13 +1408,6 @@ flows:
                   }
                 }
 
-                // Trial until DealHub answers TARGET Q22: the Rillet bank account the payment went into, by its account_code.
-                // None or several with that code: null, and Sync Payment fails that payment.
-                const bankAccountId = (code) => {
-                  const matches = bankAccounts.filter((b) => code && b.account_code === code);
-                  return matches.length === 1 ? matches[0].id : null;
-                };
-
                 // Oldest first. invoiceBalance is the balance just before each payment: amount_due plus it and every later one.
                 const missing = rilletPayments
                   .filter((p) => SYNCED_STATUSES.includes(p.status) && !syncedIds.has(p.id))
@@ -1432,8 +1417,6 @@ flows:
                   date: p.date,
                   amount: p.amount.amount,
                   currency: p.amount.currency,
-                  accountCode: p.account_code ?? null,
-                  bankAccountId: bankAccountId(p.account_code),
                   invoiceBalance: addDecimals([amountDue, ...missing.slice(i).map((m) => m.amount.amount)]),
                 }));
 
@@ -1487,14 +1470,12 @@ flows:
                     const missingField = ["baseUrl", "secretKey", "tenantId"].find((field) => !connection[field]);
                     if (missingField) return fail("billy_connection_incomplete", `Dealhub Billy Connection lacks ${missingField}`);
                     const { baseUrl, secretKey, tenantId } = connection;
-                    if (!payment.bankAccountId) {
-                      return fail("bank_account_not_found", `no Rillet bank account with account_code ${payment.accountCode}`);
-                    }
+                    // TARGET Q22 (interim): one DealHub bank account (BANK-…) for every payment. Empty: none sent, as Xero.
+                    const bankAccountId = (configVars["DealHub Bank Account Id"] ?? "").trim();
 
                     const body = JSON.stringify({
                       invoiceInternalId: invoiceId,
-                      // Trial until DealHub answers TARGET Q22: Rillet's bank account id, as Xero once sent Xero's (commented out there).
-                      payment_bank_account_id: payment.bankAccountId,
+                      ...(bankAccountId && { payment_bank_account_id: bankAccountId }),
                       externalId: payment.id,
                       internalId: payment.id,
                       amount: Number(payment.amount),
@@ -1608,6 +1589,11 @@ requiredConfigVars:
     defaultValue: ""
     description: Rillet product id (UUID). Every invoice line uses this product.
     key: Rillet Product Id
+    orgOnly: false
+  - dataType: string
+    defaultValue: ""
+    description: "DealHub bank account id (BANK-…). Every payment from Rillet is recorded in this bank account. Empty: none is sent."
+    key: DealHub Bank Account Id
     orgOnly: false
   - dataType: string
     defaultValue: dealhub

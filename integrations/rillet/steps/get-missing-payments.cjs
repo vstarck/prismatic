@@ -30,7 +30,6 @@ module.exports = async ({ logger }, stepResults) => {
   const amountDue = String(stepResults.checkInvoice.results.amountDue);
   const rilletPayments = stepResults.listInvoicePayments.results.payments ?? [];
   const dealhubPayments = stepResults.getDealhubPayments.results.payments ?? [];
-  const bankAccounts = stepResults.listBankAccounts.results.accounts ?? [];
 
   if (!DECIMAL.test(amountDue)) throw new Error(`Rillet invoice ${invoiceId} has a malformed amount_due`);
   rilletPayments.forEach((p, index) => {
@@ -61,13 +60,6 @@ module.exports = async ({ logger }, stepResults) => {
     }
   }
 
-  // Trial until DealHub answers TARGET Q22: the Rillet bank account the payment went into, by its account_code.
-  // None or several with that code: null, and Sync Payment fails that payment.
-  const bankAccountId = (code) => {
-    const matches = bankAccounts.filter((b) => code && b.account_code === code);
-    return matches.length === 1 ? matches[0].id : null;
-  };
-
   // Oldest first. invoiceBalance is the balance just before each payment: amount_due plus it and every later one.
   const missing = rilletPayments
     .filter((p) => SYNCED_STATUSES.includes(p.status) && !syncedIds.has(p.id))
@@ -77,8 +69,6 @@ module.exports = async ({ logger }, stepResults) => {
     date: p.date,
     amount: p.amount.amount,
     currency: p.amount.currency,
-    accountCode: p.account_code ?? null,
-    bankAccountId: bankAccountId(p.account_code),
     invoiceBalance: addDecimals([amountDue, ...missing.slice(i).map((m) => m.amount.amount)]),
   }));
 
