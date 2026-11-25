@@ -192,7 +192,7 @@ Send to DealHub's developers (maintainer: they will make reasonable changes). R1
 - DealHub: is `syncPayment`'s `invoice_balance` informational, or does the backend check it (e.g. R3)? Xero sends the
   balance before the payment (current due + this payment, the same base for every payment of a run); we send it in
   order (current due + this and every later missing payment). Same value when one payment is missing.
-  Observed 2026-11-25: after PAY-ZNBGZ1PQ ($1 on a $1,000 invoice; we sent a balance of at least $1,000), DealHub
+  Observed 2026-11-25: after PAY-ZNBGZ1PQ ($1 on a $1,000 invoice; that run's only missing payment, Rillet `amount_due` 999, so we sent `invoice_balance` 1000), DealHub
   shows INV-000001 Partial, Payments & Credits -$1.00, Balance Due $999.00. So DealHub doesn't store our value as the
   new balance; whether it ignores it or reads it as the balance before the payment is still open.
 
