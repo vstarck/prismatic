@@ -281,5 +281,5 @@ Send to DealHub's developers (maintainer: they will make reasonable changes). R1
 - 2026-11-25: First payments in DealHub. `payment_bank_account_id` takes DealHub's own id (`BANK-…`), required by a
   DealHub flag (still on in the sandbox); interim config var `DealHub Bank Account Id` (TARGET Q22). A manual test
   created PAY-ZNBGZ1PQ for `01a20daf-…`; the next run skipped it (already in DealHub); with the config var set, the
-  flow synced `01a212eb-…` (designer run 19:36:00). Still open: the success response body, `invoice_balance`
+  flow synced `01a212eb-…` (designer run 19:36:00). The next run (19:38:32) found 2 in DealHub, 0 missing. Still open: the success response body, `invoice_balance`
   semantics, DealHub's decision on the bank account requirement.
