@@ -22,7 +22,7 @@ Refunds, credit memos and their payments, payment deletions/edits after sync, mu
 FX (cross-currency) payments.
 
 ## Exit criteria
-- [ ] Rillet → DealHub: a payment recorded in Rillet on a synced invoice appears on the DealHub invoice (end-to-end, DEV)
+- [x] Rillet → DealHub: a payment recorded in Rillet on a synced invoice appears on the DealHub invoice (end-to-end, DEV; 2026-11-26)
 - [ ] DealHub → Rillet: a payment recorded in DealHub appears on the Rillet invoice (end-to-end, DEV)
 - [ ] Re-sent events and retries create no duplicate payments, in either direction
 - [ ] A payment synced one way does not come back the other way (no echo)
@@ -68,8 +68,8 @@ FX (cross-currency) payments.
       (2026-11-23), published as `rillet` v10 to DEV
 - [x] Spike: capture a real delivery (done 2026-11-23: `docs/apps/rillet.md`, Webhooks, Observed). Scratch integration `integrations/rillet-webhook-capture/` (DealHub DEV, maintainer
       2026-11-23); runbook in its README. Events fired by the maintainer in Rillet's UI (payment, then its deletion)
-- [ ] Webhook signature check (code step or component trigger; key handling settled by the webhook spike)
-- [ ] Flow, steps, tests, YAML; mocked runs; end-to-end with DealHub
+- [x] Webhook signature check (code step or component trigger; key handling settled by the webhook spike)
+- [x] Flow, steps, tests, YAML; mocked runs; end-to-end with DealHub (2026-11-26, deployed DEV instance)
 
 ### Phase 2: DealHub → Rillet
 - [ ] Component: Create Invoice Payment (`POST /invoices/{id}/payments`)
@@ -294,3 +294,5 @@ Send to DealHub's developers (maintainer: they will make reasonable changes). R1
 - 2026-11-26: v9 (DealHub-side `invoice_balance`, after the 409 "refresh first" from a payment deleted in Rillet). The parallel
   replay to the deployed instance confirmed FIFO: the second Update Invoice Payments run was queued, resumed after the first
   ended, and found 0 missing; the first synced the two payments the 409 had blocked.
+- 2026-11-26: Final whole-branch review (fresh reviewer, both repos): ready to merge with fixes; no Critical; one Important
+  (DealHub payments of any status count in the balance) taken to DealHub as a question; Minors deferred (ledger).
