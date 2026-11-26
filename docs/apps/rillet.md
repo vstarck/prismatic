@@ -182,7 +182,7 @@ All from the spec. Lists take `limit` and `cursor`. `sort_by` sorts **descending
 | Headers | `X-Rillet-Entity` (e.g. `INVOICE`), `X-Rillet-Event` (e.g. `CREATED`), `X-Rillet-Id` (**use it for dedup**), `X-Rillet-Timestamp`, `X-Rillet-Signature` |
 | Signature | Base64 HMAC-SHA256 over **`$timestamp.$id.$entity.$event.$body`** (raw body), keyed by the webhook token. The header can hold up to 10 comma-separated signatures (token rotation). Compare in constant time. See *Discrepancies* |
 | Delivery | Respond 2xx within **30 s**. Retries come in groups of 3 with exponential backoff, up to 5 groups, then the webhook is marked failed |
-| Setup | Dashboard only (Organization Settings → Webhooks); the spec has no webhook-management endpoint. **Max 5 webhooks per organization.** Rillet generates the token (regenerating it invalidates the old one) |
+| Setup | Dashboard only (Organization Settings → Webhooks); the spec has no webhook-management endpoint. **Max 5 webhooks per organization.** Rillet generates the token (regenerating it invalidates the old one). A webhook **can't be edited**: to change its URL, disable it and create a new one, which gets a **new token** (maintainer, 2026-11-26) |
 
 Source: [Webhooks](https://docs.api.rillet.com/docs/webhooks); spec `webhooks` and `components.parameters`.
 
