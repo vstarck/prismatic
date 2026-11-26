@@ -283,3 +283,7 @@ Send to DealHub's developers (maintainer: they will make reasonable changes). R1
   created PAY-ZNBGZ1PQ for `01a20daf-…`; the next run skipped it (already in DealHub); with the config var set, the
   flow synced `01a212eb-…` (designer run 19:36:00). The next run (19:38:32) found 2 in DealHub, 0 missing. DealHub: PAY-ZNBGZ1PQ and PAY-Z4NZKX1G, Balance Due $998.00, equal to Rillet's `amount_due` 998. Still open: the success response body, `invoice_balance`
   semantics, DealHub's decision on the bank account requirement.
+- 2026-11-26: End to end on the deployed DEV instance (v8, rilletdemo_q2r): a payment recorded in Rillet reached DealHub through
+  the Rillet webhook, signature checked, and Update Invoice Payments. A wrong Webhook Token got 5 BAD_SIGNATURE deliveries within
+  about 6 s (Rillet's quick retries), then nothing until the next event; that run synced both missing payments (INV-000001: 4 in
+  DealHub). Webhook Token was hidden in the wizard until v8 (connection inputs). Next: the parallel replay (FIFO).
