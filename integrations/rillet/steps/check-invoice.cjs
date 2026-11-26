@@ -14,7 +14,7 @@ module.exports = async ({ logger }, stepResults) => {
   if (!references.some((r) => r?.type?.toUpperCase() === "CUSTOMER_CUSTOM")) {
     logger.info(`Rillet invoice ${invoiceId} was not created by this integration (no CUSTOMER_CUSTOM reference). Skipping.`);
     return {
-      data: { shouldContinue: false, reason: "invoice_not_ours", invoiceId, invoiceNumber: null, amountDue: null },
+      data: { shouldContinue: false, reason: "invoice_not_ours", invoiceId, invoiceNumber: null, amountDue: null, total: null },
     };
   }
 
@@ -25,6 +25,7 @@ module.exports = async ({ logger }, stepResults) => {
       invoiceId,
       invoiceNumber: invoice.invoice_number,
       amountDue: invoice.amount_due.amount,
+      total: invoice.total?.amount ?? null,
     },
   };
 };

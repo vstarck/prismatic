@@ -18,6 +18,8 @@ function addDecimals(values) {
   return Number(scale ? `${sign}${digits.slice(0, -scale)}.${digits.slice(-scale)}` : `${sign}${digits}`);
 }
 
+const negate = (v) => (v.startsWith("-") ? v.slice(1) : `-${v}`);
+
 const isValidPayment = (p) =>
   typeof p?.id === "string" &&
   p.id !== "" &&
@@ -27,11 +29,10 @@ const isValidPayment = (p) =>
 
 module.exports = async ({ logger }, stepResults) => {
   const invoiceId = stepResults.getInput.results.invoiceId;
-  const amountDue = String(stepResults.checkInvoice.results.amountDue);
+  const total = String(stepResults.checkInvoice.results.total);
   const rilletPayments = stepResults.listInvoicePayments.results.payments ?? [];
   const dealhubPayments = stepResults.getDealhubPayments.results.payments ?? [];
 
-  if (!DECIMAL.test(amountDue)) throw new Error(`Rillet invoice ${invoiceId} has a malformed amount_due`);
   rilletPayments.forEach((p, index) => {
     if (!isValidPayment(p)) throw new Error(`Rillet payment ${p?.id || `#${index}`} is malformed`);
   });
@@ -60,16 +61,27 @@ module.exports = async ({ logger }, stepResults) => {
     }
   }
 
-  // Oldest first. invoiceBalance is the balance just before each payment: amount_due plus it and every later one.
+  // Oldest first. invoiceBalance is DealHub's balance just before each payment, which syncPayment checks (409 "refresh
+  // first" otherwise): the total minus every DealHub payment and every earlier missing one. Rillet's amount_due would
+  // differ once a synced payment is deleted or edited in Rillet. Credits in DealHub aren't counted (UNVERIFIED).
   const missing = rilletPayments
     .filter((p) => SYNCED_STATUSES.includes(p.status) && !syncedIds.has(p.id))
     .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+  // Checked only when a balance is sent: a run with nothing to sync never fails on them.
+  if (missing.length && !DECIMAL.test(total)) throw new Error(`Rillet invoice ${invoiceId} has a malformed total`);
+  const dealhubAmounts = missing.length
+    ? dealhubPayments.map((d) => {
+        const amount = String(d.amount);
+        if (!Number.isFinite(d.amount) || !DECIMAL.test(amount)) throw new Error(`DealHub payment ${d.id} has a malformed amount`);
+        return amount;
+      })
+    : [];
   const missingPayments = missing.map((p, i) => ({
     id: p.id,
     date: p.date,
     amount: p.amount.amount,
     currency: p.amount.currency,
-    invoiceBalance: addDecimals([amountDue, ...missing.slice(i).map((m) => m.amount.amount)]),
+    invoiceBalance: addDecimals([total, ...[...dealhubAmounts, ...missing.slice(0, i).map((m) => m.amount.amount)].map(negate)]),
   }));
 
   logger.info(`Found ${missingPayments.length} Rillet payment(s) missing in DealHub for invoice ${invoiceId}`);

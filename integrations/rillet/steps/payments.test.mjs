@@ -71,6 +71,7 @@ const INVOICE = {
   id: 'inv-1',
   invoice_number: 'INV-1001',
   amount_due: { amount: '1304.25', currency: 'USD' },
+  total: { amount: '1500', currency: 'USD' },
   external_references: [{ type: 'Customer_Custom', id: 'INV-ID-0001' }],
 };
 const invoiceStep = (getInvoice) => ({ getInput: { results: { invoiceId: 'inv-1' } }, getInvoice: { results: getInvoice } });
@@ -86,7 +87,7 @@ test('check-invoice: not found fails the run, naming the likely misconfiguration
 test('check-invoice: not ours (no reference, other type)', async () => {
   for (const external_references of [[], undefined, [{ type: 'dealhub', id: 'X' }]]) {
     const { data, logs } = await runLogged(checkInvoice, invoiceStep({ found: true, invoice: { ...INVOICE, external_references } }));
-    assert.deepEqual(data, { shouldContinue: false, reason: 'invoice_not_ours', invoiceId: 'inv-1', invoiceNumber: null, amountDue: null });
+    assert.deepEqual(data, { shouldContinue: false, reason: 'invoice_not_ours', invoiceId: 'inv-1', invoiceNumber: null, amountDue: null, total: null });
     assert.deepEqual(logs, ['info Rillet invoice inv-1 was not created by this integration (no CUSTOMER_CUSTOM reference). Skipping.']);
   }
 });
@@ -95,7 +96,7 @@ test('check-invoice: ours with Customer_Custom and CUSTOMER_CUSTOM', async () =>
   for (const type of ['Customer_Custom', 'CUSTOMER_CUSTOM']) {
     const invoice = { ...INVOICE, external_references: [{ type, id: 'INV-ID-0001' }] };
     const { data } = await runLogged(checkInvoice, invoiceStep({ found: true, invoice }));
-    assert.deepEqual(data, { shouldContinue: true, reason: null, invoiceId: 'inv-1', invoiceNumber: 'INV-1001', amountDue: '1304.25' });
+    assert.deepEqual(data, { shouldContinue: true, reason: null, invoiceId: 'inv-1', invoiceNumber: 'INV-1001', amountDue: '1304.25', total: '1500' });
   }
 });
 
@@ -105,9 +106,9 @@ const getMissingPayments = loadStep('get-missing-payments.cjs');
 const buildPaymentsResponse = loadStep('build-payments-response.cjs');
 
 const rp = (id, status, amount, date = '2026-11-19', currency = 'USD') => ({ id, status, amount: { amount, currency }, date, account_code: '11111', invoice_id: 'inv-1' });
-const missingFor = ({ amountDue = '1000', rillet = [], dealhub = [] }) => ({
+const missingFor = ({ total = '1000', rillet = [], dealhub = [] }) => ({
   getInput: { results: { invoiceId: 'inv-1' } },
-  checkInvoice: { results: { ours: true, invoiceNumber: 'INV-1001', amountDue, response: null } },
+  checkInvoice: { results: { ours: true, invoiceNumber: 'INV-1001', total, response: null } },
   listInvoicePayments: { results: { payments: rillet } },
   getDealhubPayments: { results: { payments: dealhub } },
 });
@@ -128,26 +129,53 @@ test('get-missing-payments: only SUCCESSFUL and UNCLEARED payments DealHub lacks
 });
 
 test('get-missing-payments: each missing payment carries its Rillet facts and the balance before it', async () => {
-  const { data, logs } = await runLogged(getMissingPayments, missingFor({ amountDue: '1204.25', rillet: [rp('p1', 'SUCCESSFUL', '100')] }));
+  const { data, logs } = await runLogged(getMissingPayments, missingFor({ total: '1304.25', rillet: [rp('p1', 'SUCCESSFUL', '100')] }));
   assert.deepEqual(data.missingPayments, [
     { id: 'p1', date: '2026-11-19', amount: '100', currency: 'USD', invoiceBalance: 1304.25 },
   ]);
   assert.deepEqual(logs, ['info Found 1 Rillet payment(s) missing in DealHub for invoice inv-1']);
 });
 
-test('get-missing-payments: invoice_balance counts this and every later missing payment', async () => {
-  const rillet = [rp('p2', 'SUCCESSFUL', '50', '2026-11-19'), rp('p1', 'SUCCESSFUL', '100', '2026-11-18')];
-  const { data } = await runLogged(getMissingPayments, missingFor({ amountDue: '1000', rillet }));
-  assert.deepEqual(data.missingPayments.map((m) => [m.id, m.invoiceBalance]), [['p1', 1150], ['p2', 1050]]);
+// DealHub checks invoice_balance against its own balance (409 "Invoice balance amount has been updated, please refresh first.").
+test('get-missing-payments: invoice_balance is DealHub\'s balance before each payment: total minus DealHub\'s payments and earlier missing ones', async () => {
+  const rillet = [rp('p2', 'SUCCESSFUL', '50', '2026-11-19'), rp('p1', 'SUCCESSFUL', '100', '2026-11-18'), rp('p0', 'SUCCESSFUL', '25', '2026-11-17')];
+  const dealhub = [{ id: 'dh-0', paymentInternalId: 'p0', amount: 25 }];
+  const { data } = await runLogged(getMissingPayments, missingFor({ total: '1000', rillet, dealhub }));
+  assert.deepEqual(data.missingPayments.map((m) => [m.id, m.invoiceBalance]), [['p1', 975], ['p2', 875]]);
+});
+
+test('get-missing-payments: a payment deleted in Rillet still counts in DealHub\'s balance (2026-11-26, INV-000001)', async () => {
+  const one = (id) => rp(id, 'UNCLEARED', '1', '2026-11-18');
+  const rillet = ['a', 'b', 'c', 'd', 'e', 'f'].map(one);
+  const dealhub = [
+    ...['a', 'b', 'c', 'd'].map((id) => ({ id: `dh-${id}`, paymentInternalId: id, amount: 1 })),
+    { id: 'dh-992', paymentInternalId: 'deleted-in-rillet', amount: 992 },
+  ];
+  const { data } = await runLogged(getMissingPayments, missingFor({ total: '1000', rillet, dealhub }));
+  assert.deepEqual(data.missingPayments.map((m) => [m.id, m.invoiceBalance]), [['e', 4], ['f', 3]]);
+});
+
+test('get-missing-payments: payments recorded in DealHub itself count in the balance too', async () => {
+  const dealhub = [{ id: 'dh-1', paymentInternalId: null, amount: 100 }];
+  const { data } = await runLogged(getMissingPayments, missingFor({ total: '1000', rillet: [rp('p1', 'SUCCESSFUL', '10')], dealhub }));
+  assert.equal(data.missingPayments[0].invoiceBalance, 900);
+});
+
+test('get-missing-payments: a malformed invoice total or DealHub amount throws, so no wrong balance is sent', async () => {
+  const rillet = [rp('p1', 'SUCCESSFUL', '10')];
+  await assert.rejects(runLogged(getMissingPayments, missingFor({ total: null, rillet })), /total/);
+  for (const amount of [Number.NaN, undefined]) {
+    await assert.rejects(runLogged(getMissingPayments, missingFor({ rillet, dealhub: [{ id: 'dh-1', paymentInternalId: null, amount }] })), /dh-1/);
+  }
 });
 
 test('get-missing-payments: invoice_balance sums decimals exactly', async () => {
   const rillet = [rp('p1', 'SUCCESSFUL', '0.10', '2026-11-18'), rp('p2', 'SUCCESSFUL', '0.20', '2026-11-19')];
-  let { data } = await runLogged(getMissingPayments, missingFor({ amountDue: '0', rillet }));
+  let { data } = await runLogged(getMissingPayments, missingFor({ total: '0.30', rillet }));
   assert.deepEqual(data.missingPayments.map((m) => m.invoiceBalance), [0.3, 0.2]);
-  ({ data } = await runLogged(getMissingPayments, missingFor({ amountDue: '500', rillet: [rp('p1', 'SUCCESSFUL', '1000', '2026-11-18', 'JPY')] })));
+  ({ data } = await runLogged(getMissingPayments, missingFor({ total: '1500', rillet: [rp('p1', 'SUCCESSFUL', '1000', '2026-11-18', 'JPY')] })));
   assert.deepEqual([data.missingPayments[0].invoiceBalance, data.missingPayments[0].currency], [1500, 'JPY']);
-  ({ data } = await runLogged(getMissingPayments, missingFor({ amountDue: '1.005', rillet: [rp('p1', 'SUCCESSFUL', '2.1', '2026-11-18')] })));
+  ({ data } = await runLogged(getMissingPayments, missingFor({ total: '3.105', rillet: [rp('p1', 'SUCCESSFUL', '2.1', '2026-11-18')] })));
   assert.equal(data.missingPayments[0].invoiceBalance, 3.105);
 });
 
