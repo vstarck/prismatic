@@ -291,3 +291,6 @@ Send to DealHub's developers (maintainer: they will make reasonable changes). R1
   the Rillet webhook, signature checked, and Update Invoice Payments. A wrong Webhook Token got 5 BAD_SIGNATURE deliveries within
   about 6 s (Rillet's quick retries), then nothing until the next event; that run synced both missing payments (INV-000001: 4 in
   DealHub). Webhook Token was hidden in the wizard until v8 (connection inputs). Next: the parallel replay (FIFO).
+- 2026-11-26: v9 (DealHub-side `invoice_balance`, after the 409 "refresh first" from a payment deleted in Rillet). The parallel
+  replay to the deployed instance confirmed FIFO: the second Update Invoice Payments run was queued, resumed after the first
+  ended, and found 0 missing; the first synced the two payments the 409 had blocked.

@@ -212,7 +212,12 @@ Configured on the trigger's **Flow control** tab. Available only for **webhook-b
   - Queued executions appear among executions, with log lines like `Queuing Execution… Total Queued Executions: N`.
 - Queues can be managed via GraphQL (`fifoQueueStats`, `clearAllFifoData`, `removeFifoQueueItems` 1–100, `clearFifoWorkingSet`). The instance must be disabled before clearing.
 - YAML keys (verified, export of "DEV – Rillet Webhook Capture", 2026-11-23): flow-level `queueConfig: { singletonExecutions: false, usesFifoQueue: true }` for Sequential (FIFO) with no deduplication ID. Throttled's and the dedup field's keys: not seen yet (code-native names: `concurrencyLimit`, `dedupeIdField`).
-- **Not enforced in the designer's test instance** (observed, DealHub DEV, 2026-11-23): with FIFO set and a 10 s wait step, 3 parallel POSTs to the flow's test URL ran concurrently (same start, same end). Whether a deployed instance queues them: to observe. The docs page doesn't mention test instances.
+- **Not enforced in the designer's test instance** (observed, DealHub DEV, 2026-11-23): with FIFO set and a 10 s wait step, 3 parallel POSTs to the flow's test URL ran concurrently (same start, same end). The docs page doesn't mention test instances.
+- **Enforced on a deployed instance** (observed, DealHub DEV, instance "Rillet" v9, 2026-11-26): two parallel webhook
+  deliveries started two Invoke Flow calls 0.45 s apart; each logged "Queuing Execution", the first resumed after ~4 s and
+  ended at 23.830, the second resumed at 24.464 (after it) and found nothing left to do. The executions list's **Started**
+  column is the creation time, not when the queued run resumed: there, the second looked as if it overlapped the first.
+  Even the first run of an idle queue waited ~4 s before resuming (queue latency).
 
 Source: https://prismatic.io/docs/integrations/triggers/fifo-queue.md
 
