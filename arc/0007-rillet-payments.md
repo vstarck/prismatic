@@ -296,3 +296,5 @@ Send to DealHub's developers (maintainer: they will make reasonable changes). R1
   ended, and found 0 missing; the first synced the two payments the 409 had blocked.
 - 2026-11-26: Final whole-branch review (fresh reviewer, both repos): ready to merge with fixes; no Critical; one Important
   (DealHub payments of any status count in the balance) taken to DealHub as a question; Minors deferred (ledger).
+- 2026-11-26: `feat/rillet-payments-webhook` merged to main locally (fast-forward to `b7229f5`; suite on main 321 pass,
+  1 skipped). The maintainer pushes DealHub's `DEV-51920`.

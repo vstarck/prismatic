@@ -11,7 +11,6 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 - [ ] Export "Rillet" after the line-loop import (to commit), then publish it as integration v5 · 0005 · @maintainer
 - [ ] Update the customer instance to integration v5 (line loop; supersedes v4; instance-level version update, no marketplace, same config vars), then post one invoice end to end · 0005 · @DealHub
 - [ ] Message DealHub's devs (brief from the 2026-11-23 session: what we do, endpoints, payloads): R1, unknown-invoice answer, `syncPayment` success response, payment update, bank account (TARGET Q22: do they want it; `syncPayment` didn't match External ID `21110`); an endpoint for the invoice's current balance incl. credits (`invoice_balance` is checked: 409 "refresh first"); does `getPaymentsByInvoiceInternalId` return voided/failed payments, and under which status field (we count every one in the balance); Xero's `invoice_balance` bug (`docs/apps/dealhub-billy.md`); R1–R8 (arc 0007) and PRD open item 1's answer · 0007 · @maintainer
-- [ ] Phase 1: merge `feat/rillet-payments-webhook` to main (final review done 2026-11-26: yes with fixes, no Critical/Important code fix) · 0007 · @us
 - [ ] Report to DealHub (security): a Prismatic connection API key committed in `xero-webhooks-export.yml` (rotate), and the Xero verifier token logged by `verifySignature`; the Stripe "ACH Webhook" acting on unsigned events (fake payments possible), the Subskribe router's HMAC secret committed; plus the Xero delete-on-failure behavior (`docs/apps/dealhub-billy.md`, ERP payments) · @maintainer
 - [ ] Delete the scratch integration "DEV – Rillet Webhook Capture" in DEV (FIFO confirmed on the deployed instance 2026-11-26; needs approval) · 0007 · @us
 - [ ] Tell Vasyl the idempotency step's job moved into the `rillet` component (v7: UUID v8 of `dealhub:invoice:<number>`); ask to coordinate edits to "Rillet" · 0005 · @maintainer
@@ -36,6 +35,7 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 - [ ] Report Error steps (rillet-dev) still use step-id constants · 0005
 
 ## Done
+- 2026-11-26: Phase 1 merged to main locally (fast-forward to `b7229f5`, suite 321 pass / 1 skipped); DealHub `DEV-51920` push left to the maintainer · 0007
 - 2026-11-26: Phase 1 end to end in DEV (deployed instance v9): Rillet payment → signed webhook → Update Invoice Payments → DealHub, FIFO confirmed by a parallel replay, no duplicates; old sandbox webhook deleted · 0007
 - 2026-11-26: DEV "Rillet" designer edit superseded by the v7–v9 imports (backups `fc434ac`, `f9d7ad5`, `f58886c`) · 0007
 - 2026-11-24: Rillet component Biome format drift fixed (16 files, line width 100; DealHub commit `ffecbbf`) · 0005
