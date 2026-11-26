@@ -153,12 +153,15 @@ sends none).
 
 ## To verify in DEV
 - What Rillet receives when the trigger throws (a 4xx, or a 200 because the flow is async), and whether Rillet then
-  retries. A wrong token on a real delivery must not loop forever.
+  retries. A wrong token on a real delivery must not loop forever. **Observed 2026-11-26:** a 400 (BAD_SIGNATURE);
+  Rillet sent 5 deliveries within ~6 s, then stopped. A later event on the invoice syncs what was missed.
 - Whether Rillet's retries carry a new timestamp and signature. If they replay the original, retries after the
   5-minute window are rejected (my call: 5 minutes, as Stripe and Slack; revisit with this answer).
+- Whether retries carry a new timestamp and signature: still open (all 5 came within 6 s, so the window never mattered).
 - That the replaced `body.data` is what later steps see (fallback: keep the body, steps read only `id`).
 - The designer's test payload goes through the custom trigger (docs describe it for webhook triggers in general).
-- The instance URL across an integration version update.
+- The instance URL across an integration version update. **Observed 2026-11-26:** the URL recorded at v8 still received
+  the signed replay after the instance's update to v9.
 - `getPaymentsByInvoiceInternalId` for an invoice DealHub doesn't know (error or empty list).
 
 ## Also in this work
