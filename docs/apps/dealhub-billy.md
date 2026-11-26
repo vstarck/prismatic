@@ -150,6 +150,32 @@ Flow name `Payment Sync` (= `eventType`) in Xero and NetSuite. `dataPayload.paym
 the Xero `PaymentID`; the router's callback stores it in DealHub, where the inbound check later finds it as
 `paymentInternalId` (inference from both sides). No real payload sample yet.
 
+Both flows, step by step (read 2026-11-26 from `xero-export.yml` and `netsuite subskribe/ns-billy-export.yml` at
+DealHub `ddd7b81`; not run). Only these two implement it: NetSuite v1/old, QuickBooks, QuickBooks native and Sage have
+no "Payment Sync" flow; HubSpot's "DealHub (Payment)" is a CRM flow on the old platform.
+
+| | Xero "Payment Sync" (24 steps) | NetSuite Subskribe "Payment Sync" (29 steps) |
+|---|---|---|
+| Fields read | `payment.amount` only (`payment.id` unused) | `payment.amount`, `payment.paymentId`, `payment.id` |
+| Invoice | `invoiceSyncData.erpInternalId` → GET; not found → "Report Error" flow + error | SuiteQL by id (interpolated); not found → error |
+| Already paid | Xero `Status` PAID → log, stop 200 | status "Paid In Full" → stop 400 `{ error }` |
+| Bank / cash account | the first active BANK account in Xero | none (NetSuite default) |
+| Date, currency, method | not sent (`date` commented out) | not sent |
+| Create | `POST /Payments` `{ invoice, account.Code, amount }` | `customerPayment` applied to the invoice, `externalId` = `payment.paymentId`, `tranId` = `payment.id` |
+| Duplicate on re-sent event | nothing checks: a second Xero payment | NetSuite's unique `externalId` likely rejects it (UNVERIFIED) |
+| Echo | race with "Process Webhook" (above) | none: "Process Payments NS" reads only `externalid IS NULL` |
+| Result for the router | `{ id, tranId }` = Xero `PaymentID` | stop 200 `{ id, tranId }` = NetSuite payment id |
+
+- Both carry the code for `PATCH /prismatic/callback/PAYMENT/{DealHub payment id}` (`{ customerExternalId, status,
+  externalId, internalId, message }`) behind `performSync = false`: the router's callback after its 100 s sleep
+  stores the ERP id instead. That code signs `timestamp.body`, not `timestamp.tenantId.body` like the other
+  `/prismatic/*` calls, and sends no tenant header: whether the endpoint works is UNKNOWN.
+- The NetSuite PATCH reads the DealHub payment id from the NetSuite payment's `externalId` (= `payment.paymentId`), so
+  `payment.paymentId` is likely DealHub's payment id and `payment.id` its number (inference).
+- Plausible (unverified): the "already paid" stops are not execution errors, so the router may report SUCCESS with no id.
+- NetSuite: steps 10–11 (account validation, after the branch) are unreachable, since every branch stops, and read a
+  `getAccount` step the flow doesn't have (copied from another flow).
+
 ### ERP → DealHub
 | | Xero "Process Webhook" | NetSuite "Process Payments NS" |
 |---|---|---|
