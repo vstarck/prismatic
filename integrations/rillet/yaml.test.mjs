@@ -270,3 +270,14 @@ test('DealHub Bank Account Id: empty string config var on the Configuration page
     'External Reference Type',
   ]);
 });
+
+// An input the connection config var doesn't list is missing from the wizard and the Test Runner credentials (observed 2026-11-26).
+test('Rillet Connection lists every rilletApiKey input, Webhook Token included, all empty but environment', () => {
+  const cv = doc.requiredConfigVars.find((v) => v.key === 'Rillet Connection');
+  const visible = { orgOnly: false, visibleToCustomerDeployer: true, visibleToOrgDeployer: true };
+  assert.deepEqual(cv.inputs, {
+    apiKey: { meta: visible, type: 'value', value: '' },
+    environment: { meta: visible, type: 'value', value: 'sandbox' },
+    webhookToken: { meta: visible, type: 'value', value: '' },
+  });
+});

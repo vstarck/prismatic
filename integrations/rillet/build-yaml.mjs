@@ -193,7 +193,7 @@ const requiredConfigVars = [
   {
     connection: { component: C.rillet, key: 'rilletApiKey' },
     dataType: 'connection',
-    inputs: { apiKey: connectionInput(''), environment: connectionInput('sandbox') },
+    inputs: { apiKey: connectionInput(''), environment: connectionInput('sandbox'), webhookToken: connectionInput('') },
     key: 'Rillet Connection',
     meta: { visibleToCustomerDeployer: true, visibleToOrgDeployer: true },
     onPremiseConnectionConfig: 'disallowed',

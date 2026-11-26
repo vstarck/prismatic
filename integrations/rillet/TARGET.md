@@ -204,3 +204,4 @@ RFC 9457 `type`/`detail` in `erpSyncMessage`.
 - 2026-11-25: Q22: `syncPayment` with a DealHub-provided bank account id (`BANK-9FYFPGN`) worked; the field expects DealHub's id.
 - 2026-11-25: Q22: without `payment_bank_account_id` (designer edit), Rillet payment `01a212eb-…` → 400 "Payment bank account id cannot be blank.": the flag is still on for the DealHub sandbox.
 - 2026-11-25: Q22 interim: config var `DealHub Bank Account Id` (constant, empty = not sent) replaces the Rillet bank account trial; List Bank Accounts leaves Update Invoice Payments.
+- 2026-11-26: Rillet Connection lists its Webhook Token input (missing from the YAML since rillet v11, so hidden in the wizard and the Test Runner credentials).

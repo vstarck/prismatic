@@ -256,6 +256,11 @@ Sources: https://prismatic.io/docs/integrations/connections ; https://prismatic.
 | Integration-scoped | `dataType: connection`, `connection: { component: {isPublic, key, version}, key: <connection key> }`, `inputs: { <field>: { type: value, value, meta } }`, `onPremiseConnectionConfig: disallowed`, `orgOnly`, `meta` |
 | Centrally managed (customer, org or user) | `dataType: connection`, `key`, `meta` (both `visibleTo*: false` in the sample), `useScopedConfigVar: <uuid>`. There is no `connection`, `inputs` or `orgOnly`, and the var is **on no config page**. |
 
+**List every connection input.** A connection input missing from `inputs` doesn't show in the instance's config wizard or in
+the designer's Test Runner Credentials. Observed 2026-11-26 on the Rillet integration: rillet v11 added `webhookToken`,
+the YAML listed only `apiKey` and `environment`, and the field was missing from both. Inferred from that, not documented
+by Prismatic (UNVERIFIED). An empty `value: ""` keeps the secret out of the YAML.
+
 The two scoped vars in the sample (`SendGrid Connection`, `Dealhub Billing Connection Stage`)
 are not shown to customers. They are therefore Organization (Customer) or Organization (Global)
 connections, but the YAML does not say which. That `useScopedConfigVar` holds the connection's

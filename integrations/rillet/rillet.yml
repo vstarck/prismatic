@@ -1574,6 +1574,13 @@ requiredConfigVars:
           visibleToOrgDeployer: true
         type: value
         value: sandbox
+      webhookToken:
+        meta:
+          orgOnly: false
+          visibleToCustomerDeployer: true
+          visibleToOrgDeployer: true
+        type: value
+        value: ""
     key: Rillet Connection
     meta:
       visibleToCustomerDeployer: true
