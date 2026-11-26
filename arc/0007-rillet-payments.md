@@ -72,7 +72,8 @@ FX (cross-currency) payments.
 - [x] Flow, steps, tests, YAML; mocked runs; end-to-end with DealHub (2026-11-26, deployed DEV instance)
 
 ### Phase 2: DealHub → Rillet
-- [ ] Component: Create Invoice Payment (`POST /invoices/{id}/payments`)
+- [ ] Component: Create Invoice Payment (`POST /invoices/{id}/payments`). Built 2026-11-26 (DealHub `b9e043c`, live test
+      `ba9c53c`; design `docs/superpowers/specs/2026-11-26-rillet-create-invoice-payment-design.md`); to publish (maintainer)
 - [ ] Flow, steps, tests, YAML; mocked runs; end-to-end with DealHub
 
 ## Findings (2026-11-19)
@@ -298,3 +299,9 @@ Send to DealHub's developers (maintainer: they will make reasonable changes). R1
   (DealHub payments of any status count in the balance) taken to DealHub as a question; Minors deferred (ledger).
 - 2026-11-26: `feat/rillet-payments-webhook` merged to main locally (fast-forward to `b7229f5`; suite on main 321 pass,
   1 skipped). The maintainer pushes DealHub's `DEV-51920`.
+- 2026-11-26: Phase 2 started. Compared Xero's and NetSuite's "Payment Sync" (`docs/apps/dealhub-billy.md`): only those two
+  implement it; NetSuite avoids duplicates and echo by writing DealHub's payment id onto its payment, which Rillet can't
+  hold. Anchor first: rillet action Create Invoice Payment (inputs checked before the call, never retried on 5xx),
+  built on `DEV-51920` (`b9e043c`, `ba9c53c`); final review ready to merge, 3 minors deferred (component ledger).
+  Next: publish the component (maintainer); a real "Payment Sync" body (Invoice Posted executions, or a DealHub sandbox
+  payment); the flow.
