@@ -188,6 +188,11 @@ Xero only after all of that.
 - Xero (plausible, unverified): a payment from "Payment Sync" makes Xero send INVOICE UPDATE within seconds, before the
   router's callback stores its id in DealHub, so "Process Webhook" can sync it back (duplicate, or rejection → delete).
 - Xero "Payment Sync": pays into the first active BANK account, no currency match, no payment date.
+- Xero "Process Webhook" (read from the code, 2026-11-26; not run): `invoice_balance` = Xero `Total − AmountPaid + this
+  payment`, Xero's balance before that payment. `syncPayment` checks it against DealHub's balance (409 "Invoice balance
+  amount has been updated, please refresh first.", seen on Rillet 2026-11-26). So it fails when Xero and DealHub disagree
+  (a synced payment deleted or edited in Xero), and when two payments are missing at once: each uses the same
+  `AmountPaid`, which already counts the other. Each such failure also deletes the Xero payment (issue above).
 - NetSuite "Process Payments NS": the committed query still has a debug filter `AND t.tranid='PYMT44'`.
 
 ### Inbound webhook security across DealHub's integrations (2026-11-19)
