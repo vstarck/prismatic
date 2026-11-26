@@ -207,3 +207,4 @@ RFC 9457 `type`/`detail` in `erpSyncMessage`.
 - 2026-11-26: Rillet Connection lists its Webhook Token input (missing from the YAML since rillet v11, so hidden in the wizard and the Test Runner credentials).
 - 2026-11-26: Q22: DealHub's instructions: match by bank account code; DealHub bank account External ID = the ERP code; inbound `payment_bank_account_id` = the code.
 - 2026-11-26: Q22 test of DealHub's matching: instance config var `21110` (Test1's External ID set to `21110` by the maintainer) → 409 "Payment bank account with id 21110 was not found or unique" (Rillet payment `01a2182b-…`). `BANK-9FYFPGN` (DealHub's id) worked on 2026-11-25.
+- 2026-11-26: Q22: setup confirmed by the maintainer: Test1 = `BANK-9FYFPGN`, Active, External ID `21110`. So `syncPayment` doesn't find the bank account by External ID (or another account shares `21110`, not checked): question to DealHub. Instance config var restored to `BANK-9FYFPGN`.
