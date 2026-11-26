@@ -1,0 +1,32 @@
+{
+  "connection": { "key": "rilletApiKey", "values": { "environment": "sandbox" } },
+  "cases": [
+    {
+      "name": "created",
+      "expect": "success",
+      "inputs": { "invoiceId": "0199e21a-14c2-7abc-9d3e-223344556677", "amount": "100.50", "currency": "usd", "date": "2026-11-26", "accountCode": "{{PII}}" },
+      "http": [
+        {
+          "method": "POST",
+          "url": "https://sandbox.api.rillet.com/invoices/0199e21a-14c2-7abc-9d3e-223344556677/payments",
+          "status": 200,
+          "body": { "id": "0199e21a-14c2-7abc-9d3e-556677889900", "status": "UNCLEARED", "amount": { "amount": "100.5", "currency": "USD" }, "date": "2026-11-26", "account_code": "{{PII}}" }
+        }
+      ]
+    },
+    {
+      "name": "refused before the call",
+      "expect": "error",
+      "inputs": { "invoiceId": "0199e21a-14c2-7abc-9d3e-223344556677", "amount": "100.50", "currency": "USD", "date": "2026-11-26T00:00:00Z", "accountCode": "{{PII}}" },
+      "http": []
+    },
+    {
+      "name": "api error echoes the request",
+      "expect": "error",
+      "inputs": { "invoiceId": "0199e21a-14c2-7abc-9d3e-223344556677", "amount": "100.50", "currency": "USD", "date": "2026-11-26", "accountCode": "{{PII}}" },
+      "http": [
+        { "method": "POST", "url": "https://sandbox.api.rillet.com/invoices/0199e21a-14c2-7abc-9d3e-223344556677/payments", "status": 422, "body": { "detail": "Unprocessable payment for {{PII}}" } }
+      ]
+    }
+  ]
+}
