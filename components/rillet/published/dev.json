@@ -1,9 +1,9 @@
 {
-  "version": 13,
-  "signature": "965fad3b1404e381cd59fd089852ca96d6723753",
-  "date": "2026-11-26T18:37:25.748Z",
+  "version": 14,
+  "signature": "1659aaf1b668b4da1a14145f7727c24187fd5045",
+  "date": "2026-11-26T18:49:14.484Z",
   "componentCommit": "ba9c53ca28fd1a5ab819d6cbd97a1ba2654e046b",
-  "repoCommit": "f9fbf1fa2126d8fa69ce23cb81c1859920ad1ccb",
+  "repoCommit": "442a7fc2ea568c06a8988f8fbdd6fc97425cd735",
   "surface": {
     "actions": {
       "createCustomer": {
@@ -30,6 +30,34 @@
           },
           "invoice": {
             "type": "code",
+            "required": true
+          }
+        }
+      },
+      "createInvoicePayment": {
+        "inputs": {
+          "accountCode": {
+            "type": "string",
+            "required": true
+          },
+          "amount": {
+            "type": "string",
+            "required": true
+          },
+          "connection": {
+            "type": "connection",
+            "required": true
+          },
+          "currency": {
+            "type": "string",
+            "required": true
+          },
+          "date": {
+            "type": "string",
+            "required": true
+          },
+          "invoiceId": {
+            "type": "string",
             "required": true
           }
         }
