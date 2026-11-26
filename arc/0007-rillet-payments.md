@@ -195,6 +195,10 @@ Send to DealHub's developers (maintainer: they will make reasonable changes). R1
   Observed 2026-11-25: after PAY-ZNBGZ1PQ ($1 on a $1,000 invoice; that run's only missing payment, Rillet `amount_due` 999, so we sent `invoice_balance` 1000), DealHub
   shows INV-000001 Partial, Payments & Credits -$1.00, Balance Due $999.00. So DealHub doesn't store our value as the
   new balance; whether it ignores it or reads it as the balance before the payment is still open.
+  **Answered 2026-11-26:** DealHub checks it. After the maintainer removed a $992 payment in Rillet, `syncPayment` for
+  `01a2182b-…` answered 409 "Invoice balance amount has been updated, please refresh first.": `invoice_balance` must equal
+  DealHub's current balance (an optimistic lock). Ours comes from Rillet's `amount_due`, so it breaks whenever Rillet and
+  DealHub disagree on other payments (a payment removed or edited in Rillet stays in DealHub).
 
 ## Log
 - 2026-11-18: Planned at the client's request (Rillet → DealHub first, then DealHub → Rillet). Goal, scope and exit
