@@ -10,7 +10,6 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 - [x] ~~Re-import `rillet.yml` (rillet v7)~~ published as integration v4 · 0005
 - [ ] Export "Rillet" after the line-loop import (to commit), then publish it as integration v5 · 0005 · @maintainer
 - [ ] Update the customer instance to integration v5 (line loop; supersedes v4; instance-level version update, no marketplace, same config vars), then post one invoice end to end · 0005 · @DealHub
-- [ ] Re-enable the instance's Rillet webhook (paused 2026-11-27 for the Create Invoice Payment test); check whether Rillet then delivers the held INV-TEST-1 event (an Update Invoice Payments run on an invoice DealHub doesn't know) · 0007 · @maintainer
 - [ ] Find a real "Payment Sync" body: a non-invoice run in the deployed instance's Invoice Posted executions (unmatched events go to the first flow), or a DealHub sandbox payment (DealHub write: approval) · 0007 · @maintainer
 - [ ] Message DealHub's devs (sent in part 2026-11-26 by the maintainer: suggested promoting the code-step calls to `dealhub-billy` actions; awaiting their answer) (brief from the 2026-11-23 session: what we do, endpoints, payloads): R1, unknown-invoice answer, `syncPayment` success response, payment update, bank account (TARGET Q22: do they want it; `syncPayment` didn't match External ID `21110`); an endpoint for the invoice's current balance incl. credits (`invoice_balance` is checked: 409 "refresh first"); does `getPaymentsByInvoiceInternalId` return voided/failed payments, and under which status field (we count every one in the balance); Xero's `invoice_balance` bug (`docs/apps/dealhub-billy.md`); does `PATCH /prismatic/callback/PAYMENT/{id}` work (Xero/NetSuite have it switched off; it signs `timestamp.body`), so our Payment Sync can store the Rillet id before the webhook run reads DealHub (echo); R1–R8 (arc 0007) and PRD open item 1's answer · 0007 · @maintainer
 - [ ] Report to DealHub (security): a Prismatic connection API key committed in `xero-webhooks-export.yml` (rotate), and the Xero verifier token logged by `verifySignature`; the Stripe "ACH Webhook" acting on unsigned events (fake payments possible), the Subskribe router's HMAC secret committed; plus the Xero delete-on-failure behavior (`docs/apps/dealhub-billy.md`, ERP payments) · @maintainer
@@ -37,6 +36,7 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 - [ ] Report Error steps (rillet-dev) still use step-id constants · 0005
 
 ## Done
+- 2026-11-27: Rillet webhook re-enabled after the test; no held delivery seen (no new execution) · 0007
 - 2026-11-27: `rillet` v14 published to DEV with Create Invoice Payment, live-tested (sandbox payment `01a21e36-…` on INV-TEST-1) · 0007
 - 2026-11-26: Phase 1 merged to main locally (fast-forward to `b7229f5`, suite 321 pass / 1 skipped); DealHub `DEV-51920` push left to the maintainer · 0007
 - 2026-11-26: Phase 1 end to end in DEV (deployed instance v9): Rillet payment → signed webhook → Update Invoice Payments → DealHub, FIFO confirmed by a parallel replay, no duplicates; old sandbox webhook deleted · 0007

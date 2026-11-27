@@ -310,4 +310,4 @@ Send to DealHub's developers (maintainer: they will make reasonable changes). R1
   Rillet webhook paused so nothing reached the deployed instance or DealHub). Run 1, date `2026-11-27T00:00:00Z`:
   `VALIDATION_ERROR`, status null, no call. Run 2: payment `01a21e36-…` `UNCLEARED`, amount `"1"` USD, date
   `2026-11-27`, `account_code` 11111; INV-TEST-1 `amount_due` 1204.25 → 1203.25, invoice `updated_at` = the payment's
-  (read-only GET). Open: whether Rillet delivers events held while a webhook was paused (check after re-enabling).
+  (read-only GET). After re-enabling (maintainer): no new execution, so Rillet didn't deliver the event from the paused time (as far as seen).
