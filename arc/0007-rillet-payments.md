@@ -72,8 +72,9 @@ FX (cross-currency) payments.
 - [x] Flow, steps, tests, YAML; mocked runs; end-to-end with DealHub (2026-11-26, deployed DEV instance)
 
 ### Phase 2: DealHub → Rillet
-- [ ] Component: Create Invoice Payment (`POST /invoices/{id}/payments`). Built 2026-11-26 (DealHub `b9e043c`, live test
-      `ba9c53c`; design `docs/superpowers/specs/2026-11-26-rillet-create-invoice-payment-design.md`); to publish (maintainer)
+- [x] Component: Create Invoice Payment (`POST /invoices/{id}/payments`). Built 2026-11-26 (DealHub `b9e043c`, live test
+      `ba9c53c`; design `docs/superpowers/specs/2026-11-26-rillet-create-invoice-payment-design.md`). Published as `rillet` v14 to DEV
+      (v13 shipped without it: missing from the builder surface); live-tested 2026-11-27
 - [ ] Flow, steps, tests, YAML; mocked runs; end-to-end with DealHub
 
 ## Findings (2026-11-19)
@@ -305,3 +306,8 @@ Send to DealHub's developers (maintainer: they will make reasonable changes). R1
   built on `DEV-51920` (`b9e043c`, `ba9c53c`); final review ready to merge, 3 minors deferred (component ledger).
   Next: publish the component (maintainer); a real "Payment Sync" body (Invoice Posted executions, or a DealHub sandbox
   payment); the flow.
+- 2026-11-27: Create Invoice Payment live test (rillet v14, test flow in "DEV Rillet ", designer runs by the maintainer;
+  Rillet webhook paused so nothing reached the deployed instance or DealHub). Run 1, date `2026-11-27T00:00:00Z`:
+  `VALIDATION_ERROR`, status null, no call. Run 2: payment `01a21e36-…` `UNCLEARED`, amount `"1"` USD, date
+  `2026-11-27`, `account_code` 11111; INV-TEST-1 `amount_due` 1204.25 → 1203.25, invoice `updated_at` = the payment's
+  (read-only GET). Open: whether Rillet delivers events held while a webhook was paused (check after re-enabling).
