@@ -328,3 +328,9 @@ Send to DealHub's developers (maintainer: they will make reasonable changes). R1
   direction runs; it matters only for Bidirectional, where DealHub routes each payment (Story 13 guards: no push of a
   payment from Rillet, no ingestion of a Rillet id already on a DealHub payment). PRD open item 8: the first customer's
   direction is still open (PerformYard, OpenAsset/Axomic).
+- 2026-11-27: Instance lever `Payment Sync` (maintainer's idea: a local switch for testing, e.g. instead of pausing the
+  Rillet webhook, which dropped the event): org-only picklist, default `As DealHub` (gates nothing), `Inbound only`,
+  `Outbound only`, `Off`. Update Invoice Payments checks it in Get Input, before any call, and stops at Return Switched
+  Off (200, logged); an unknown value fails the run. Payment Sync (Phase 2) will check it too and fail with the reason.
+  Left for later (maintainer): a lever forgotten off stops syncing silently for Rillet → DealHub.
+

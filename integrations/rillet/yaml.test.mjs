@@ -90,8 +90,11 @@ test('branch names stay strings under YAML 1.1', () => {
     ...(s.branches ?? []).map((b) => b.name),
     ...(s.inputs.conditions?.value ?? []).map((c) => c.name),
   ]));
-  assert.equal(names.length, 27);
+  assert.equal(names.length, 30);
   assert.ok(names.every((n) => n === 'Yes' || n === 'Else'));
+  // The same trap for picklist values: an unquoted Off would reach Prismatic as false.
+  const lever = parse(render(), { version: '1.1' }).requiredConfigVars.find((v) => v.key === 'Payment Sync');
+  assert.deepEqual([lever.defaultValue, lever.pickList], ['As DealHub', ['As DealHub', 'Inbound only', 'Outbound only', 'Off']]);
 });
 
 test('Invoice Posted finds the customer itself and invokes the account flow only when it is missing', () => {
@@ -213,6 +216,7 @@ test('Update Invoice Payments: async; Is Ours Else = Return Skipped; loop body =
   assert.deepEqual(flow('Update Invoice Payments').map((s) => s.name), [
     'Update Invoice Payments Trigger',
     'Get Input',
+    'Inbound On',
     'Get Invoice',
     'Check Invoice',
     'Is Ours',
@@ -224,6 +228,10 @@ test('Update Invoice Payments: async; Is Ours Else = Return Skipped; loop body =
     'Return Payments Response',
   ]);
   assert.equal(doc.flows.find((f) => f.name === 'Update Invoice Payments').isSynchronous, false);
+  assert.deepEqual(branch('Update Invoice Payments', 'Inbound On', 'Yes'), []);
+  assert.deepEqual(branch('Update Invoice Payments', 'Inbound On', 'Else'), ['Return Switched Off']);
+  assert.equal(find('Update Invoice Payments', 'Inbound On').inputs.conditions.value[0].value[1][1].value, 'getInput.results.shouldContinue');
+  assert.deepEqual(stop('Update Invoice Payments', 'Return Switched Off'), ['200', 'getInput.results']);
   assert.deepEqual(branch('Update Invoice Payments', 'Is Ours', 'Yes'), []);
   assert.deepEqual(branch('Update Invoice Payments', 'Is Ours', 'Else'), ['Return Skipped']);
   assert.equal(find('Update Invoice Payments', 'Is Ours').inputs.conditions.value[0].value[1][1].value, 'checkInvoice.results.shouldContinue');
@@ -268,7 +276,18 @@ test('DealHub Bank Account Id: empty string config var on the Configuration page
     'Rillet Product Id',
     'DealHub Bank Account Id',
     'External Reference Type',
+    'Payment Sync',
   ]);
+});
+
+// Org-only lever: hidden from customers, so it needs its default; the default gates nothing (DealHub routes).
+test('Payment Sync: org-only picklist, default As DealHub, on the Configuration page', () => {
+  const cv = doc.requiredConfigVars.find((v) => v.key === 'Payment Sync');
+  assert.deepEqual(
+    [cv.dataType, cv.defaultValue, cv.pickList, cv.orgOnly, cv.meta],
+    ['picklist', 'As DealHub', ['As DealHub', 'Inbound only', 'Outbound only', 'Off'], true, { visibleToCustomerDeployer: false, visibleToOrgDeployer: true }],
+  );
+  assert.match(cv.description, /switch/i);
 });
 
 // An input the connection config var doesn't list is missing from the wizard and the Test Runner credentials (observed 2026-11-26).

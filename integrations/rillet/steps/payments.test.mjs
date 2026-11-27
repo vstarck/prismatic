@@ -8,10 +8,10 @@ const getPaymentsInput = loadStep('get-payments-input.cjs');
 const checkInvoice = loadStep('check-invoice.cjs');
 
 /** Runs a step with a logger that records every line as "<level> <message>". Returns { data, logs }. */
-const runLogged = async (step, stepResults) => {
+const runLogged = async (step, stepResults, configVars = {}) => {
   const logs = [];
   const logger = Object.fromEntries(['info', 'warn', 'error', 'debug'].map((l) => [l, (m) => logs.push(`${l} ${m}`)]));
-  const { data } = await step({ logger, configVars: {} }, stepResults);
+  const { data } = await step({ logger, configVars }, stepResults);
   return { data, logs };
 };
 
@@ -52,7 +52,31 @@ const INPUT_ERROR = { message: 'Update Invoice Payments expects { invoiceId }' }
 
 test('get-payments-input: accepts { invoiceId } and trims', async () => {
   const { data } = await runLogged(getPaymentsInput, input({ invoiceId: '  inv-1\n' }));
-  assert.deepEqual(data, { invoiceId: 'inv-1' });
+  assert.deepEqual(data, { invoiceId: 'inv-1', shouldContinue: true });
+});
+
+// The instance's lever ("Payment Sync", org-only): it can switch Rillet → DealHub off, never on.
+test('get-payments-input: Payment Sync lets the run go on by default, empty, As DealHub and Inbound only', async () => {
+  for (const value of [undefined, '', 'As DealHub', 'Inbound only']) {
+    const { data, logs } = await runLogged(getPaymentsInput, input({ invoiceId: 'inv-1' }), { 'Payment Sync': value });
+    assert.deepEqual(data, { invoiceId: 'inv-1', shouldContinue: true }, String(value));
+    assert.deepEqual(logs, [], String(value));
+  }
+});
+
+test('get-payments-input: Payment Sync Outbound only or Off stops the run, with a log line naming the invoice', async () => {
+  for (const value of ['Outbound only', 'Off']) {
+    const { data, logs } = await runLogged(getPaymentsInput, input({ invoiceId: 'inv-1' }), { 'Payment Sync': value });
+    assert.deepEqual(data, { invoiceId: 'inv-1', shouldContinue: false, reason: 'inbound_switched_off' }, value);
+    assert.deepEqual(logs, [`info Rillet → DealHub payments are switched off in this instance (Payment Sync = ${value}): invoice inv-1 not synced.`]);
+  }
+});
+
+test('get-payments-input: an unknown Payment Sync value throws, and bad input still throws first', async () => {
+  await assert.rejects(runLogged(getPaymentsInput, input({ invoiceId: 'inv-1' }), { 'Payment Sync': 'inbound' }), {
+    message: 'Payment Sync has an unknown value: expected As DealHub, Inbound only, Outbound only or Off',
+  });
+  await assert.rejects(runLogged(getPaymentsInput, input({}), { 'Payment Sync': 'Off' }), INPUT_ERROR);
 });
 
 test('get-payments-input: rejects missing, empty, non-string, extra keys, array, string body', async () => {

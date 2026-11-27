@@ -176,6 +176,7 @@ const FIFO = { queueConfig: { singletonExecutions: false, usesFifoQueue: true } 
 const updateInvoicePayments = flow('Update Invoice Payments', 'Re-reads one Rillet invoice and its payments, and syncs to DealHub the payments it lacks. Invoked by Rillet Webhook; also callable for a manual resync.', false, [
   webhookTrigger('Update Invoice Payments Trigger'),
   code('Get Input', 'get-payments-input.cjs'),
+  ifTrue('Inbound On', 'getInput.results.shouldContinue', [], [respond('Return Switched Off', 'getInput.results')]),
   step(C.rillet, 'getInvoice', 'Get Invoice', { connection: cv('Rillet Connection'), invoiceId: ref('getInput.results.invoiceId') }),
   code('Check Invoice', 'check-invoice.cjs'),
   ifTrue('Is Ours', 'checkInvoice.results.shouldContinue', [], [respond('Return Skipped', 'checkInvoice.results')]),
@@ -228,6 +229,16 @@ const requiredConfigVars = [
     meta: { visibleToCustomerDeployer: false, visibleToOrgDeployer: true },
     orgOnly: true,
   },
+  // Instance lever (2026-11-27): switches a payment direction off for testing or support; the default gates nothing.
+  {
+    dataType: 'picklist',
+    defaultValue: 'As DealHub',
+    description: "Payment directions this instance runs. As DealHub: every payment DealHub's direction sends. The others switch a direction off here (logged), never on.",
+    key: 'Payment Sync',
+    meta: { visibleToCustomerDeployer: false, visibleToOrgDeployer: true },
+    orgOnly: true,
+    pickList: ['As DealHub', 'Inbound only', 'Outbound only', 'Off'],
+  },
   {
     dataType: 'connection',
     key: 'Dealhub Billy Connection',
@@ -241,7 +252,7 @@ export function integration() {
     category: 'Accounting & Finance',
     configPages: [
       {
-        elements: ['Rillet Connection', 'Rillet Subsidiary Id', 'Rillet Product Id', 'DealHub Bank Account Id', 'External Reference Type'].map((v) => ({ type: 'configVar', value: v })),
+        elements: ['Rillet Connection', 'Rillet Subsidiary Id', 'Rillet Product Id', 'DealHub Bank Account Id', 'External Reference Type', 'Payment Sync'].map((v) => ({ type: 'configVar', value: v })),
         name: 'Configuration',
         tagline: '',
         userLevelConfigured: false,
