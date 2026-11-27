@@ -167,9 +167,6 @@ All from the spec. Lists take `limit` and `cursor`. `sort_by` sorts **descending
     USD, US subsidiary). Each bank account belongs to one subsidiary and currency, so the code depends on both.
   - Not tested: a code that isn't a cash account, a currency other than the invoice's, an overpayment, how the payment
     leaves `UNCLEARED`, and whether `invoice-payment-updated` fires. The test payment stays in the sandbox (UNCLEARED, deletable).
-- **Paused webhook (2026-11-27, maintainer):** a payment recorded while the webhook was paused was not delivered after
-  re-enabling (no execution seen shortly after). So pausing drops events, it doesn't queue them (one observation): after a
-  pause, resync affected invoices by hand.
 - **Observed through the component (rillet v14 Create Invoice Payment, sandbox, 2026-11-27):** the same answer as the
   2026-11-19 curl: payment `UNCLEARED`, amount normalized (`"1.00"` sent, `"1"` back), `amount_due` reduced by it,
   the invoice's `updated_at` set to the payment's.
@@ -207,6 +204,10 @@ Source: [Webhooks](https://docs.api.rillet.com/docs/webhooks); spec `webhooks` a
 | Latency (2nd) | ~1 s |
 
 Source: `integrations/rillet-webhook-capture/`, Capture step results (arc 0007).
+
+- **Paused webhook (2026-11-27, maintainer):** a payment recorded while the webhook was paused was not delivered after
+  re-enabling (no execution seen shortly after). So pausing drops events, it doesn't queue them (one observation): after a
+  pause, resync affected invoices by hand.
 
 ### Prismatic implications
 - Prismatic's built-in **HMAC Webhook trigger hashes only the body**, so it **can't** verify Rillet's signature.
