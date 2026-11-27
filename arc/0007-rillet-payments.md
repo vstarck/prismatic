@@ -333,4 +333,5 @@ Send to DealHub's developers (maintainer: they will make reasonable changes). R1
   `Outbound only`, `Off`. Update Invoice Payments checks it in Get Input, before any call, and stops at Return Switched
   Off (200, logged); an unknown value fails the run. Payment Sync (Phase 2) will check it too and fail with the reason.
   Left for later (maintainer): a lever forgotten off stops syncing silently for Rillet → DealHub.
-
+- 2026-11-27: v10 on the DEV instance; Payment Sync `Outbound only` trial (maintainer, 17:01:54): queued, resumed +4 s,
+  Get Input → Inbound On (Else) → Return Switched Off, completed; nothing after it ran.
