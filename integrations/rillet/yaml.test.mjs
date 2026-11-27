@@ -76,7 +76,7 @@ test('steps use the latest public component versions', () => {
     'webhook-triggers': 9,
     code: 11,
     'cross-flow': 4,
-    rillet: 12,
+    rillet: 14,
     branch: 7,
     'stop-execution': 5,
     'dealhub-billy': 5,
@@ -247,10 +247,10 @@ test('Update Invoice Payments: async; Is Ours Else = Return Skipped; loop body =
   }
 });
 
-test('every rillet step pins version 12', () => {
+test('every rillet step pins version 14', () => {
   const rillet = doc.flows.flatMap((f) => allSteps(f.steps)).filter((s) => s.action.component.key === 'rillet');
   assert.equal(rillet.length, 8); // 5 in the invoice and account flows, the trigger, Get Invoice, List Invoice Payments
-  for (const s of rillet) assert.equal(s.action.component.version, 12, s.name);
+  for (const s of rillet) assert.equal(s.action.component.version, 14, s.name);
 });
 
 test('no stop step in the new flows has "account" in its name', () => {

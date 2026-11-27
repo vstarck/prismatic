@@ -112,7 +112,7 @@ flows:
           component: &a3
             isPublic: false
             key: rillet
-            version: 12
+            version: 14
           key: findCustomerByExternalReference
         description: ""
         inputs:
