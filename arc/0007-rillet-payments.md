@@ -318,3 +318,13 @@ Send to DealHub's developers (maintainer: they will make reasonable changes). R1
   only one direction, which would also remove the echo for that tenant. Questions to DealHub (TODO): the setting's name
   and whether it is either/or; can it be switched off on the sandbox to test Phase 2; do payments DealHub collects
   itself (card/ACH through its payment processing) still emit "Payment Sync" in that mode.
+- 2026-11-27: The PRD (`stuff/integration.pdf`, git-ignored) explains the disabled button: the ERP V2 **payment direction**,
+  a DealHub system setting (ERP Payment Integration overview), one of Outbound (DH → Rillet: the tenant collects in
+  DealHub: Stripe card/ACH, payment links, manual offline entry), Inbound (Rillet → DH; "Manual payment entry is blocked
+  when the direction is Inbound", Story 12) or Bidirectional (per account, or per invoice in an in-progress PRD; never both
+  directions for one account or invoice, Story 13). "Prismatic reads it before each sync" (Part D; how: not said). Shown
+  read-only in the wizard; a change after it is set is out of scope. So the sandbox tenant is on **Inbound**, Phase 1's
+  direction; Phase 2 (Story 11) needs a tenant on Outbound or Bidirectional. Echo: in Outbound or Inbound only one
+  direction runs; it matters only for Bidirectional, where DealHub routes each payment (Story 13 guards: no push of a
+  payment from Rillet, no ingestion of a Rillet id already on a DealHub payment). PRD open item 8: the first customer's
+  direction is still open (PerformYard, OpenAsset/Axomic).
