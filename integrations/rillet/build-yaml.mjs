@@ -237,7 +237,7 @@ const requiredConfigVars = [
     key: 'Payment Sync',
     meta: { visibleToCustomerDeployer: false, visibleToOrgDeployer: true },
     orgOnly: true,
-    pickList: ['As DealHub', 'Inbound only', 'Outbound only', 'Off'],
+    pickList: ['As DealHub', 'Inbound only (Rillet -> DealHub)', 'Outbound only (DealHub -> Rillet)', 'Off'],
   },
   {
     dataType: 'connection',

@@ -1,7 +1,7 @@
 // Takes { invoiceId } only (from Rillet Webhook, or a manual call): every fact is re-read from Rillet and DealHub.
 // Then the instance's lever "Payment Sync" (org-only): it can switch this direction off, never on; DealHub routes.
-const ON = ["", "As DealHub", "Inbound only"];
-const OFF = ["Outbound only", "Off"];
+const ON = ["", "As DealHub", "Inbound only (Rillet -> DealHub)"];
+const OFF = ["Outbound only (DealHub -> Rillet)", "Off"];
 
 module.exports = async ({ logger, configVars }, stepResults) => {
   const data = stepResults.updateInvoicePaymentsTrigger.results.body.data;
@@ -13,7 +13,7 @@ module.exports = async ({ logger, configVars }, stepResults) => {
   const lever = configVars["Payment Sync"] ?? "";
   if (ON.includes(lever)) return { data: { invoiceId, shouldContinue: true } };
   if (!OFF.includes(lever)) {
-    throw new Error("Payment Sync has an unknown value: expected As DealHub, Inbound only, Outbound only or Off");
+    throw new Error("Payment Sync has an unknown value: expected As DealHub, Inbound only (Rillet -> DealHub), Outbound only (DealHub -> Rillet) or Off");
   }
   logger.info(`Rillet → DealHub payments are switched off in this instance (Payment Sync = ${lever}): invoice ${invoiceId} not synced.`);
   return { data: { invoiceId, shouldContinue: false, reason: "inbound_switched_off" } };

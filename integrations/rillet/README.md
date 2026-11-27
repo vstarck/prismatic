@@ -34,7 +34,7 @@ written: they set the step ids the code reads (`Get Account Input` → `getAccou
 | Rillet Subsidiary Id | string | customer | — | every invoice goes to this subsidiary |
 | Rillet Product Id | string | customer | — | every line uses this product |
 | DealHub Bank Account Id | string | customer | empty | DealHub bank account (`BANK-…`) of every payment from Rillet; empty: `payment_bank_account_id` not sent (as Xero). Interim, TARGET Q22 |
-| Payment Sync | picklist (`As DealHub`, `Inbound only`, `Outbound only`, `Off`) | org | `As DealHub` | instance lever (2026-11-27): switches a payment direction off here, never on. `As DealHub` (and empty) gates nothing: DealHub's direction routes. Off for Rillet → DealHub: Update Invoice Payments logs and stops at Return Switched Off. An unknown value fails the run |
+| Payment Sync | picklist (`As DealHub`, `Inbound only (Rillet -> DealHub)`, `Outbound only (DealHub -> Rillet)`, `Off`; arrows in the labels since v11) | org | `As DealHub` | instance lever (2026-11-27): switches a payment direction off here, never on. `As DealHub` (and empty) gates nothing: DealHub's direction routes. Off for Rillet → DealHub: Update Invoice Payments logs and stops at Return Switched Off. An unknown value fails the run |
 | Dealhub Billy Connection | connection, `dealhub-billy` | hidden, scoped, on no page | — | select the existing scoped var, as in Xero |
 
 ## Flow "Create Account Rillet"

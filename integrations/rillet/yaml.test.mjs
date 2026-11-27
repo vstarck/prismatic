@@ -94,7 +94,7 @@ test('branch names stay strings under YAML 1.1', () => {
   assert.ok(names.every((n) => n === 'Yes' || n === 'Else'));
   // The same trap for picklist values: an unquoted Off would reach Prismatic as false.
   const lever = parse(render(), { version: '1.1' }).requiredConfigVars.find((v) => v.key === 'Payment Sync');
-  assert.deepEqual([lever.defaultValue, lever.pickList], ['As DealHub', ['As DealHub', 'Inbound only', 'Outbound only', 'Off']]);
+  assert.deepEqual([lever.defaultValue, lever.pickList], ['As DealHub', ['As DealHub', 'Inbound only (Rillet -> DealHub)', 'Outbound only (DealHub -> Rillet)', 'Off']]);
 });
 
 test('Invoice Posted finds the customer itself and invokes the account flow only when it is missing', () => {
@@ -285,7 +285,7 @@ test('Payment Sync: org-only picklist, default As DealHub, on the Configuration 
   const cv = doc.requiredConfigVars.find((v) => v.key === 'Payment Sync');
   assert.deepEqual(
     [cv.dataType, cv.defaultValue, cv.pickList, cv.orgOnly, cv.meta],
-    ['picklist', 'As DealHub', ['As DealHub', 'Inbound only', 'Outbound only', 'Off'], true, { visibleToCustomerDeployer: false, visibleToOrgDeployer: true }],
+    ['picklist', 'As DealHub', ['As DealHub', 'Inbound only (Rillet -> DealHub)', 'Outbound only (DealHub -> Rillet)', 'Off'], true, { visibleToCustomerDeployer: false, visibleToOrgDeployer: true }],
   );
   assert.match(cv.description, /switch/i);
 });
