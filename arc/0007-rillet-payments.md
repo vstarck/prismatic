@@ -311,3 +311,10 @@ Send to DealHub's developers (maintainer: they will make reasonable changes). R1
   `VALIDATION_ERROR`, status null, no call. Run 2: payment `01a21e36-…` `UNCLEARED`, amount `"1"` USD, date
   `2026-11-27`, `account_code` 11111; INV-TEST-1 `amount_due` 1204.25 → 1203.25, invoice `updated_at` = the payment's
   (read-only GET). After re-enabling (maintainer): no new execution, so Rillet didn't deliver the event from the paused time (as far as seen).
+- 2026-11-27: DealHub sandbox UI (maintainer): the payment button is disabled, titled "Payments are managed in the ERP for
+  this tenant. New payments must be created there and sync in automatically." So the tenant has a mode where payments
+  originate only in the ERP (Phase 1's direction) and nobody records one in DealHub: no "Payment Sync" can be triggered
+  from the UI here. Inference (UNVERIFIED): a per-tenant setting choosing one payment direction; with it, a tenant runs
+  only one direction, which would also remove the echo for that tenant. Questions to DealHub (TODO): the setting's name
+  and whether it is either/or; can it be switched off on the sandbox to test Phase 2; do payments DealHub collects
+  itself (card/ACH through its payment processing) still emit "Payment Sync" in that mode.
