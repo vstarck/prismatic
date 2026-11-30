@@ -138,14 +138,14 @@ No router input yet (R8).
 | 7 | List Invoice Payments | rillet → List Invoice Payments | `connection` = cv Rillet Connection · `invoiceId` = ref `getInput.results.invoiceId` |
 | 8 | Get DealHub Payments | code | `steps/get-dealhub-payments.cjs` (`POST /prismatic/getPaymentsByInvoiceInternalId`, Billy connection, Xero's HMAC) |
 | 9 | Get Missing Payments | code | `steps/get-missing-payments.cjs` (SUCCESSFUL and UNCLEARED payments DealHub lacks, oldest first; FAILED, synced-then-FAILED, deleted, and synced with a different amount (edited in Rillet): logged only) |
-| 10 | Loop Over Items | loop → Loop Over Items (Repeat for Each) | `items` = ref `getMissingPayments.results.missingPayments` (`{ id, date, amount, currency, invoiceBalance }`) |
-| 10.1 | Sync Payment | code | `steps/sync-payment.cjs` (builds the `syncPayment` body, posts it; returns `{ shouldContinue, reason, paymentId }`, never throws; a rejection logs DealHub's `message`, capped at 200 characters) |
+| 10 | Loop Over Items | loop → Loop Over Items (Repeat for Each) | `items` = ref `getMissingPayments.results.missingPayments` (`{ id, date, amount, currency }`) |
+| 10.1 | Sync Payment | code | `steps/sync-payment.cjs` (re-reads DealHub's payments, skips a payment DealHub already has, builds the `syncPayment` body, posts it; returns `{ shouldContinue, reason, paymentId }`, never throws; a rejection logs DealHub's `message`, capped at 200 characters) |
 | 11 | Build Response | code | `steps/build-payments-response.cjs` (throws naming the failed payments; else `{ id, tranId }`) |
 | 12 | Return Payments Response | stop-execution → Stop Execution | `statusCode` `200` · `jsonBody` = ref `buildResponse.results` |
 
 Sync Payment body (Xero's fields): `invoiceInternalId` = Rillet invoice id · `payment_bank_account_id` = cv DealHub Bank
 Account Id, only when set (interim, TARGET Q22; Xero has the field commented out) · `externalId` = `internalId` = Rillet payment
-id · `amount` · `invoice_balance` = DealHub's balance before the payment, which `syncPayment` checks (409 "refresh first"): Rillet `total` − every DealHub payment − the earlier missing ones (not Rillet's `amount_due`, which differs once a synced payment is deleted or edited in Rillet; DealHub credits not counted, UNVERIFIED) ·
+id · `amount` · `invoice_balance` = DealHub's balance before the payment, which `syncPayment` checks (409 "refresh first"): Rillet `total` − every DealHub payment, re-read just before this payment, so a refused earlier one doesn't shift it (not Rillet's `amount_due`, which differs once a synced payment is deleted or edited in Rillet; DealHub credits not counted, UNVERIFIED) ·
 `currency` · `payment_date` = the payment's date at `T12:00:00Z` (noon UTC: same calendar day in any timezone from UTC−11 to UTC+11) · `payment_type` `EXTERNAL` · `note` `Imported from
 Rillet payment <id>`. A failed sync never touches the Rillet payment.
 
