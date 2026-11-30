@@ -24,6 +24,8 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 - [ ] Line quantities: `quantity` vs `precisionQuantity` (INV-000003 line 2: 1 vs 10), and how 10000 unit price gives 1,200,000; which quantity should Rillet get? INV-000001 too: payload `quantity` 1, `precisionQuantity` 10, unit price 100; DealHub's UI shows 10 × $100, Rillet has quantity 1 at $1,000 (totals match; 2026-11-25). · 0005 · @DealHub
 - [ ] Payments: a real "Payment Sync" payload sample (R5) · 0007 · @DealHub
 
+- [ ] Payments, wished DealHub API (2026-11-30): an invoice balance endpoint (or the new balance in `syncPayment`'s answer), typed `syncPayment` errors (`AMOUNT_MISMATCH` instead of 400 `amount exceeds remaining balance`), `status` and balance in `getPaymentsByInvoiceInternalId`, the payment direction, a way to raise `PAYMENT_REMOVED_IN_ERP` in DealHub, and a "Payment Void" event (Story 11) · 0007 · @DealHub
+
 ## Not yet verified (Rillet MVP)
 - [ ] A bad invoice line through the real router: DealHub shows FAILURE (designer run 6 ends at "Return Line Error"; the router reads the last-ended step) · 0005
 - [ ] A failure end to end (e.g. wrong Product Id): what DealHub shows · 0005

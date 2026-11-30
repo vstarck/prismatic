@@ -228,6 +228,10 @@ Xero only after all of that.
   amount has been updated, please refresh first.", seen on Rillet 2026-11-26). So it fails when Xero and DealHub disagree
   (a synced payment deleted or edited in Xero), and when two payments are missing at once: each uses the same
   `AmountPaid`, which already counts the other. Each such failure also deletes the Xero payment (issue above).
+  In practice (each payment is re-read from Xero inside the loop): with two valid payments missing at once, the first
+  gets a 409 and is **deleted in Xero**, then the second, re-read without it, syncs. A refused payment followed by a
+  valid one: the refused one is deleted, so the valid one syncs; if the refused one can't be deleted (reconciled), the
+  next ones 409 and are deleted in turn. `max(0, …)` turns a negative balance into a 409. (Read 2026-11-30, not run.)
 - NetSuite "Process Payments NS": the committed query still has a debug filter `AND t.tranid='PYMT44'`.
 
 ### Inbound webhook security across DealHub's integrations (2026-11-19)

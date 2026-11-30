@@ -70,6 +70,13 @@ FX (cross-currency) payments.
       2026-11-23); runbook in its README. Events fired by the maintainer in Rillet's UI (payment, then its deletion)
 - [x] Webhook signature check (code step or component trigger; key handling settled by the webhook spike)
 - [x] Flow, steps, tests, YAML; mocked runs; end-to-end with DealHub (2026-11-26, deployed DEV instance)
+- [ ] Fix: a payment refused by DealHub poisons the later ones in the same run (2026-11-30). `get-missing-payments.cjs`
+      computes every `invoice_balance` up front, assuming the earlier ones succeed; after a refusal the next gets a wrong
+      balance (seen: 400 `invoice_balance cannot be negative`). Proposal: re-read DealHub's payments before each
+      `syncPayment` (one extra call per missing payment)
+- [ ] PRD Story 12: raise `PAYMENT_REMOVED_IN_ERP` / `PAYMENT_CHANGED_IN_ERP` visibly (today a log warning); needs a
+      DealHub endpoint or the error email
+- [ ] PRD Story 12: retry a refused payment only when DealHub's balance changed (today: every webhook for that invoice)
 
 ### Phase 2: DealHub → Rillet
 - [x] Component: Create Invoice Payment (`POST /invoices/{id}/payments`). Built 2026-11-26 (DealHub `b9e043c`, live test
@@ -343,3 +350,8 @@ Send to DealHub's developers (maintainer: they will make reasonable changes). R1
   Build Response, Rillet payment untouched. A second $5 failed the same way. So a correction done in Rillet by delete and
   re-create is refused by DealHub when the old payment leaves too little balance, and fails every later run on that
   invoice until fixed by hand. Cleanup: delete both $5 in Rillet (`01a22c80-…`, `01a22c85-…`).
+- 2026-11-30: Second $5 in the same run → 400 `invoice_balance cannot be negative`: we sent 1 − 5 = −4, assuming the first
+  $5 had synced. Bug in v9's up-front balances (task above). Xero (read from code, not run) re-reads each payment from
+  Xero, so it avoids this only because it deletes the refused payment first; two valid payments arriving together cost
+  one of them (409 → deleted in Xero). DealHub has no balance endpoint: "DealHub's balance" is Rillet `total` − DealHub's
+  payments (assumes equal totals, no credits, every returned payment counts). Wished endpoints listed for DealHub (TODO).
