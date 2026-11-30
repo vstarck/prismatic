@@ -1420,9 +1420,9 @@ flows:
               // Then the instance's lever "Payment Sync" (org-only): it can
               switch this direction off, never on; DealHub routes.
 
-              const ON = ["", "As DealHub", "Inbound only"];
+              const ON = ["", "As DealHub", "Inbound only (Rillet -> DealHub)"];
 
-              const OFF = ["Outbound only", "Off"];
+              const OFF = ["Outbound only (DealHub -> Rillet)", "Off"];
 
 
               module.exports = async ({ logger, configVars }, stepResults) => {
@@ -1435,7 +1435,7 @@ flows:
                 const lever = configVars["Payment Sync"] ?? "";
                 if (ON.includes(lever)) return { data: { invoiceId, shouldContinue: true } };
                 if (!OFF.includes(lever)) {
-                  throw new Error("Payment Sync has an unknown value: expected As DealHub, Inbound only, Outbound only or Off");
+                  throw new Error("Payment Sync has an unknown value: expected As DealHub, Inbound only (Rillet -> DealHub), Outbound only (DealHub -> Rillet) or Off");
                 }
                 logger.info(`Rillet → DealHub payments are switched off in this instance (Payment Sync = ${lever}): invoice ${invoiceId} not synced.`);
                 return { data: { invoiceId, shouldContinue: false, reason: "inbound_switched_off" } };
@@ -2016,8 +2016,8 @@ requiredConfigVars:
     orgOnly: true
     pickList:
       - As DealHub
-      - Inbound only
-      - Outbound only
+      - Inbound only (Rillet -> DealHub)
+      - Outbound only (DealHub -> Rillet)
       - 'Off'
   - dataType: connection
     key: Dealhub Billy Connection
