@@ -16,7 +16,6 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 - [ ] Delete the scratch integration "DEV – Rillet Webhook Capture" in DEV (FIFO confirmed on the deployed instance 2026-11-26; needs approval) · 0007 · @us
 - [ ] Tell Vasyl the idempotency step's job moved into the `rillet` component (v7: UUID v8 of `dealhub:invoice:<number>`); ask to coordinate edits to "Rillet" · 0005 · @maintainer
 
-- [ ] Delete the two uncleared $5 overpayment-test payments on INV-000001 in Rillet (`01a22c80-…`, `01a22c85-…`): until then every webhook run for that invoice fails · 0007 · @maintainer
 
 
 ## Waiting on DealHub
@@ -42,6 +41,7 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 - [ ] Report Error steps (rillet-dev) still use step-id constants · 0005
 
 ## Done
+- 2026-11-30: Two $5 overpayment-test payments deleted in Rillet (INV-000001: 8 payments, $992.50 due; DealHub $0.50, the $992 gap expected) · 0007
 - 2026-11-30: v12 (per-payment DealHub balance) imported, published, on the DEV instance; INV-000001 re-test passed · 0007
 - 2026-11-27: Instance on v11; dropdown shows the labels with directions (maintainer screenshot) · 0007
 - 2026-11-27: Payment Sync labels with directions: backup `df5f956` (the DEV draft had rillet component v14 from a designer upgrade, kept: build pinned to v14, `852655a`), replace-import, v11 published · 0007
