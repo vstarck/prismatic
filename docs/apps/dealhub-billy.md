@@ -209,8 +209,12 @@ Xero only after all of that.
 - **Security:** `xero-webhooks-export.yml` carries what `iview check` flags as a real Prismatic connection `apiKey`
   (45 chars; value not looked at). That key can read every instance's config: rotate.
 - **Security:** `verifySignature` logs the Xero verifier token and both signatures on every delivery.
-- Xero: every failed `syncPayment` (DealHub down, 4xx, missing currency) deletes the customer's Xero payment; the delete
-  step runs even when its payload step decided not to delete.
+- Xero: every failed `syncPayment` (DealHub down, 4xx, missing currency) deletes the customer's Xero payment when it is
+  AUTHORISED and not reconciled, whatever the reason, temporary ones included ("Process Webhook", Else branch of
+  `syncPaymentSuccess?`: `#buildDeletePaymentPayload` then `deleteXeroPayment`, `POST /Payments` with `Status: "DELETED"`;
+  `xero-export.yml` L6116-6305 at DealHub `942cebd`). When the payload step holds back (payment missing, not AUTHORISED,
+  reconciled), `deleteXeroPayment` still runs with no payload: it deletes nothing, but probably fails, which would stop
+  the flow before `reportPaymentError` sends the failure email (UNVERIFIED).
 - Xero (plausible, unverified): a payment from "Payment Sync" makes Xero send INVOICE UPDATE within seconds, before the
   router's callback stores its id in DealHub, so "Process Webhook" can sync it back (duplicate, or rejection → delete).
 - Xero "Payment Sync": pays into the first active BANK account, no currency match, no payment date.
