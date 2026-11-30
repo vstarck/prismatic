@@ -2,7 +2,7 @@
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac, randomBytes } from 'node:crypto';
-import { loadStep } from './_harness.mjs';
+import { loadStep, runLoop } from './_harness.mjs';
 
 const getDealhubPayments = loadStep('get-dealhub-payments.cjs');
 const syncPayment = loadStep('sync-payment.cjs');
@@ -101,7 +101,7 @@ test('missing connection field throws naming the field', async () => {
 });
 
 // What Get Missing Payments hands the loop, and the syncPayment body Sync Payment must build from it.
-const MISSING = { id: 'p1', date: '2026-11-19', amount: '100', currency: 'USD', invoiceBalance: 1304.25 };
+const MISSING = { id: 'p1', date: '2026-11-19', amount: '100', currency: 'USD' };
 const SYNC_BODY = {
   invoiceInternalId: 'inv-1',
   externalId: 'p1',
@@ -113,25 +113,34 @@ const SYNC_BODY = {
   payment_type: 'EXTERNAL',
   note: 'Imported from Rillet payment p1',
 };
-const loopItem = { getInput: { results: { invoiceId: 'inv-1' } }, loopOverItems: { currentItem: MISSING, index: 0 } };
+const loopItem = {
+  getInput: { results: { invoiceId: 'inv-1' } },
+  checkInvoice: { results: { total: '1304.25' } },
+  loopOverItems: { currentItem: MISSING, index: 0 },
+};
+
+/** A responder: DealHub's re-read answers `payments`; syncPayment answers `sync(request)` (200 by default). */
+const dealhub = (payments, sync = () => ({ status: 200, body: 'dh-payment-9' })) => (request) =>
+  request.url.includes('/prismatic/getPaymentsByInvoiceInternalId') ? { status: 200, body: payments } : sync(request);
+const syncCall = (calls) => calls.find((c) => c.url.includes('/prismatic/syncPayment'));
 
 test('syncPayment builds the body from the missing payment and signs it', async () => {
-  const calls = stubFetch(() => ({ status: 200, body: 'dh-payment-9' }));
+  const calls = stubFetch(dealhub([]));
   const { data, logs } = await runLogged(syncPayment, loopItem);
   assert.deepEqual(data, { shouldContinue: true, reason: null, paymentId: 'p1' });
-  assert.equal(calls[0].url, 'https://dealhub.example.com/prismatic/syncPayment?tenantId=T-1');
-  assert.equal(calls[0].body, JSON.stringify(SYNC_BODY));
-  expectSigned(calls[0]);
+  assert.equal(syncCall(calls).url, 'https://dealhub.example.com/prismatic/syncPayment?tenantId=T-1');
+  assert.equal(syncCall(calls).body, JSON.stringify(SYNC_BODY));
+  expectSigned(syncCall(calls));
   assert.deepEqual(logs, ['info Synced Rillet payment p1 to DealHub invoice inv-1']);
 });
 
 test("syncPayment returns shouldContinue false on 409, a fetch rejection or an incomplete connection, and doesn't throw", async () => {
-  stubFetch(() => ({ status: 409, body: 'duplicate' }));
+  stubFetch(dealhub([], () => ({ status: 409, body: 'duplicate' })));
   let r = await runLogged(syncPayment, loopItem);
   assert.deepEqual(r.data, { shouldContinue: false, reason: 'dealhub_http_409', paymentId: 'p1' });
   assert.deepEqual(r.logs, ['error syncPayment failed for Rillet payment p1: HTTP 409']);
 
-  stubFetch(() => new TypeError('fetch failed'));
+  stubFetch(dealhub([], () => new TypeError('fetch failed')));
   r = await runLogged(syncPayment, loopItem);
   assert.deepEqual(r.data, { shouldContinue: false, reason: 'dealhub_unreachable', paymentId: 'p1' });
 
@@ -144,38 +153,108 @@ test("syncPayment returns shouldContinue false on 409, a fetch rejection or an i
 
 // TARGET Q22 (interim): one DealHub bank account for every payment, from the "DealHub Bank Account Id" config var.
 test('syncPayment sends the configured DealHub bank account id, trimmed', async () => {
-  const calls = stubFetch(() => ({ status: 200, body: '' }));
+  const calls = stubFetch(dealhub([]));
   const { data } = await runLogged(syncPayment, loopItem, BILLY, { 'DealHub Bank Account Id': ' BANK-9FYFPGN ' });
   assert.deepEqual(data, { shouldContinue: true, reason: null, paymentId: 'p1' });
   const { invoiceInternalId, ...rest } = SYNC_BODY;
-  assert.equal(calls[0].body, JSON.stringify({ invoiceInternalId, payment_bank_account_id: 'BANK-9FYFPGN', ...rest }));
-  expectSigned(calls[0]);
+  assert.equal(syncCall(calls).body, JSON.stringify({ invoiceInternalId, payment_bank_account_id: 'BANK-9FYFPGN', ...rest }));
+  expectSigned(syncCall(calls));
 });
 
 test('syncPayment sends no bank account when the config var is empty or absent, as Xero', async () => {
   for (const configVars of [{ 'DealHub Bank Account Id': '' }, { 'DealHub Bank Account Id': '   ' }, {}]) {
-    const calls = stubFetch(() => ({ status: 200, body: '' }));
+    const calls = stubFetch(dealhub([]));
     await runLogged(syncPayment, loopItem, BILLY, configVars);
-    assert.equal(calls[0].body, JSON.stringify(SYNC_BODY), JSON.stringify(configVars));
+    assert.equal(syncCall(calls).body, JSON.stringify(SYNC_BODY), JSON.stringify(configVars));
   }
 });
 
 // DealHub's error body is { code, message } (observed 2026-11-24): its message is logged, capped; any other body is not.
 test("syncPayment logs DealHub's error message, and nothing else of the body", async () => {
-  stubFetch(() => ({ status: 400, body: { code: 400, message: 'Payment bank account id cannot be blank.' } }));
+  stubFetch(dealhub([], () => ({ status: 400, body: { code: 400, message: 'Payment bank account id cannot be blank.' } })));
   let r = await runLogged(syncPayment, loopItem);
   assert.deepEqual(r.data, { shouldContinue: false, reason: 'dealhub_http_400', paymentId: 'p1' });
   assert.deepEqual(r.logs, ['error syncPayment failed for Rillet payment p1: HTTP 400: Payment bank account id cannot be blank.']);
 
-  stubFetch(() => ({ status: 400, body: { message: 'x'.repeat(500) } }));
+  stubFetch(dealhub([], () => ({ status: 400, body: { message: 'x'.repeat(500) } })));
   r = await runLogged(syncPayment, loopItem);
   assert.equal(r.logs[0], `error syncPayment failed for Rillet payment p1: HTTP 400: ${'x'.repeat(200)}`);
 
   for (const body of [{ message: 42 }, { error: 'tenant data' }, '<html>tenant data</html>']) {
-    stubFetch(() => ({ status: 500, body }));
+    stubFetch(dealhub([], () => ({ status: 500, body })));
     r = await runLogged(syncPayment, loopItem);
     assert.deepEqual(r.logs, ['error syncPayment failed for Rillet payment p1: HTTP 500']);
   }
+});
+
+test('syncPayment re-reads DealHub first and sends total minus its payments', async () => {
+  const calls = stubFetch(dealhub([{ id: 'dh-1', paymentInternalId: null, amount: 100 }, { id: 'dh-2', paymentInternalId: 'x', amount: 0.25 }]));
+  const { data } = await runLogged(syncPayment, loopItem);
+  assert.deepEqual(data, { shouldContinue: true, reason: null, paymentId: 'p1' });
+  assert.deepEqual(calls.map((c) => c.url.split('?')[0].split('/').pop()), ['getPaymentsByInvoiceInternalId', 'syncPayment']);
+  assert.equal(calls[0].method, 'POST');
+  expectSigned(calls[0]);
+  assert.deepEqual(JSON.parse(calls[0].body), { invoiceInternalId: 'inv-1' });
+  assert.equal(JSON.parse(calls[1].body).invoice_balance, 1204);
+});
+
+test('syncPayment ignores an invoiceBalance left on the loop item', async () => {
+  const calls = stubFetch(dealhub([]));
+  const item = { ...loopItem, loopOverItems: { currentItem: { ...MISSING, invoiceBalance: 1 }, index: 0 } };
+  await runLogged(syncPayment, item);
+  assert.equal(JSON.parse(syncCall(calls).body).invoice_balance, 1304.25);
+});
+
+test('syncPayment skips a payment DealHub already has', async () => {
+  const calls = stubFetch(dealhub([{ id: 'dh-1', paymentInternalId: 'p1', amount: 100 }]));
+  const { data, logs } = await runLogged(syncPayment, loopItem);
+  assert.deepEqual(data, { shouldContinue: true, reason: null, paymentId: 'p1' });
+  assert.equal(calls.length, 1);
+  assert.deepEqual(logs, ['info Rillet payment p1 is already in DealHub (dh-1): not sent again']);
+});
+
+test('syncPayment fails the payment, without throwing, when the re-read fails', async () => {
+  const cases = [
+    [() => new TypeError('fetch failed'), 'dealhub_unreachable', 'getPaymentsByInvoiceInternalId: network error'],
+    [() => ({ status: 503, body: 'down' }), 'dealhub_http_503', 'getPaymentsByInvoiceInternalId: HTTP 503'],
+    [() => ({ status: 200, body: {} }), 'dealhub_bad_payments', 'getPaymentsByInvoiceInternalId: unexpected response'],
+    [() => ({ status: 200, body: [{ id: 'dh-1', paymentInternalId: null, amount: 'abc' }] }), 'dealhub_bad_payments', 'DealHub payment dh-1 has a malformed amount'],
+    [() => ({ status: 200, body: [{ id: 'dh-1', paymentInternalId: null }] }), 'dealhub_bad_payments', 'DealHub payment dh-1 has a malformed amount'],
+  ];
+  for (const [respond, reason, detail] of cases) {
+    const calls = stubFetch(respond);
+    const { data, logs } = await runLogged(syncPayment, loopItem);
+    assert.deepEqual(data, { shouldContinue: false, reason, paymentId: 'p1' });
+    assert.deepEqual(logs, [`error syncPayment failed for Rillet payment p1: ${detail}`]);
+    assert.equal(syncCall(calls), undefined, reason);
+  }
+});
+
+test('syncPayment sums DealHub amounts exactly', async () => {
+  const calls = stubFetch(dealhub([{ id: 'dh-1', paymentInternalId: null, amount: 0.1 }, { id: 'dh-2', paymentInternalId: null, amount: 0.1 }]));
+  await runLogged(syncPayment, { ...loopItem, checkInvoice: { results: { total: '0.30' } } });
+  assert.equal(JSON.parse(syncCall(calls).body).invoice_balance, 0.1);
+});
+
+// 2026-11-30, INV-000001: DealHub $1.00 due; a refused $5 sent the next payment's balance to 1 − 5 = −4.
+test('a refused payment does not change the balance sent for the next one (loop)', async () => {
+  const held = [{ id: 'dh-0', paymentInternalId: null, amount: 999 }];
+  const sent = [];
+  stubFetch((request) => {
+    if (request.url.includes('getPaymentsByInvoiceInternalId')) return { status: 200, body: held };
+    const body = JSON.parse(request.body);
+    sent.push([body.internalId, body.invoice_balance]);
+    const balance = Math.round((1000 - held.reduce((sum, p) => sum + p.amount, 0)) * 100) / 100;
+    if (body.invoice_balance !== balance) return { status: 409, body: { message: 'refresh first' } };
+    if (body.amount > balance) return { status: 400, body: { message: 'amount exceeds remaining balance' } };
+    held.push({ id: `dh-${body.internalId}`, paymentInternalId: body.internalId, amount: body.amount });
+    return { status: 200, body: 'ok' };
+  });
+  const item = (id, amount) => ({ ...MISSING, id, amount });
+  const results = await runLoop([item('a', '5'), item('b', '0.50'), item('c', '5')], async (loopOverItems) =>
+    (await runLogged(syncPayment, { ...loopItem, checkInvoice: { results: { total: '1000' } }, loopOverItems })).data);
+  assert.deepEqual(results.map((r) => [r.paymentId, r.reason]), [['a', 'dealhub_http_400'], ['b', null], ['c', 'dealhub_http_400']]);
+  assert.deepEqual(sent, [['a', 1], ['b', 1], ['c', 0.5]]);
 });
 
 test('no log line holds the secret or a signature', async () => {
