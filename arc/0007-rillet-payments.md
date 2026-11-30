@@ -71,7 +71,7 @@ FX (cross-currency) payments.
 - [x] Webhook signature check (code step or component trigger; key handling settled by the webhook spike)
 - [x] Flow, steps, tests, YAML; mocked runs; end-to-end with DealHub (2026-11-26, deployed DEV instance)
 - [x] Fix: a payment refused by DealHub poisons the later ones in the same run (2026-11-30). Fixed on main
-      (`6057dc7`, `5502559`): Sync Payment re-reads DealHub before each payment. Not yet imported/published (v12). `get-missing-payments.cjs`
+      (`6057dc7`, `5502559`): Sync Payment re-reads DealHub before each payment. v12, verified on the DEV instance 2026-11-30. `get-missing-payments.cjs`
       computes every `invoice_balance` up front, assuming the earlier ones succeed; after a refusal the next gets a wrong
       balance (seen: 400 `invoice_balance cannot be negative`). Proposal: re-read DealHub's payments before each
       `syncPayment` (one extra call per missing payment)
@@ -361,3 +361,7 @@ Send to DealHub's developers (maintainer: they will make reasonable changes). R1
   happen." So a deletion after sync is out of scope by policy (Rillet still allows it on an uncleared payment): we keep
   the log warning and don't build `PAYMENT_REMOVED_IN_ERP`. The per-payment balance fix stays relevant: any refused
   payment (an overpayment, a currency DealHub rejects) used to make the later ones in the run fail too.
+- 2026-11-30: v12 on the DEV instance, re-test on INV-000001 (DealHub $1.00 due; maintainer added $0.50 in Rillet). One run,
+  ordered by id (same date): $5 `01a22c80-…` and $5 `01a22c85-…` → 400 `amount exceeds remaining balance` (the second no
+  longer gets `invoice_balance cannot be negative`); $0.50 `01a22d03-…` synced after both refusals (v11 would have sent
+  1 − 5 − 5 = −9). DealHub Balance Due $0.50. Run failed at Build Response naming the two $5, as designed.

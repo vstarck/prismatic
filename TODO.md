@@ -18,7 +18,6 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 
 - [ ] Delete the two uncleared $5 overpayment-test payments on INV-000001 in Rillet (`01a22c80-…`, `01a22c85-…`): until then every webhook run for that invoice fails · 0007 · @maintainer
 
-- [ ] Back up DEV "Rillet", replace-import `rillet.yml` (per-payment DealHub balance), publish v12, update the instance; re-test on INV-000001 (the two $5 refused with "amount exceeds remaining balance" only; a $0.50 syncs) · 0007 · @maintainer
 
 ## Waiting on DealHub
 - [ ] Payments: `syncPayment` answers 400 `Payment bank account id cannot be blank.` (2026-11-24 12:03:24, INV-000001, Rillet payment `01a20daf-…`). Ask: PRD Story 12 says "with the fields the admin mapped" but lists none; is `payment_bank_account_id` a tenant default on DealHub's side (as for Xero, which doesn't send it) or a wizard mapping (constant, or by Rillet cash account), and what value does it expect? Trial with the Rillet bank account id (`01a10f22-b6cb-…`, Brex Credit Card US) → 409 "Payment bank account with id … was not found or unique": which field does DealHub match (its own id, or an ERP/external id on its bank accounts), and how does a tenant link a DealHub bank account to a Rillet one? 2026-11-25: it's a DealHub flag; DealHub decides whether payments need a bank account (then the client and we agree on the id mapping); flag reportedly off on the DealHub sandbox. A test with a DealHub-provided id (`BANK-9FYFPGN`) worked: the field takes DealHub's own id. TARGET Q22 · 0007 · @DealHub
@@ -43,6 +42,7 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 - [ ] Report Error steps (rillet-dev) still use step-id constants · 0005
 
 ## Done
+- 2026-11-30: v12 (per-payment DealHub balance) imported, published, on the DEV instance; INV-000001 re-test passed · 0007
 - 2026-11-27: Instance on v11; dropdown shows the labels with directions (maintainer screenshot) · 0007
 - 2026-11-27: Payment Sync labels with directions: backup `df5f956` (the DEV draft had rillet component v14 from a designer upgrade, kept: build pinned to v14, `852655a`), replace-import, v11 published · 0007
 - 2026-11-27: Instance updated to v10; `Outbound only` trial: Update Invoice Payments stopped at Return Switched Off (Get Input → Inbound On Else), no Rillet or DealHub call · 0007
