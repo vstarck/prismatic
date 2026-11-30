@@ -141,8 +141,13 @@ hex HMAC-SHA256(`secretKey`, `timestamp.tenantId.body`), headers `X-Prismatic-Ti
 | `POST /prismatic/syncPayment` | `invoiceInternalId`, `externalId`, `internalId` (both = ERP payment id), `amount`, `invoice_balance`, `currency`, `payment_date` (ISO), `payment_type` (`EXTERNAL`), `note` | text; NetSuite stores it on the ERP payment (likely the DealHub payment id, UNVERIFIED) | Xero, NetSuite |
 | `PATCH /prismatic/callback/PAYMENT/{id}` | `{ customerExternalId, status, externalId, internalId, message }` | — | Xero Payment Sync, switched off (`performSync = false`) |
 
-Unknown (DealHub's backend is not in the repo): whether `syncPayment` rejects an `internalId` it already has, and
-whether it checks `amount` against the balance. Both callers check for duplicates themselves first.
+Unknown (DealHub's backend is not in the repo): whether `syncPayment` rejects an `internalId` it already has. Both
+callers check for duplicates themselves first.
+
+**Observed (Rillet DEV instance, 2026-11-30, INV-000001):** `syncPayment` checks `amount` against DealHub's remaining
+balance. $5 sent with `invoice_balance` 1 (DealHub's balance) → **400 `amount exceeds remaining balance`**, nothing
+created. A plain 400 with a message, no typed code (the PRD's `AMOUNT_MISMATCH`). Not tested: the tolerance (PRD: balance
+plus one cent) and an amount exactly equal to the balance.
 
 ### DealHub → ERP: router event "Payment Sync"
 Flow name `Payment Sync` (= `eventType`) in Xero and NetSuite. `dataPayload.payment` (`id`, `amount`, …) and

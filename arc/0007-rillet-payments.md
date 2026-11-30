@@ -171,7 +171,8 @@ Send to DealHub's developers (maintainer: they will make reasonable changes). R1
 - R1 `syncPayment` is idempotent on (`invoiceInternalId`, `internalId`): a known Rillet payment id returns the existing
   DealHub payment and creates nothing.
 - R2 `syncPayment` returns JSON with the DealHub payment id (today: a text body).
-- R3 an amount above the balance plus one cent is rejected with a typed reason (`AMOUNT_MISMATCH`, PRD).
+- R3 an amount above the balance plus one cent is rejected with a typed reason (`AMOUNT_MISMATCH`, PRD). Partly met
+  (2026-11-30): DealHub refuses it with 400 `amount exceeds remaining balance`, untyped; tolerance untested.
 - R4 no "Payment Sync" event for a payment that `syncPayment` created (echo).
 - R5 a real "Payment Sync" payload sample, and the payment fields it guarantees (amount, currency, date, method).
 - R7 echo: when `syncPayment` comes for an invoice that has a DealHub payment already sent to the ERP and not yet
@@ -184,7 +185,8 @@ Send to DealHub's developers (maintainer: they will make reasonable changes). R1
 
 ## Open questions
 - ~~Can payments be recorded on `REVENUE_RECOGNITION_ONLY` invoices at all?~~ Yes (spike, 2026-11-19).
-- Partial payments: allowed both ways? Overpayments?
+- Partial payments: allowed both ways? Overpayments? Rillet → DealHub: DealHub refuses them (400, 2026-11-30). Rillet's
+  side: to test.
 - Which side wins if the same payment is entered in both systems by hand?
 - Is the Rillet webhook allowed in the client's org (5 per org; who configures it, where does the token live)?
   Partly answered (client, 2026-11-23): one webhook per customer org. Who configures it: still open. The token goes in the
@@ -335,3 +337,9 @@ Send to DealHub's developers (maintainer: they will make reasonable changes). R1
   Left for later (maintainer): a lever forgotten off stops syncing silently for Rillet → DealHub.
 - 2026-11-27: v10 on the DEV instance; Payment Sync `Outbound only` trial (maintainer, 17:01:54): queued, resumed +4 s,
   Get Input → Inbound On (Else) → Return Switched Off, completed; nothing after it ran.
+- 2026-11-30: Overpayment test (maintainer, DEV instance v11, Payment Sync `As DealHub`): $5 recorded in Rillet on
+  INV-000001 (DealHub $2.00 due). The run first synced the `Outbound only` trial's $1 (left unsynced 2026-11-27; DealHub
+  $2.00 → $1.00, 8 payments), then `syncPayment` for the $5 got **400 `amount exceeds remaining balance`**; run failed at
+  Build Response, Rillet payment untouched. A second $5 failed the same way. So a correction done in Rillet by delete and
+  re-create is refused by DealHub when the old payment leaves too little balance, and fails every later run on that
+  invoice until fixed by hand. Cleanup: delete both $5 in Rillet (`01a22c80-…`, `01a22c85-…`).
