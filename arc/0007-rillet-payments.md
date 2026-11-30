@@ -70,7 +70,8 @@ FX (cross-currency) payments.
       2026-11-23); runbook in its README. Events fired by the maintainer in Rillet's UI (payment, then its deletion)
 - [x] Webhook signature check (code step or component trigger; key handling settled by the webhook spike)
 - [x] Flow, steps, tests, YAML; mocked runs; end-to-end with DealHub (2026-11-26, deployed DEV instance)
-- [ ] Fix: a payment refused by DealHub poisons the later ones in the same run (2026-11-30). `get-missing-payments.cjs`
+- [x] Fix: a payment refused by DealHub poisons the later ones in the same run (2026-11-30). Fixed on main
+      (`6057dc7`, `5502559`): Sync Payment re-reads DealHub before each payment. Not yet imported/published (v12). `get-missing-payments.cjs`
       computes every `invoice_balance` up front, assuming the earlier ones succeed; after a refusal the next gets a wrong
       balance (seen: 400 `invoice_balance cannot be negative`). Proposal: re-read DealHub's payments before each
       `syncPayment` (one extra call per missing payment)
