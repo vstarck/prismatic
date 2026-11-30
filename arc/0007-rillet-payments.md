@@ -365,3 +365,5 @@ Send to DealHub's developers (maintainer: they will make reasonable changes). R1
   ordered by id (same date): $5 `01a22c80-…` and $5 `01a22c85-…` → 400 `amount exceeds remaining balance` (the second no
   longer gets `invoice_balance cannot be negative`); $0.50 `01a22d03-…` synced after both refusals (v11 would have sent
   1 − 5 − 5 = −9). DealHub Balance Due $0.50. Run failed at Build Response naming the two $5, as designed.
+- 2026-11-30: Bank account (TARGET Q22): DealHub has a List Bank Accounts endpoint on its roadmap; the maintainer asked
+  for it as a `dealhub-billy` action. Until then every payment goes to the placeholder `DealHub Bank Account Id`.
