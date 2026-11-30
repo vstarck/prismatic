@@ -208,6 +208,11 @@ Source: `integrations/rillet-webhook-capture/`, Capture step results (arc 0007).
 - **Paused webhook (2026-11-27, maintainer):** a payment recorded while the webhook was paused was not delivered after
   re-enabling (no execution seen shortly after). So pausing drops events, it doesn't queue them (one observation): after a
   pause, resync affected invoices by hand.
+- **Deletions not delivered (2026-11-30, maintainer, deployed DEV instance):** two uncleared payments deleted in Rillet's
+  UI on INV-000001 produced no execution at all (neither Rillet Webhook nor Update Invoice Payments), while payments
+  recorded before and after were delivered through the same URL (checked unchanged). So a deletion fired the webhook on
+  2026-11-23 (capture integration) and not on 2026-11-30: **don't rely on deletions being delivered.**
+- **Latency varies:** ~9 s and ~1 s on 2026-11-23; ~4 min for a $0.01 payment on 2026-11-30 (maintainer).
 
 ### Prismatic implications
 - Prismatic's built-in **HMAC Webhook trigger hashes only the body**, so it **can't** verify Rillet's signature.
@@ -217,7 +222,7 @@ Source: `integrations/rillet-webhook-capture/`, Capture step results (arc 0007).
 - **A component trigger runs inside the request, even on an asynchronous flow** (observed, rillet v11 "Rillet Webhook",
   DealHub DEV, 2026-11-23): a delivery it rejects gets **HTTP 400** `{"error":"Rillet webhook rejected: <reason>"}` and
   an ERROR execution; an accepted one gets 200 `{executionId}` at once. So Rillet sees a 400 for a bad signature, a
-  stale timestamp or a missing token. Whether Rillet then retries: still to observe (its docs: groups of 3, up to 5).
+  stale timestamp or a missing token. Rillet does retry: 5 deliveries within ~6 s after 400s (2026-11-26, bad token).
 - The execution record of that trigger shows the verified event only: no `X-Rillet-Signature`, empty `rawBody`
   (observed, same run). Header names arrived lowercased there (`x-rillet-entity`, …) from our test sender.
 - **5 webhooks per org** while Prismatic gives one URL per flow per instance: plan one router flow per Rillet org
@@ -247,7 +252,7 @@ Source: `integrations/rillet-webhook-capture/`, Capture step results (arc 0007).
 - What `AR_ONLY` does, and whether Rillet supports it.
 - Whether the `Idempotency-Key` header is honoured on `POST /customers` and `POST /invoices/{id}/payments`.
 - Approval workflow: does the approved invoice keep its `external_references`? Does `invoice-created` fire on approval?
-- How a payment goes from `UNCLEARED` to cleared (a deleted payment does fire `invoice-payment-updated`: 2026-11-23).
+- How a payment goes from `UNCLEARED` to cleared (a deleted payment fired `invoice-payment-updated` on 2026-11-23, not on 2026-11-30).
 - ~~Webhook signature key handling~~: Base64-decoded token (2026-11-23, see Webhooks, Observed).
 - The default API version when no header is sent. (A request without the header still gets `200` on `/api-key`, observed 2026-11-04; that doesn't tell which version answered.)
 - Tax handling (tax rates are list-only; invoice tax update endpoint).
