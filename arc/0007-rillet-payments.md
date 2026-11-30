@@ -75,7 +75,8 @@ FX (cross-currency) payments.
       balance (seen: 400 `invoice_balance cannot be negative`). Proposal: re-read DealHub's payments before each
       `syncPayment` (one extra call per missing payment)
 - [ ] PRD Story 12: raise `PAYMENT_REMOVED_IN_ERP` / `PAYMENT_CHANGED_IN_ERP` visibly (today a log warning); needs a
-      DealHub endpoint or the error email
+      DealHub endpoint or the error email. Deprioritized (client, 2026-11-30): deleting payments in Rillet is not supported
+      and should not happen; the log warning stays
 - [ ] PRD Story 12: retry a refused payment only when DealHub's balance changed (today: every webhook for that invoice)
 
 ### Phase 2: DealHub → Rillet
@@ -355,3 +356,7 @@ Send to DealHub's developers (maintainer: they will make reasonable changes). R1
   Xero, so it avoids this only because it deletes the refused payment first; two valid payments arriving together cost
   one of them (409 → deleted in Xero). DealHub has no balance endpoint: "DealHub's balance" is Rillet `total` − DealHub's
   payments (assumes equal totals, no credits, every returned payment counts). Wished endpoints listed for DealHub (TODO).
+- 2026-11-30: Client: "We do not support deleted payments in Rillet at this moment, it's not something that should
+  happen." So a deletion after sync is out of scope by policy (Rillet still allows it on an uncleared payment): we keep
+  the log warning and don't build `PAYMENT_REMOVED_IN_ERP`. The per-payment balance fix stays relevant: any refused
+  payment (an overpayment, a currency DealHub rejects) used to make the later ones in the run fail too.
