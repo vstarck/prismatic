@@ -96,3 +96,14 @@ Bills, vendors, journal entries, reports (unless the target doc changes).
 - 2026-11-18: Deployment model changed (maintainer): no marketplace; the customer's instance is already configured and gets new integration versions through the instance's version update. v4 (rillet v7, same five config vars) needs no reconfiguration.
 - 2026-11-19: Invoice Posted loops over the invoice lines (DealHub: "we do it that way"): Loop Over Items (loop v6) → Validate Line → Line Valid (Else: Return Line Error, 400 `MAPPING_INCOMPLETE`) → Build Line; Build Invoice takes the loop's results and checks them against the lines (count, order). No saved state (Xero's flow-level `items` list is shared by concurrent runs). Same Rillet body for the three real fixtures. Design + plan: `docs/superpowers/{specs,plans}/2026-11-19-rillet-line-loop*`. Suite 253 (1 skipped), validate-yaml valid, fresh review: 2 Important fixed. To do: backup export, re-import, mocked runs 3, 4, 6 (6: "Return Line Error" must be the step that ended last).
 - 2026-11-19: Line loop imported into DEV (backup export committed first, identical to v4). Mocked runs (tag 7, `npm run rillet:mocked`): 3 → loop results = 2 Build Line items in order, unwrapped (verified), INV-TEST-7 in Rillet as before (1304.25, tax 103.95); 4 → Return Existing Invoice, no duplicate; 6 → 400 `MAPPING_INCOMPLETE: line 1 … has no amount.`, "Return Line Error" is the last step (the loop step records no later end), nothing created. Open: the bad line through the real router (DealHub FAILURE); export after import, integration v5.
+- 2026-12-01: PRD adversarial review (two reviewers). New Critical: two Invoice Posted runs for a new account can create
+  two Rillet customers (async, no queue; `POST /customers` not idempotent), after which every Find Customer for that
+  account fails ("several"). DealHub's Xero/NetSuite flows have the same race (no export uses FIFO or singleton) but
+  the ERP refuses the duplicate (Xero unique contact names, from Xero's docs; NetSuite unique `externalId`).
+  FIFO on Invoice Posted rejected: DealHub's router posts, sleeps 100 s, reads the execution once; runs measured 6.1 s
+  (existing customer, INV-000005) to 11.5 s (new customer, 2026-11-18), so a queued burst beyond ~15 invoices would be
+  read before running (router crash, no status) or mid-run (wrong status). FIFO can't apply to the synchronous
+  Create Account Rillet (Prismatic: no concurrency control on sync flows). Fix chosen: an Idempotency-Key on customer
+  creation, honoured by Rillet sequentially and concurrently (sandbox, 2026-12-01; 409 to the concurrent duplicate,
+  which the client already retries when keyed). Other findings of the review: summary in the session, to triage.
+

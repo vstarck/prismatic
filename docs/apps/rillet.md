@@ -38,6 +38,10 @@ HTTP component steps or code steps (`fetch` is built in), or build a custom conn
   `POST /invoices/{invoice_id}/payments`**: the same key and body posted twice returned 200 both times with the same
   payment id (`01a23198-8d1a-…`), and the invoice held one new payment. Not tested: the retention window (guide: 24 h),
   the same key with a different body, a concurrent duplicate (guide: 409), and `POST /customers`.
+- **Observed on `POST /customers` (curl, sandbox, 2026-12-01, approved writes):** honoured too. Same key and body twice
+  in a row → 200 both times, same customer id, one customer (`IDEM-TEST-1796134181`). Same key sent **concurrently** →
+  one 200 and one **409** with Spring's default body `{"timestamp","status":409,"error":"Conflict","path"}` (not
+  problem+json), one customer (`IDEM-RACE-1796134195`). Both test customers stay in the sandbox.
 - **Guide vs observed (re-read 2026-12-01, [Getting started](https://docs.api.rillet.com/docs/getting-started.md)):**
   the payment result matches the guide: any POST, response saved for 24 h, a failed create (e.g. a validation error) is
   not saved and can be retried with the same key, a request arriving while the first is still processing gets 409. The
@@ -273,7 +277,7 @@ Source: `integrations/rillet-webhook-capture/`, Capture step results (arc 0007).
   [Invoice payments](#invoice-payments)).
 - ~~Payments: overpayment, wrong-currency or non-cash `account_code` errors~~: all refused, typed (2026-12-01, see [Invoice payments](#invoice-payments)).
 - What `AR_ONLY` does, and whether Rillet supports it.
-- Whether the `Idempotency-Key` header is honoured on `POST /customers` (payments: yes, 2026-12-01), and its retention window.
+- ~~Whether the `Idempotency-Key` header is honoured on `POST /customers`~~: yes, sequential and concurrent (2026-12-01). Still open: its retention window.
 - Approval workflow: does the approved invoice keep its `external_references`? Does `invoice-created` fire on approval?
 - How a payment goes from `UNCLEARED` to cleared (a deleted payment fired `invoice-payment-updated` on 2026-11-23, not on 2026-11-30).
 - ~~Webhook signature key handling~~: Base64-decoded token (2026-11-23, see Webhooks, Observed).
