@@ -259,14 +259,19 @@ test('a refused payment does not change the balance sent for the next one (loop)
 });
 
 test('no log line holds the secret or a signature', async () => {
-  const calls = stubFetch(() => ({ status: 500, body: 'x' }));
-  const logs = [
-    ...(await runLogged(syncPayment, loopItem)).logs,
-    ...(await runLogged(getDealhubPayments, getPaymentsResults).catch(() => ({ logs: [] }))).logs,
-  ];
-  stubFetch(() => ({ status: 200, body: [] }));
+  // Every path that logs: syncPayment refused (DealHub's message is logged), the re-read failing, Get DealHub Payments.
+  const refused = stubFetch(dealhub([], () => ({ status: 500, body: { code: 'E', message: 'boom' } })));
+  const logs = (await runLogged(syncPayment, loopItem)).logs;
+  assert.deepEqual(logs, ['error syncPayment failed for Rillet payment p1: HTTP 500: boom']);
+  assert.ok(syncCall(refused), 'the syncPayment POST was made');
+
+  const failing = stubFetch(() => ({ status: 500, body: 'x' }));
+  logs.push(...(await runLogged(syncPayment, loopItem)).logs);
+  logs.push(...(await runLogged(getDealhubPayments, getPaymentsResults).catch(() => ({ logs: [] }))).logs);
+  const listing = stubFetch(() => ({ status: 200, body: [] }));
   logs.push(...(await runLogged(getDealhubPayments, getPaymentsResults)).logs);
-  const signatures = calls.map((c) => c.headers['X-Prismatic-Signature']);
+
+  const signatures = [...refused, ...failing, ...listing].map((c) => c.headers['X-Prismatic-Signature']);
   for (const line of logs) {
     assert.ok(!line.includes(SECRET), line);
     for (const s of signatures) assert.ok(!line.includes(s), line);
