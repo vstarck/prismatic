@@ -1,0 +1,62 @@
+---
+id: 0008
+title: Rillet account sync ⇄ DealHub
+status: active
+started: 2026-12-01
+finished:
+depends_on: [0005]
+---
+
+# 0008. Rillet account sync ⇄ DealHub
+
+Client request (2026-12-01, maintainer's notes), to work on "while we solve the backend things": a new flow "Account
+Sync". Accounts are still created only from Invoice Posted (arc 0005); after that, changes to the account sync between
+the systems. Bidirectional, Rillet → DealHub first. On conflict, DealHub is the source of truth.
+
+## Goal
+A change to a synced account in either system shows up in the other, once, without echoing back; when both changed,
+DealHub's version wins.
+
+## Out of scope
+Creating accounts outside Invoice Posted; deleting or merging accounts; parent/child hierarchies (TARGET Q17);
+contacts beyond the billing contact already mapped by Build Customer.
+
+## Exit criteria
+- [ ] Rillet → DealHub: a field changed on a synced Rillet customer appears on the DealHub account (end-to-end, DEV)
+- [ ] DealHub → Rillet: a field changed on the DealHub account appears on the Rillet customer, other fields kept
+- [ ] A change synced one way does not come back the other way (no echo)
+- [ ] A conflicting change resolves to DealHub's value
+- [ ] Field mapping and rules tested (`npm test`), build sheet and importable YAML committed
+
+## Tasks
+
+### Phase 0: what we can settle without DealHub
+- [ ] Field list: which fields change on each side and map both ways (name, emails, billing address, tax ids?),
+      from Build Customer's mapping and Rillet's customer schema (`docs/apps/rillet.md`)
+- [ ] Rillet `customer-updated` webhook: a real delivery (envelope, `id` = customer id?) and what fires it (UI edit,
+      API `PUT`, metadata `PATCH`); whether our own `PUT` fires it (echo). Sandbox writes: approval per action
+- [ ] Rillet customer update: `PUT /customers/{id}` is a full replace (omitted fields are wiped): component action
+      "Update Customer Fields" (read, merge, write), already in the component README as to do
+- [ ] Echo and conflict rule: how a change we wrote is recognised when it comes back, and what "DealHub wins" means
+      without timestamps on both sides (design)
+
+### Blocked on DealHub
+- [ ] Rillet → DealHub needs a DealHub endpoint to update an account from the ERP: none known (`dealhub-billy` has only
+      the ACCOUNT callback and an old `GET /account`)
+- [ ] DealHub → Rillet needs the account update event: how it reaches Prismatic (router `EventType`, payload), TARGET Q15
+
+### Phase 1: Rillet → DealHub
+- [ ] Flow, steps, tests, YAML; mocked runs; end-to-end with DealHub
+
+### Phase 2: DealHub → Rillet
+- [ ] Flow, steps, tests, YAML; mocked runs; end-to-end with DealHub
+
+## Open questions
+- Which DealHub account fields may the ERP change (DealHub is the source of truth: maybe none, only the ERP ids)?
+- Does a Rillet `customer-updated` carry what changed, or only the id (then: re-read and compare with DealHub)?
+
+## Log
+- 2026-12-01: Arc opened (maintainer, after the client's notes). Findings so far: no DealHub integration has an
+  account-update flow (NetSuite, Xero, Sage only create); NetSuite's account flow is a directly callable webhook, caller
+  unknown (TARGET Q15). Rillet fires `customer-created/updated/deleted`; our Rillet Webhook ignores them today. The
+  priority direction (Rillet → DealHub) also needs a DealHub endpoint, so "while the backend is solved" covers Phase 0.
