@@ -17,7 +17,7 @@ The DealHub Subskribe → Rillet integration. Arc 0005. What and why: `TARGET.md
 **Import:** `rillet.yml` is generated from this page and `steps/` by `node integrations/rillet/build-yaml.mjs --write`
 (never edit it by hand; `npm test` fails when it is stale). `prism integrations validate-yaml` passes on it (DEV,
 2026-11-17). Import it in the UI (YAML importer, as a **new** integration) or with `prism integrations import --path`.
-It pins `rillet` v7, `dealhub-billy` v5, the latest public components (code 11, webhook-triggers 9, cross-flow 4, branch 7, stop-execution 5) and the org's scoped Billy connection (id copied from the Xero export), so it
+It pins `rillet` v17, `dealhub-billy` v5, the latest public components (code 11, webhook-triggers 9, cross-flow 4, branch 7, stop-execution 5) and the org's scoped Billy connection (id copied from the Xero export), so it
 imports into DealHub DEV only.
 
 **Build sheet:** the tables below are what `rillet.yml` contains, and the manual fallback. Code steps: the file from `steps/`
@@ -48,7 +48,7 @@ Webhook trigger, **Response type: Synchronous** (Invoice Posted reads its result
 | 3 | Find Customer | rillet → Find Customer by External Reference | `connection` = cv Rillet Connection · `externalReferenceType` = cv External Reference Type · `externalReferenceId` = ref `getAccountInput.results.accountId` |
 | 4 | Customer Exists | branch → If Condition is Met | branch "Yes": `isTrue(ref findCustomer.results.found)`; else branch "Else" |
 | 4.Else.1 | Build Customer | code | `steps/build-customer.cjs` |
-| 4.Else.2 | Create Customer | rillet → Create Customer | `connection` = cv Rillet Connection · `customer` = ref `buildCustomer.results` |
+| 4.Else.2 | Create Customer | rillet → Create Customer | `connection` = cv Rillet Connection · `customer` = ref `buildCustomer.results` · `idempotencyKey` = ref `getAccountInput.results.idempotencyKey` (`dealhub:account:<accountId>`; rillet v17): two Invoice Posted runs for a new account at once get one customer (Rillet answers the second 409, the client retries) |
 | 5 | Build Account Response | code | `steps/build-account-response.cjs` |
 | 6 | Has Customer | branch → If Condition is Met | branch "Yes": `isTrue(ref buildAccountResponse.results.found)`; else branch "Else" |
 | 6.Else.1 | Return Customer Error | stop-execution → Stop Execution | `statusCode` `404` · `jsonBody` = ref `buildAccountResponse.results.response` (`{ error }`): early return |

@@ -112,7 +112,7 @@ flows:
           component: &a3
             isPublic: false
             key: rillet
-            version: 14
+            version: 17
           key: findCustomerByExternalReference
         description: ""
         inputs:
@@ -692,6 +692,7 @@ flows:
             value: |
               // Two callers: Invoice Posted through Invoke Flow ({ id, encodedId, account, billingContact, shippingContact,
               // customerExternalId }), or a direct call in NetSuite Subskribe's account-flow shape (the same keys without id).
+              // idempotencyKey: two runs creating the same account at once get one Rillet customer.
               module.exports = async ({ logger, configVars }, stepResults) => {
                 const data = stepResults.createAccountRilletTrigger.results.body.data;
                 assert(data && typeof data === "object", "MAPPING_INCOMPLETE: the request has no body.");
@@ -702,6 +703,7 @@ flows:
                 return {
                   data: {
                     accountId: account.id,
+                    idempotencyKey: `dealhub:account:${account.id}`,
                     name: String(account.name || "").trim(),
                     customerExternalId: data.customerExternalId || null,
                     billingContact: data.billingContact || null,
@@ -820,6 +822,9 @@ flows:
                   customer:
                     type: reference
                     value: buildCustomer.results
+                  idempotencyKey:
+                    type: reference
+                    value: getAccountInput.results.idempotencyKey
                 name: Create Customer
         description: ""
         inputs:

@@ -27,6 +27,7 @@ test('getAccountInput reads the invoke shape', async () => {
   assert.equal(input.name, 'Acme Test Inc.');
   assert.equal(input.customerExternalId, 'TENANT-0001');
   assert.equal(input.billingContact.email, 'billing@example.com');
+  assert.equal(input.idempotencyKey, 'dealhub:account:ACCT-0001');
 });
 
 // NetSuite Subskribe's account flow is also reached directly: no `id`, plus `entity` (docs/apps/dealhub-billy.md).

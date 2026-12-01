@@ -76,7 +76,7 @@ test('steps use the latest public component versions', () => {
     'webhook-triggers': 9,
     code: 11,
     'cross-flow': 4,
-    rillet: 14,
+    rillet: 17,
     branch: 7,
     'stop-execution': 5,
     'dealhub-billy': 5,
@@ -163,6 +163,14 @@ test('no Invoice Posted stop step has "account" in its name', () => {
 });
 
 // Create Invoice (rillet v7) turns the key into a UUID v8: no second proposal for a held invoice (TARGET §4).
+// Two invoices for a new account at once must not create two customers (arc 0005, 2026-12-01).
+test('Create Customer uses the key named after the DealHub account', () => {
+  assert.deepEqual(find('Create Account Rillet', 'Create Customer').inputs.idempotencyKey, {
+    type: 'reference',
+    value: 'getAccountInput.results.idempotencyKey',
+  });
+});
+
 test('Create Invoice uses the key named after the DealHub invoice', () => {
   assert.deepEqual(find('Invoice Posted', 'Create Invoice').inputs.idempotencyKey, {
     type: 'reference',
@@ -247,10 +255,10 @@ test('Update Invoice Payments: async; Is Ours Else = Return Skipped; loop body =
   }
 });
 
-test('every rillet step pins version 14', () => {
+test('every rillet step pins version 17', () => {
   const rillet = doc.flows.flatMap((f) => allSteps(f.steps)).filter((s) => s.action.component.key === 'rillet');
   assert.equal(rillet.length, 8); // 5 in the invoice and account flows, the trigger, Get Invoice, List Invoice Payments
-  for (const s of rillet) assert.equal(s.action.component.version, 14, s.name);
+  for (const s of rillet) assert.equal(s.action.component.version, 17, s.name);
 });
 
 test('no stop step in the new flows has "account" in its name', () => {

@@ -24,7 +24,7 @@ const C = {
   branch: { isPublic: true, key: 'branch', version: 7 },
   crossFlow: { isPublic: true, key: 'cross-flow', version: 4 },
   stop: { isPublic: true, key: 'stop-execution', version: 5 },
-  rillet: { isPublic: false, key: 'rillet', version: 14 },
+  rillet: { isPublic: false, key: 'rillet', version: 17 },
   billy: { isPublic: false, key: 'dealhub-billy', version: 5 },
   loop: { isPublic: true, key: 'loop', version: 6 },
 };
@@ -133,7 +133,11 @@ const createAccount = flow('Create Account Rillet', 'Finds or creates the Rillet
   }),
   ifTrue('Customer Exists', 'findCustomer.results.found', [], [
     code('Build Customer', 'build-customer.cjs'),
-    step(C.rillet, 'createCustomer', 'Create Customer', { connection: cv('Rillet Connection'), customer: ref('buildCustomer.results') }),
+    step(C.rillet, 'createCustomer', 'Create Customer', {
+      connection: cv('Rillet Connection'),
+      customer: ref('buildCustomer.results'),
+      idempotencyKey: ref('getAccountInput.results.idempotencyKey'), // rillet v17: one customer for concurrent creates
+    }),
   ]),
   code('Build Account Response', 'build-account-response.cjs'),
   ifTrue('Has Customer', 'buildAccountResponse.results.found', [], [respond('Return Customer Error', 'buildAccountResponse.results.response', '404')]),
