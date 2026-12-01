@@ -1,0 +1,44 @@
+{
+  "connection": { "key": "rilletApiKey", "values": { "environment": "sandbox" } },
+  "cases": [
+    {
+      "name": "found",
+      "expect": "success",
+      "inputs": { "customerId": "0199e21a-14c2-7abc-9d3e-223344556677" },
+      "http": [
+        {
+          "method": "GET",
+          "url": "https://sandbox.api.rillet.com/customers/0199e21a-14c2-7abc-9d3e-223344556677",
+          "status": 200,
+          "body": { "id": "0199e21a-14c2-7abc-9d3e-223344556677", "name": "{{PII}}", "emails": [{ "email": "{{PII}}@example.test", "type": "MAIN_SENDER" }] }
+        }
+      ]
+    },
+    {
+      "name": "not found",
+      "expect": "success",
+      "inputs": { "customerId": "0199e21a-14c2-7abc-9d3e-223344556677" },
+      "http": [
+        {
+          "method": "GET",
+          "url": "https://sandbox.api.rillet.com/customers/0199e21a-14c2-7abc-9d3e-223344556677",
+          "status": 404,
+          "body": { "title": "Not Found", "detail": "No customer for {{PII}}" }
+        }
+      ]
+    },
+    {
+      "name": "api error echoes the request",
+      "expect": "error",
+      "inputs": { "customerId": "0199e21a-14c2-7abc-9d3e-223344556677" },
+      "http": [
+        {
+          "method": "GET",
+          "url": "https://sandbox.api.rillet.com/customers/0199e21a-14c2-7abc-9d3e-223344556677",
+          "status": 422,
+          "body": { "detail": "Unprocessable customer for {{PII}}" }
+        }
+      ]
+    }
+  ]
+}

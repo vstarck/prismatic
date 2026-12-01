@@ -40,6 +40,9 @@ contacts beyond the billing contact already mapped by Build Customer.
 - [ ] Echo and conflict rule: how a change we wrote is recognised when it comes back, and what "DealHub wins" means
       without timestamps on both sides (design)
 
+- [x] Component: Get Customer (`GET /customers/{id}` → `{ found, customer }`, 404 → `found: false`), the Rillet → DealHub
+      flow's first read. Built 2026-12-01 (DealHub repo), not published yet (rillet v18)
+
 ### Blocked on DealHub
 - [ ] Rillet → DealHub needs a DealHub endpoint to update an account from the ERP: none known (`dealhub-billy` has only
       the ACCOUNT callback and an old `GET /account`)
@@ -60,3 +63,7 @@ contacts beyond the billing contact already mapped by Build Customer.
   account-update flow (NetSuite, Xero, Sage only create); NetSuite's account flow is a directly callable webhook, caller
   unknown (TARGET Q15). Rillet fires `customer-created/updated/deleted`; our Rillet Webhook ignores them today. The
   priority direction (Rillet → DealHub) also needs a DealHub endpoint, so "while the backend is solved" covers Phase 0.
+- 2026-12-01: Scaffolding first, one field (the customer name), Rillet → DealHub: Rillet Webhook gains a CUSTOMER/UPDATED
+  branch that invokes a new async FIFO flow "Account Sync" (Get Customer → ours? → DealHub read and write as stubs until
+  DealHub has endpoints). Started with the component: Get Customer, test-first (10 tests), builder surface and probe.
+
