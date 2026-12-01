@@ -124,7 +124,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 17
+            version: 18
           key: findCustomerByExternalReference
         description: ''
         inputs:
@@ -258,7 +258,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 17
+            version: 18
           key: findInvoiceByExternalReference
         description: ''
         inputs:
@@ -656,7 +656,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 17
+                    version: 18
                   key: createInvoice
                 description: ''
                 inputs:
@@ -876,7 +876,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 17
+            version: 18
           key: findCustomerByExternalReference
         description: ''
         inputs:
@@ -994,7 +994,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 17
+                    version: 18
                   key: createCustomer
                 description: ''
                 inputs:
@@ -1295,7 +1295,7 @@ flows:
         name: Return Callback Response
   - description: >-
       Rillet webhook for this instance: verified by the trigger; payment updates
-      go to Update Invoice Payments.
+      go to Update Invoice Payments, customer updates to Account Sync.
     endpointSecurityType: customer_optional
     isAgentFlow: false
     isSynchronous: false
@@ -1305,7 +1305,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 17
+            version: 18
           key: rilletWebhook
         description: ''
         inputs:
@@ -1328,16 +1328,27 @@ flows:
               // The trigger has already verified the signature and passes on
               only { entity, event, eventId, timestamp, id }.
 
+              // route picks the work flow ("Route Event"); id is the invoice of
+              a payment update, the customer of a customer update.
+
+              const ROUTES = {
+                "INVOICE/PAYMENT_UPDATED": { route: "payments", input: (id) => ({ invoiceId: id }) },
+                "CUSTOMER/UPDATED": { route: "account", input: (id) => ({ customerId: id }) },
+              };
+
+
               module.exports = async ({ logger }, stepResults) => {
                 const { entity, event, eventId, id } = stepResults.rilletWebhookTrigger.results.body.data;
+                const name = `${entity}/${event}`;
+                const handled = ROUTES[name];
 
-                if (entity !== "INVOICE" || event !== "PAYMENT_UPDATED") {
-                  logger.info(`Ignored Rillet event ${entity}/${event} (${eventId})`);
-                  return { data: { shouldContinue: false, reason: "event_not_handled", flowInput: null } };
+                if (!handled) {
+                  logger.info(`Ignored Rillet event ${name} (${eventId})`);
+                  return { data: { route: null, reason: "event_not_handled", flowInput: null } };
                 }
-                if (!id) throw new Error(`PAYMENT_UPDATED without an invoice id (event ${eventId})`);
+                if (!id) throw new Error(`${name} without an id (event ${eventId})`);
 
-                return { data: { shouldContinue: true, reason: null, flowInput: { invoiceId: id } } };
+                return { data: { route: handled.route, reason: null, flowInput: handled.input(id) } };
               };
         name: Get Event
       - action:
@@ -1347,7 +1358,7 @@ flows:
             version: 7
           key: branchOnExpression
         branches:
-          - name: 'Yes'
+          - name: Payments
             steps:
               - action:
                   component:
@@ -1364,6 +1375,23 @@ flows:
                     type: value
                     value: Update Invoice Payments
                 name: Update Payments
+          - name: Account
+            steps:
+              - action:
+                  component:
+                    isPublic: true
+                    key: cross-flow
+                    version: 4
+                  key: invokeFlow
+                description: ''
+                inputs:
+                  data:
+                    type: reference
+                    value: getEvent.results.flowInput
+                  flowName:
+                    type: value
+                    value: Account Sync
+                name: Invoke Account Sync
           - name: Else
             steps: []
         description: ''
@@ -1371,15 +1399,29 @@ flows:
           conditions:
             type: complex
             value:
-              - name: 'Yes'
+              - name: Payments
                 type: complex
                 value:
                   - and
-                  - - isTrue
+                  - - equal
                     - name: ''
                       type: reference
-                      value: getEvent.results.shouldContinue
-        name: Payments Changed
+                      value: getEvent.results.route
+                    - name: ''
+                      type: value
+                      value: payments
+              - name: Account
+                type: complex
+                value:
+                  - and
+                  - - equal
+                    - name: ''
+                      type: reference
+                      value: getEvent.results.route
+                    - name: ''
+                      type: value
+                      value: account
+        name: Route Event
   - description: >-
       Re-reads one Rillet invoice and its payments, and syncs to DealHub the
       payments it lacks. Invoked by Rillet Webhook; also callable for a manual
@@ -1508,7 +1550,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 17
+            version: 18
           key: getInvoice
         description: ''
         inputs:
@@ -1605,7 +1647,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 17
+            version: 18
           key: listInvoicePayments
         description: ''
         inputs:
@@ -1951,6 +1993,219 @@ flows:
             type: value
             value: '200'
         name: Return Payments Response
+  - description: >-
+      Re-reads one Rillet customer and, when it carries a DealHub account id,
+      syncs its name to that account (stub: logged, not sent). Invoked by Rillet
+      Webhook.
+    endpointSecurityType: customer_optional
+    isAgentFlow: false
+    isSynchronous: false
+    name: Account Sync
+    queueConfig:
+      singletonExecutions: false
+      usesFifoQueue: true
+    steps:
+      - action:
+          component:
+            isPublic: true
+            key: webhook-triggers
+            version: 9
+          key: webhook
+        description: ''
+        inputs:
+          body:
+            type: value
+            value: ''
+          contentType:
+            type: value
+            value: ''
+          headers:
+            type: complex
+            value: []
+          statusCode:
+            type: value
+            value: ''
+        isTrigger: true
+        name: Account Sync Trigger
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 11
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: >
+              // Takes exactly { customerId } (from Rillet Webhook, or a manual
+              call): everything else is re-read from Rillet.
+
+              module.exports = async (_context, stepResults) => {
+                const data = stepResults.accountSyncTrigger.results.body.data;
+                const isPlainObject = data !== null && typeof data === "object" && !Array.isArray(data);
+                const customerId = isPlainObject && typeof data.customerId === "string" ? data.customerId.trim() : "";
+                if (!customerId || Object.keys(data).length !== 1) throw new Error("Account Sync expects { customerId }");
+
+                return { data: { customerId } };
+              };
+        name: Get Input
+      - action:
+          component:
+            isPublic: false
+            key: rillet
+            version: 18
+          key: getCustomer
+        description: ''
+        inputs:
+          connection:
+            type: configVar
+            value: Rillet Connection
+          customerId:
+            type: reference
+            value: getInput.results.customerId
+        name: Get Customer
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 11
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: >
+              // A customer is ours when it carries a reference of the "External
+              Reference Type" (Invoice Posted sets it to the
+
+              // DealHub account id). Rillet may change the type's case
+              (Customer_Custom), so it is matched ignoring case.
+
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                const customerId = stepResults.getInput.results.customerId;
+                const { found, customer } = stepResults.getCustomer.results;
+
+                // A signed Rillet event named this customer, so not finding it means the connection is on another org or environment.
+                if (!found || !customer) {
+                  throw new Error(
+                    `Rillet customer ${customerId} not found: ` +
+                      "the Rillet Connection may point at another Rillet org or environment than the webhook",
+                  );
+                }
+
+                const type = configVars["External Reference Type"]?.trim() ?? "";
+                if (!type) throw new Error('Config var "External Reference Type" is empty');
+
+                const isOurs = (r) => r?.id && r.type?.toLowerCase() === type.toLowerCase();
+                const ours = (customer.external_references ?? []).filter(isOurs);
+                if (!ours.length) {
+                  logger.info(`Rillet customer ${customerId} has no ${type} reference: not a DealHub account. Skipping.`);
+                  return { data: { shouldContinue: false, reason: "customer_not_ours", customerId, accountId: null, name: null } };
+                }
+                const accountId = ours[0].id;
+                if (ours.length > 1) {
+                  logger.warn(`Rillet customer ${customerId} has ${ours.length} ${type} references: using ${accountId}`);
+                }
+
+                return { data: { shouldContinue: true, reason: null, customerId, accountId, name: customer.name ?? null } };
+              };
+        name: Check Customer
+      - action:
+          component:
+            isPublic: true
+            key: branch
+            version: 7
+          key: branchOnExpression
+        branches:
+          - name: 'Yes'
+            steps: []
+          - name: Else
+            steps:
+              - action:
+                  component:
+                    isPublic: true
+                    key: stop-execution
+                    version: 5
+                  key: stopExecution
+                description: ''
+                inputs:
+                  contentType:
+                    type: value
+                    value: application/json
+                  headers:
+                    type: complex
+                    value: []
+                  jsonBody:
+                    type: reference
+                    value: checkCustomer.results
+                  statusCode:
+                    type: value
+                    value: '200'
+                name: Return Skipped
+        description: ''
+        inputs:
+          conditions:
+            type: complex
+            value:
+              - name: 'Yes'
+                type: complex
+                value:
+                  - and
+                  - - isTrue
+                    - name: ''
+                      type: reference
+                      value: checkCustomer.results.shouldContinue
+        name: Is Ours
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 11
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: >
+              // Stub until DealHub has an endpoint to read and update an
+              account (arc 0008): logs the update it would send.
+
+              module.exports = async ({ logger }, stepResults) => {
+                const { customerId, accountId, name } = stepResults.checkCustomer.results;
+                const result = { id: accountId, tranId: customerId, sent: false };
+
+                const newName = String(name ?? "").trim();
+                if (!newName) {
+                  logger.warn(`Rillet customer ${customerId} has no name: nothing to set on DealHub account ${accountId}`);
+                  return { data: { ...result, reason: "no_name" } };
+                }
+
+                logger.info(`DealHub account ${accountId}: would set name to "${newName}" (no DealHub endpoint yet)`);
+                return { data: { ...result, reason: "no_dealhub_endpoint" } };
+              };
+        name: Sync Account Name
+      - action:
+          component:
+            isPublic: true
+            key: stop-execution
+            version: 5
+          key: stopExecution
+        description: ''
+        inputs:
+          contentType:
+            type: value
+            value: application/json
+          headers:
+            type: complex
+            value: []
+          jsonBody:
+            type: reference
+            value: syncAccountName.results
+          statusCode:
+            type: value
+            value: '200'
+        name: Return Sync Response
 labels:
   - revhub
 name: Rillet
@@ -1959,7 +2214,7 @@ requiredConfigVars:
       component:
         isPublic: false
         key: rillet
-        version: 17
+        version: 18
       key: rilletApiKey
     dataType: connection
     inputs:
