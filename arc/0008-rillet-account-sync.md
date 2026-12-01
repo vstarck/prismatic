@@ -32,7 +32,8 @@ contacts beyond the billing contact already mapped by Build Customer.
 
 ### Phase 0: what we can settle without DealHub
 - [ ] Field list: which fields change on each side and map both ways (name, emails, billing address, tax ids?),
-      from Build Customer's mapping and Rillet's customer schema (`docs/apps/rillet.md`)
+      from Build Customer's mapping and Rillet's customer schema (`docs/apps/rillet.md`). Rillet has two names: `name`
+      and `name_on_invoice` (a UI rename changed only `name`, 2026-12-01): decide which maps to the DealHub account name
 - [ ] Rillet `customer-updated` webhook: a real delivery (envelope, `id` = customer id?) and what fires it (UI edit,
       API `PUT`, metadata `PATCH`); whether our own `PUT` fires it (echo). Sandbox writes: approval per action.
       Partly done 2026-12-01: UI edit → `CUSTOMER` / `UPDATED`, `id` = customer id, no fields, ~0.4 s; needs
@@ -81,4 +82,8 @@ contacts beyond the billing contact already mapped by Build Customer.
 - 2026-12-01: Scaffolding released to DEV: backup `94f7d00` (== v14 source), replace-import (re-export == rillet.yml;
   test URLs of the 5 existing flows unchanged, Account Sync added), integration v15 published from `94f7d00`. Next: instance
   update, a customer rename in Rillet, check the Account Sync log.
+- 2026-12-01: Scaffolding verified on the DEV instance (v15): the maintainer renamed customer `01a1ef4f-…` in Rillet;
+  Rillet Webhook routed it (Route Event → Account → Invoke Account Sync), Account Sync resolved DealHub account
+  `jBFbifx9eom7jthu` and the stub returned `no_dealhub_endpoint` for the new name. Edit → run end ≈ 9 s (delivery 1.4 s;
+  ~4 s in Prismatic's FIFO queue with nothing ahead). Rillet's `name_on_invoice` kept the old name.
 
