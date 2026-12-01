@@ -84,11 +84,12 @@ FX (cross-currency) payments.
 - [x] Component: Create Invoice Payment (`POST /invoices/{id}/payments`). Built 2026-11-26 (DealHub `b9e043c`, live test
       `ba9c53c`; design `docs/superpowers/specs/2026-11-26-rillet-create-invoice-payment-design.md`). Published as `rillet` v14 to DEV
       (v13 shipped without it: missing from the builder surface); live-tested 2026-11-27
-- [ ] Component: Create Invoice Payment takes an Idempotency Key (sent as the `Idempotency-Key` header, honoured by
+- [x] Component: Create Invoice Payment takes an Idempotency Key (sent as the `Idempotency-Key` header, honoured by
       Rillet: 2026-12-01), e.g. a UUID from the DealHub payment id, so a retried Payment Sync creates no second payment
       Built 2026-12-01 (DealHub `60b66c9`, `c8d7c56`, `19686a3`; design
       `docs/superpowers/specs/2026-12-01-rillet-payment-idempotency-key-design.md`): input + header, the client retries a
-      keyed POST on 5xx, dropped connection and 409 (not on timeout). Reviewed; not pushed or published yet (rillet v15)
+      keyed POST on 5xx, dropped connection and 409 (not on timeout). Published as `rillet` v15 to DEV (2026-12-01);
+      live write test passed (same key twice → one payment)
 - [ ] Flow, steps, tests, YAML; mocked runs; end-to-end with DealHub
 
 ## Findings (2026-11-19)
@@ -381,3 +382,6 @@ Send to DealHub's developers (maintainer: they will make reasonable changes). R1
 - 2026-12-01: Create Invoice Payment: optional Idempotency Key built (DealHub `60b66c9`..`19686a3`), final review clean
   (2 minors deferred: retry tests don't assert the key is re-sent; live test header needs 2.00 due). Next: push, v15
   publish (approval), optional live write test.
+- 2026-12-01: Pushed (maintainer), `rillet` v15 published to DEV from `19686a3` (approved; surface: + createInvoicePayment
+  input idempotencyKey). Live write tests on INV-TEST-1 passed: 2 payments created (one per test, the keyed repeat
+  made none), both deleted (204); invoice back to 1203.25 due.
