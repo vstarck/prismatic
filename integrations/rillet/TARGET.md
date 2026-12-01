@@ -34,7 +34,7 @@ Draft acceptance criteria:
 ## 3. Scope: entity matrix (draft = NetSuite parity, plus Rillet questions)
 | Entity | Direction | Trigger | Operations | Source of truth | Priority | NetSuite baseline flow |
 |---|---|---|---|---|---|---|
-| Customer | DealHub → Rillet | DealHub event (customer account) | create (+ update? `DECISION NEEDED`) | DealHub | P0 | `Create Customer Account NS` |
+| Customer | DealHub → Rillet | DealHub event (customer account) | create from Invoice Posted; later changes sync both ways, Rillet → DealHub first; DealHub wins a conflict (client, 2026-12-01: "Account Sync") | DealHub | P0 | `Create Customer Account NS` |
 | Invoice (+ lines) | DealHub → Rillet | DealHub event `Invoice Created` | create; upsert customer first | DealHub | P0 | `Invoice Created` |
 | Invoice cancellation | DealHub → Rillet | DealHub event `Invoice Cancelled` | credit memo + apply (NetSuite way) **or** delete/void in Rillet | DealHub | P0 | `Invoice Cancelled` |
 | Sync status | Rillet → DealHub (callback) | end of each flow | SUCCESS/FAILURE + ids | — | P0 | `Dealhub Callback` |
