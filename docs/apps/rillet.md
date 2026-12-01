@@ -41,7 +41,7 @@ HTTP component steps or code steps (`fetch` is built in), or build a custom conn
 - **Guide vs observed (re-read 2026-12-01, [Getting started](https://docs.api.rillet.com/docs/getting-started.md)):**
   the payment result matches the guide: any POST, response saved for 24 h, a failed create (e.g. a validation error) is
   not saved and can be retried with the same key, a request arriving while the first is still processing gets 409. The
-  published spec changed since our copy (2026-11-02; now sha256 `05c172f7…`, still `v4.0`): it defines an
+  published spec changed since 2026-11-02 (refreshed 2026-12-01, `rillet/README.md`): it defines an
   `Idempotency-Key` header parameter on some newer endpoints (contracts, adjustments, prepaid expenses, subsidiaries;
   there the same key with a different body or path → 409), but still not on `POST /invoices/{invoice_id}/payments`.
   So payments rely on the guide's general rule, confirmed by the test, not on the spec.
