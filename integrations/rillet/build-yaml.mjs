@@ -114,7 +114,7 @@ const invoicePosted = flow('Invoice Posted', 'Subskribe Generic Router event: re
     code('Build Invoice', 'build-invoice.cjs'),
     step(C.rillet, 'createInvoice', 'Create Invoice', {
       connection: cv('Rillet Connection'),
-      idempotencyKey: ref('getInvoicePayload.results.idempotencyKey'), // rillet v7 sends it as a UUID v8 (TARGET §4)
+      idempotencyKey: ref('getInvoicePayload.results.idempotencyKey'), // sent as its UUID v8 (TARGET §4)
       invoice: ref('buildInvoice.results'),
     }),
   ]),
@@ -136,7 +136,7 @@ const createAccount = flow('Create Account Rillet', 'Finds or creates the Rillet
     step(C.rillet, 'createCustomer', 'Create Customer', {
       connection: cv('Rillet Connection'),
       customer: ref('buildCustomer.results'),
-      idempotencyKey: ref('getAccountInput.results.idempotencyKey'), // rillet v17: one customer for concurrent creates
+      idempotencyKey: ref('getAccountInput.results.idempotencyKey'), // one customer for concurrent creates
     }),
   ]),
   code('Build Account Response', 'build-account-response.cjs'),

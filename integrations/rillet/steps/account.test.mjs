@@ -36,6 +36,7 @@ test('getAccountInput reads the direct shape', async () => {
   const input = await run(getAccountInput, trigger({ ...direct, entity: { entityId: 'ENT-0001' } }));
   assert.equal(input.accountId, 'ACCT-0001');
   assert.equal(input.customerExternalId, 'TENANT-0001');
+  assert.equal(input.idempotencyKey, 'dealhub:account:ACCT-0001');
 });
 
 test('getAccountInput fails without an account id', async () => {
