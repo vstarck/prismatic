@@ -41,17 +41,23 @@ module.exports = async ({ logger }, stepResults) => {
       Number.isFinite(d.amount) &&
       Number(p.amount.amount) !== d.amount
     ) {
-      logger.warn(`Rillet payment ${p.id} is ${p.amount.amount} ${p.amount.currency} in Rillet but ${d.amount} in DealHub`);
+      const inRillet = `${p.amount.amount} ${p.amount.currency}`;
+      logger.warn(`Rillet payment ${p.id} is ${inRillet} in Rillet but ${d.amount} in DealHub`);
     }
   }
 
-  // Oldest first. Sync Payment re-reads DealHub's balance before each one (a refused payment must not shift the next).
+  // Oldest first. Sync Payment computes each balance from the invoice total: a malformed total fails the run early,
+  // and only when something is to be synced.
   const missing = rilletPayments
     .filter((p) => SYNCED_STATUSES.includes(p.status) && !syncedIds.has(p.id))
     .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
-  // Sync Payment computes the balance from it: fail early, and only when something is to be synced.
   if (missing.length && !DECIMAL.test(total)) throw new Error(`Rillet invoice ${invoiceId} has a malformed total`);
-  const missingPayments = missing.map((p) => ({ id: p.id, date: p.date, amount: p.amount.amount, currency: p.amount.currency }));
+  const missingPayments = missing.map((p) => ({
+    id: p.id,
+    date: p.date,
+    amount: p.amount.amount,
+    currency: p.amount.currency,
+  }));
 
   logger.info(`Found ${missingPayments.length} Rillet payment(s) missing in DealHub for invoice ${invoiceId}`);
   return { data: { missingPayments } };

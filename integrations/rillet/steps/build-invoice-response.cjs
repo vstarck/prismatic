@@ -3,18 +3,18 @@
 // FAILURE.
 module.exports = async ({ logger, configVars }, stepResults) => {
   const number = stepResults.getInvoicePayload.results.invoice.invoiceNumber;
-  const found = stepResults.findInvoice.results;
-  const created = stepResults.createInvoice && stepResults.createInvoice.results;
+  const lookup = stepResults.findInvoice.results;
+  const wasFound = lookup?.found === true;
+  const created = stepResults.createInvoice?.results;
 
-  if (!(found && found.found) && created && created.held) {
+  if (!wasFound && created?.held) {
     const error = `INVOICE_PENDING_APPROVAL_IN_ERP: invoice ${number} waits for approval in Rillet.`;
     return { data: { held: true, response: { error } } };
   }
-  const invoice = found && found.found ? found.invoice : created && created.invoice;
-  const id = invoice && invoice.id;
+  const id = (wasFound ? lookup.invoice : created?.invoice)?.id;
   assert(id, `INVOICE_CREATE_FAILED: no Rillet invoice for invoice ${number}.`);
 
-  logger.info(`Invoice ${number}: ${found && found.found ? "found" : "created"} in Rillet (${id})`);
+  logger.info(`Invoice ${number}: ${wasFound ? "found" : "created"} in Rillet (${id})`);
   return { data: { held: false, response: { id, tranId: number } } };
 };
 

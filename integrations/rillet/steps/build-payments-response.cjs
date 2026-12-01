@@ -3,10 +3,9 @@
 module.exports = async ({ logger }, stepResults) => {
   const invoiceId = stepResults.getInput.results.invoiceId;
   const invoiceNumber = stepResults.checkInvoice.results.invoiceNumber;
-  const loopResults = stepResults.loopOverItems?.results;
-  const results = Array.isArray(loopResults) ? loopResults : [];
+  const results = stepResults.loopOverItems?.results ?? []; // no loop results when nothing was missing
 
-  const failedIds = results.filter((r) => r?.shouldContinue !== true).map((r) => r?.paymentId ?? "?");
+  const failedIds = results.filter((r) => !r.shouldContinue).map((r) => r.paymentId);
   if (failedIds.length) throw new Error(`syncPayment failed for Rillet payment(s): ${failedIds.join(", ")}`);
 
   logger.info(`Synced ${results.length} Rillet payment(s) to DealHub for invoice ${invoiceId}`);

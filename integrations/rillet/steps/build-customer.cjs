@@ -4,8 +4,7 @@ module.exports = async ({ logger, configVars }, stepResults) => {
   const input = stepResults.getAccountInput.results;
   assert(input.name, `MAPPING_INCOMPLETE: account ${input.accountId} has no name. Rillet requires one.`);
 
-  const referenceType = String(configVars["External Reference Type"] || "").trim();
-  assert(referenceType, 'MAPPING_INCOMPLETE: config var "External Reference Type" is empty.');
+  const referenceType = configVar(configVars, "External Reference Type");
 
   const body = {
     name: input.name,
@@ -17,7 +16,7 @@ module.exports = async ({ logger, configVars }, stepResults) => {
   const billing = toAddress(input.billingContact, "billing", logger);
   if (billing) body.billing_addresses = [billing];
 
-  const email = clean(input.billingContact && input.billingContact.email);
+  const email = clean(input.billingContact?.email);
   if (email) body.emails = [{ email, type: "MAIN_SENDER" }];
 
   return { data: body };
@@ -26,7 +25,7 @@ module.exports = async ({ logger, configVars }, stepResults) => {
 // Subskribe contact address → Rillet Address. Rillet requires line1, city, zip_code and a two-letter country
 // (US: also a state). An incomplete address is left out (logged), rather than failing the customer.
 function toAddress(contact, label, logger) {
-  const a = contact && contact.address;
+  const a = contact?.address;
   if (!a) return null;
   const address = {
     line1: clean(a.streetAddressLine1),
@@ -45,6 +44,12 @@ function toAddress(contact, label, logger) {
   }
   for (const k of Object.keys(address)) if (!address[k]) delete address[k];
   return address;
+}
+
+function configVar(configVars, name) {
+  const value = String(configVars[name] || "").trim();
+  assert(value, `MAPPING_INCOMPLETE: config var "${name}" is empty.`);
+  return value;
 }
 
 function clean(value) {

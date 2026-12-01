@@ -54,7 +54,7 @@ test('run 6 reuses run 3\'s account and stops on line 1 without an amount', asyn
   assert.equal('amount' in b.dataPayload.invoice.invoiceItems[0], false);
   assert.deepEqual((await validate(b))[0], {
     valid: false,
-    response: { error: 'MAPPING_INCOMPLETE: line 1 of invoice INV-TEST-7-bad has no amount.' },
+    response: { error: 'MAPPING_INCOMPLETE: line 1 of invoice INV-TEST-7-bad has no valid amount.' },
   });
 });
 

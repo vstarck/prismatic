@@ -7,9 +7,7 @@ const DAY = 86400;
 module.exports = async ({ logger, configVars }, stepResults) => {
   const { invoice, invoiceId } = stepResults.getInvoicePayload.results;
   const number = invoice.invoiceNumber;
-  const currency = invoice.currency;
   assert(number, "MAPPING_INCOMPLETE: the invoice has no invoiceNumber.");
-  assert(currency, `MAPPING_INCOMPLETE: invoice ${number} has no currency.`);
 
   const customerId = stepResults.getCustomerId.results.customerId;
   assert(customerId, `CUSTOMER_NOT_FOUND_IN_ERP: no Rillet customer came back for invoice ${number}.`);
@@ -18,18 +16,15 @@ module.exports = async ({ logger, configVars }, stepResults) => {
   const lines = invoice.invoiceItems || [];
   assert(lines.length > 0, `MAPPING_INCOMPLETE: invoice ${number} has no lines.`);
 
-  const items = stepResults.loopOverItems.results;
-  const count = Array.isArray(items) ? items.length : 0;
-  assert(
-    count === lines.length,
-    `INVOICE_CREATE_FAILED: invoice ${number}: the line loop returned ${count} item(s) for ${lines.length} line(s).`,
-  );
+  // Every line must have come back from the loop, in order.
+  const results = stepResults.loopOverItems.results;
+  const items = Array.isArray(results) ? results : [];
+  const failed = `INVOICE_CREATE_FAILED: invoice ${number}`;
+  const count = `${items.length} item(s) for ${lines.length} line(s)`;
+  assert(items.length === lines.length, `${failed}: the line loop returned ${count}.`);
   items.forEach((item, i) => {
-    const reference = item && item.external_references && item.external_references[0];
-    assert(
-      reference && reference.id === lines[i].id,
-      `INVOICE_CREATE_FAILED: invoice ${number}: loop item ${i + 1} is not line ${lines[i].invoiceLineNumber || i + 1}.`,
-    );
+    const lineNo = lines[i].invoiceLineNumber || i + 1;
+    assert(item?.external_references?.[0]?.id === lines[i].id, `${failed}: loop item ${i + 1} is not line ${lineNo}.`);
   });
 
   const body = {
@@ -38,12 +33,12 @@ module.exports = async ({ logger, configVars }, stepResults) => {
     subsidiary_id: subsidiaryId,
     invoice_number: number,
     invoice_date: toDate(invoice.invoiceDate),
-    ...(invoice.dueDate ? { due_date: toDate(invoice.dueDate) } : {}),
     external_references: [{ type: REFERENCE_TYPE, id: invoiceId }],
     items,
   };
+  if (invoice.dueDate) body.due_date = toDate(invoice.dueDate);
 
-  logger.info(`Mapped invoice ${number}: ${items.length} line(s), ${currency}`);
+  logger.info(`Mapped invoice ${number}: ${items.length} line(s), ${invoice.currency}`);
   return { data: body };
 };
 

@@ -11,6 +11,22 @@ Renamed from "DEV – Rillet Smoke Test" on 2026-11-09, when it grew past the co
 | Sync Account Rillet (mock-driven) | `steps/`: validate-rillet-settings, get-dummy-account-input, build-customer, find-customer, create-customer, build-account-response |
 | Report Error (cross-flow) | `steps/get-dummy-error.cjs`, then `../rillet/steps/`: get-recipients, build-error-email, check-recipients; then SendGrid Send Email and Stop Execution "Return Report Error Response". **Sending is deliberately off for now** (decided 2026-11-10): the Stop step sits *before* Send Email, so no email goes out until it is moved after it |
 
+### Report Error steps (`../rillet/steps/`)
+
+- **Get Recipients:** config vars "Support Error Emails Recipients" (org) and "Client Error Emails Recipients" (customer),
+  value lists as in NetSuite and Xero; a plain comma-separated string is accepted too. Invalid entries are dropped,
+  duplicates too (ignoring case). Returns only the list (`"a@example.com,b@example.com"`, SendGrid's To format), never
+  config vars: step results are stored with the execution. An empty list isn't an error here.
+- **Build Error Email:** input is the Invoke Flow data (`reportErrorTrigger.results.body.data`), error contract
+  schemaVersion 1: `{ schemaVersion: 1, error: { code, sourceFlow, objectType, objectId, userMessage, action?: { message },
+  details?: { erpMessage, traceId }, lastAttempt } }`, or the legacy NetSuite/Xero `{ errorTitle, errorMessage }`.
+  Without caller data (a designer test) it uses "Get Dummy Error". Returns `{ to, subject, text, html, code, objectId }`;
+  `to` is a copy of Get Recipients' list so a Stop Execution before Send Email shows the whole email (Send Email itself
+  references `getRecipients.results`). Tenant = the Prismatic customer's name (each DealHub tenant is a customer), not a
+  config var. The sender is set on Send Email ("Error Email From", "Error Email From Name").
+- **Check Recipients:** right before Send Email; fails the run when there is nobody to send to. It is separate from Get
+  Recipients so the flow still runs up to a Stop Execution used as a preview.
+
 **Never deploy it to a real customer or the marketplace.** The rest of this page covers the health check.
 
 - **Prismatic integration ID:** _TBD (after first save)_ · **Org / stack:** sandbox org, `https://app.prismatic.io`

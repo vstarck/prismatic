@@ -2,17 +2,13 @@
 // found: false feeds "Return Customer Error" (the router reads `error` as FAILURE).
 module.exports = async ({ logger, configVars }, stepResults) => {
   const number = stepResults.getInvoicePayload.results.invoice.invoiceNumber;
-  const found = stepResults.findCustomer.results;
-  const synced = stepResults.syncAccount && stepResults.syncAccount.results;
+  const lookup = stepResults.findCustomer.results;
+  const synced = stepResults.syncAccount?.results;
 
-  const customerId = found && found.found ? found.customer.id : synced && synced.id;
+  const customerId = lookup?.found === true ? lookup.customer.id : synced?.id;
   if (customerId) return { data: { found: true, customerId } };
 
-  const reason = synced && synced.error ? ` ${synced.error}` : "";
-  return {
-    data: {
-      found: false,
-      response: { error: `CUSTOMER_NOT_FOUND_IN_ERP: no Rillet customer for invoice ${number}.${reason}` },
-    },
-  };
+  const reason = synced?.error ? ` ${synced.error}` : "";
+  const error = `CUSTOMER_NOT_FOUND_IN_ERP: no Rillet customer for invoice ${number}.${reason}`;
+  return { data: { found: false, response: { error } } };
 };

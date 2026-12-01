@@ -7,14 +7,13 @@ const DAY = 86400;
 module.exports = async ({ logger, configVars }, stepResults) => {
   const { currentItem: line, index } = stepResults.loopOverItems;
   const { invoice, charges } = stepResults.getInvoicePayload.results;
-  const number = invoice.invoiceNumber;
   const currency = invoice.currency;
-  assert(currency, `MAPPING_INCOMPLETE: invoice ${number} has no currency.`);
-  const n = line.invoiceLineNumber || String(index + 1);
+  assert(currency, `MAPPING_INCOMPLETE: invoice ${invoice.invoiceNumber} has no currency.`);
+  const lineNo = line.invoiceLineNumber || String(index + 1);
 
   const item = {
     product_id: configVar(configVars, "Rillet Product Id"),
-    description: (charges && charges[line.chargeId]) || `Line ${n}`,
+    description: charges?.[line.chargeId] || `Line ${lineNo}`,
     quantity: line.quantity,
     total_amount: money(line.amount, currency), // after discount, before tax
     tax_amount: money(line.taxAmount || 0, currency),
@@ -55,6 +54,7 @@ function toDate(seconds) {
   return new Date(Math.round(seconds / DAY) * DAY * 1000).toISOString().slice(0, 10);
 }
 
+// Throws with `message` when `condition` is falsy. The message becomes the HTTP 400 body of a synchronous flow.
 function assert(condition, message) {
   if (!condition) throw new Error(message);
 }

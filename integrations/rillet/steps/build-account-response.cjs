@@ -1,17 +1,17 @@
-// Rillet customers have no number, so tranId is the DealHub account id. found: false (no customer id) feeds
-// "Return Customer Error"; callback is the ACCOUNT payload for "Send Account Callback".
+// Rillet customers have no number, so tranId is the DealHub account id. Without a customer, found: false feeds
+// "Return Customer Error"; otherwise callback is the ACCOUNT payload for "Send Account Callback".
 module.exports = async ({ logger, configVars }, stepResults) => {
   const input = stepResults.getAccountInput.results;
-  const found = stepResults.findCustomer.results;
-  const created = stepResults.createCustomer && stepResults.createCustomer.results;
-  const customer = found && found.found ? found.customer : created;
-  const id = customer && customer.id;
+  const lookup = stepResults.findCustomer.results;
+  const wasFound = lookup?.found === true;
+  const customer = wasFound ? lookup.customer : stepResults.createCustomer?.results;
+  const id = customer?.id;
   if (!id) {
     const error = `CUSTOMER_CREATE_FAILED: no Rillet customer for account ${input.accountId}.`;
     return { data: { found: false, response: { error } } };
   }
 
-  const message = found && found.found ? "Rillet customer found." : "Rillet customer created.";
+  const message = wasFound ? "Rillet customer found." : "Rillet customer created.";
   logger.info(`Account ${input.accountId}: ${message} (${id})`);
 
   return {
@@ -28,4 +28,3 @@ module.exports = async ({ logger, configVars }, stepResults) => {
     },
   };
 };
-

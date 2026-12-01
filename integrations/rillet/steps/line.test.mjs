@@ -33,7 +33,7 @@ for (const field of ['id', 'amount', 'quantity']) {
   test(`validateLine stops a line without ${field}`, async () => {
     assert.deepEqual(
       await check((l) => delete l[field]),
-      stopped(`MAPPING_INCOMPLETE: line 1 of invoice INV-1001 has no ${field}.`),
+      stopped(`MAPPING_INCOMPLETE: line 1 of invoice INV-1001 has no valid ${field}.`),
     );
   });
 }
@@ -41,7 +41,7 @@ for (const field of ['id', 'amount', 'quantity']) {
 test('validateLine stops a non-numeric amount', async () => {
   assert.deepEqual(
     await check((l) => (l.amount = '100.00')),
-    stopped('MAPPING_INCOMPLETE: line 1 of invoice INV-1001 has no amount.'),
+    stopped('MAPPING_INCOMPLETE: line 1 of invoice INV-1001 has no valid amount.'),
   );
 });
 
@@ -49,7 +49,7 @@ for (const field of ['taxAmount', 'periodStartDate', 'periodEndDate']) {
   test(`validateLine stops a present but non-numeric ${field}`, async () => {
     assert.deepEqual(
       await check((l) => (l[field] = 'x')),
-      stopped(`MAPPING_INCOMPLETE: line 1 of invoice INV-1001 has no ${field}.`),
+      stopped(`MAPPING_INCOMPLETE: line 1 of invoice INV-1001 has no valid ${field}.`),
     );
   });
 }
@@ -59,7 +59,7 @@ test('validateLine names a line by its position when it has no number', async ()
     delete l.invoiceLineNumber;
     delete l.id;
   }, 1);
-  assert.deepEqual(result, stopped('MAPPING_INCOMPLETE: line 2 of invoice INV-1001 has no id.'));
+  assert.deepEqual(result, stopped('MAPPING_INCOMPLETE: line 2 of invoice INV-1001 has no valid id.'));
 });
 
 // Build Line's mapping is tested through the loop in invoice.test.mjs; these are its own failures.
