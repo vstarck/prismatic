@@ -1,13 +1,16 @@
-// The Subskribe router posts here after every routed flow. On FAILURE the message names the flow, as in the Xero and
-// NetSuite integrations (a port of Xero's parseDealhubCallbackData without its Xero-specific error parsing).
+// The Subskribe router posts here after every routed flow. erpSyncMessage carries the sync message; on FAILURE it names
+// the flow and message keeps only the error, as NetSuite's parseDealhubCallbackData does.
 module.exports = async ({ logger, configVars }, stepResults) => {
   const data = stepResults.dealhubCallbackTrigger.results.body.data;
   assert(data && typeof data === "object", "MAPPING_INCOMPLETE: the callback has no body.");
   assert(data.entityId, "MAPPING_INCOMPLETE: the callback has no entityId.");
 
-  const payload = Object.assign({}, data.payload);
+  const payload = { ...data.payload };
   if (data.status === "FAILURE") {
-    payload.message = `${data.flowName} execution FAILED, message: ${toText(payload.message)}`;
+    payload.message = toText(payload.message);
+    payload.erpSyncMessage = `${data.flowName} execution FAILED, message: ${payload.message}`;
+  } else if (payload.message) {
+    payload.erpSyncMessage = payload.message;
   }
 
   return {

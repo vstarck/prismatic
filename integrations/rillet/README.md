@@ -97,7 +97,7 @@ Cross-flow trigger. The router posts to this flow's webhook URL after every rout
 | # | Step name | Component → action | Inputs |
 |---|---|---|---|
 | 1 | Dealhub Callback Trigger | cross-flow → Cross Flow Trigger | defaults |
-| 2 | Parse Callback | code | `steps/parse-callback.cjs` |
+| 2 | Parse Callback | code | `steps/parse-callback.cjs`: `erpSyncMessage` = the sync message (success: the router's text; failure: `"<flow> execution FAILED, message: <error>"`, with `message` = the error alone, as NetSuite) |
 | 3 | Dealhub Callback | dealhub-billy → Dealhub Callback | `connectionInput` = cv Dealhub Billy Connection · `customerExternalId` = ref `parseCallback.results.customerExternalId` · `entity` = ref `parseCallback.results.entity` · `entityId` = ref `parseCallback.results.id` · `entityData` = ref `parseCallback.results.payload` · `debugInput` = `false`. **Step error handling: ignore** |
 | 4 | Return Callback Response | stop-execution → Stop Execution | `statusCode` `200` · `contentType` `application/json` · `jsonBody` = ref `parseCallback.results.id` |
 
