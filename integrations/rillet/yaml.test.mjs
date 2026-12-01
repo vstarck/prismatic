@@ -43,6 +43,9 @@ const CODES = [
   ['Update Invoice Payments', 'Get Missing Payments', 'get-missing-payments.cjs'],
   ['Update Invoice Payments', 'Sync Payment', 'sync-payment.cjs'],
   ['Update Invoice Payments', 'Build Response', 'build-payments-response.cjs'],
+  ['Account Sync', 'Get Input', 'get-customer-input.cjs'],
+  ['Account Sync', 'Check Customer', 'check-customer.cjs'],
+  ['Account Sync', 'Sync Account Name', 'sync-account-name.cjs'],
 ];
 
 // Maintainer, 2026-11-23: a DealHub developer will maintain these blocks, so they ship as written, comments included
@@ -76,7 +79,7 @@ test('steps use the latest public component versions', () => {
     'webhook-triggers': 9,
     code: 11,
     'cross-flow': 4,
-    rillet: 17,
+    rillet: 18,
     branch: 7,
     'stop-execution': 5,
     'dealhub-billy': 5,
@@ -90,8 +93,8 @@ test('branch names stay strings under YAML 1.1', () => {
     ...(s.branches ?? []).map((b) => b.name),
     ...(s.inputs.conditions?.value ?? []).map((c) => c.name),
   ]));
-  assert.equal(names.length, 30);
-  assert.ok(names.every((n) => n === 'Yes' || n === 'Else'));
+  assert.equal(names.length, 35);
+  assert.ok(names.every((n) => ['Yes', 'Else', 'Payments', 'Account'].includes(n)), names.join());
   // The same trap for picklist values: an unquoted Off would reach Prismatic as false.
   const lever = parse(render(), { version: '1.1' }).requiredConfigVars.find((v) => v.key === 'Payment Sync');
   assert.deepEqual([lever.defaultValue, lever.pickList], ['As DealHub', ['As DealHub', 'Inbound only (Rillet -> DealHub)', 'Outbound only (DealHub -> Rillet)', 'Off']]);
@@ -185,6 +188,7 @@ test('flows match the router contract', () => {
     ['Dealhub Callback', false, 'customer_optional'],
     ['Rillet Webhook', false, 'customer_optional'],
     ['Update Invoice Payments', false, 'customer_optional'],
+    ['Account Sync', false, 'customer_optional'],
   ]);
   assert.equal(doc.endpointType, 'flow_specific');
 });
@@ -196,8 +200,15 @@ test('the integration carries the revhub label', () => {
 
 // Arc 0007 Phase 1 (design 2026-11-23): the router posts unknown events to an instance's first flow, so the new flows
 // come after the existing ones.
-test('flow order: the existing three first, then Rillet Webhook, Update Invoice Payments', () => {
-  assert.deepEqual(doc.flows.map((f) => f.name), ['Invoice Posted', 'Create Account Rillet', 'Dealhub Callback', 'Rillet Webhook', 'Update Invoice Payments']);
+test('flow order: the existing three first, then Rillet Webhook, Update Invoice Payments, Account Sync', () => {
+  assert.deepEqual(doc.flows.map((f) => f.name), [
+    'Invoice Posted',
+    'Create Account Rillet',
+    'Dealhub Callback',
+    'Rillet Webhook',
+    'Update Invoice Payments',
+    'Account Sync',
+  ]);
 });
 
 test('Rillet Webhook trigger is rillet/rilletWebhook on the Rillet Connection', () => {
@@ -205,19 +216,45 @@ test('Rillet Webhook trigger is rillet/rilletWebhook on the Rillet Connection', 
   assert.equal(trigger.isTrigger, true);
   assert.deepEqual([trigger.action.component.key, trigger.action.key], ['rillet', 'rilletWebhook']);
   assert.deepEqual(trigger.inputs.connection, { type: 'configVar', value: 'Rillet Connection' });
-  assert.deepEqual(flow('Rillet Webhook').map((s) => s.name), ['Rillet Webhook Trigger', 'Get Event', 'Payments Changed']);
+  assert.deepEqual(flow('Rillet Webhook').map((s) => s.name), ['Rillet Webhook Trigger', 'Get Event', 'Route Event']);
 });
 
-test('Payments Changed invokes Update Invoice Payments with getEvent.results.flowInput', () => {
-  assert.deepEqual(find('Rillet Webhook', 'Payments Changed').inputs.conditions.value[0].value[1][1].value, 'getEvent.results.shouldContinue');
-  assert.deepEqual(branch('Rillet Webhook', 'Payments Changed', 'Yes'), ['Update Payments']);
-  assert.deepEqual(branch('Rillet Webhook', 'Payments Changed', 'Else'), []);
-  const invoke = find('Rillet Webhook', 'Update Payments');
-  assert.equal(invoke.action.key, 'invokeFlow');
-  assert.deepEqual(invoke.inputs, {
-    data: { type: 'reference', value: 'getEvent.results.flowInput' },
-    flowName: { type: 'value', value: 'Update Invoice Payments' },
+// Route Event: one branch per routed event, as QuickBooks' "Branch on Expression" (named conditions, equal).
+test('Route Event sends payments to Update Invoice Payments and customer updates to Account Sync', () => {
+  const conditions = find('Rillet Webhook', 'Route Event').inputs.conditions.value;
+  assert.deepEqual(conditions.map((c) => [c.name, c.value[1][0], c.value[1][1].value, c.value[1][2].value]), [
+    ['Payments', 'equal', 'getEvent.results.route', 'payments'],
+    ['Account', 'equal', 'getEvent.results.route', 'account'],
+  ]);
+  assert.deepEqual(branch('Rillet Webhook', 'Route Event', 'Payments'), ['Update Payments']);
+  assert.deepEqual(branch('Rillet Webhook', 'Route Event', 'Account'), ['Sync Account']);
+  assert.deepEqual(branch('Rillet Webhook', 'Route Event', 'Else'), []);
+  for (const [step, target] of [['Update Payments', 'Update Invoice Payments'], ['Sync Account', 'Account Sync']]) {
+    const invoke = find('Rillet Webhook', step);
+    assert.equal(invoke.action.key, 'invokeFlow');
+    assert.deepEqual(invoke.inputs, {
+      data: { type: 'reference', value: 'getEvent.results.flowInput' },
+      flowName: { type: 'value', value: target },
+    });
+  }
+});
+
+test('Account Sync: Get Customer, ours?, then the DealHub stub', () => {
+  assert.deepEqual(flow('Account Sync').map((s) => s.name), [
+    'Account Sync Trigger',
+    'Get Input',
+    'Get Customer',
+    'Check Customer',
+    'Is Ours',
+    'Sync Account Name',
+    'Return Sync Response',
+  ]);
+  assert.deepEqual(find('Account Sync', 'Get Customer').inputs, {
+    connection: { type: 'configVar', value: 'Rillet Connection' },
+    customerId: { type: 'reference', value: 'getInput.results.customerId' },
   });
+  assert.deepEqual(branch('Account Sync', 'Is Ours', 'Else'), ['Return Skipped']);
+  assert.equal(find('Account Sync', 'Return Sync Response').inputs.jsonBody.value, 'syncAccountName.results');
 });
 
 test('Update Invoice Payments: async; Is Ours Else = Return Skipped; loop body = [Sync Payment]', () => {
@@ -255,24 +292,26 @@ test('Update Invoice Payments: async; Is Ours Else = Return Skipped; loop body =
   }
 });
 
-test('every rillet step pins version 17', () => {
+test('every rillet step pins version 18', () => {
   const rillet = doc.flows.flatMap((f) => allSteps(f.steps)).filter((s) => s.action.component.key === 'rillet');
-  assert.equal(rillet.length, 8); // 5 in the invoice and account flows, the trigger, Get Invoice, List Invoice Payments
-  for (const s of rillet) assert.equal(s.action.component.version, 17, s.name);
+  assert.equal(rillet.length, 9); // 5 in the invoice and account flows, the trigger, Get Invoice, List Invoice Payments, Get Customer
+  for (const s of rillet) assert.equal(s.action.component.version, 18, s.name);
 });
 
 test('no stop step in the new flows has "account" in its name', () => {
-  for (const f of ['Rillet Webhook', 'Update Invoice Payments']) {
+  for (const f of ['Rillet Webhook', 'Update Invoice Payments', 'Account Sync']) {
     for (const s of allSteps(flow(f)).filter((x) => x.action.key === 'stopExecution')) assert.doesNotMatch(s.name, /account/i);
   }
 });
 
 // Keys from the scratch integration's export (2026-11-23): Sequential (FIFO), no dedup id, no retry (retries block the queue).
-test('Update Invoice Payments trigger runs Sequential (FIFO)', () => {
-  const f = doc.flows.find((x) => x.name === 'Update Invoice Payments');
-  assert.deepEqual(f.queueConfig, { singletonExecutions: false, usesFifoQueue: true });
-  for (const other of doc.flows.filter((x) => x.name !== 'Update Invoice Payments')) assert.equal(other.queueConfig, undefined, other.name);
-  assert.equal(flow('Update Invoice Payments')[0].errorConfig, undefined, 'no retry on the trigger');
+test('Update Invoice Payments and Account Sync run Sequential (FIFO), nothing else does', () => {
+  const fifo = ['Update Invoice Payments', 'Account Sync'];
+  for (const name of fifo) {
+    assert.deepEqual(doc.flows.find((x) => x.name === name).queueConfig, { singletonExecutions: false, usesFifoQueue: true });
+    assert.equal(flow(name)[0].errorConfig, undefined, `no retry on the ${name} trigger`);
+  }
+  for (const other of doc.flows.filter((x) => !fifo.includes(x.name))) assert.equal(other.queueConfig, undefined, other.name);
 });
 
 test('DealHub Bank Account Id: empty string config var on the Configuration page (TARGET Q22, interim)', () => {

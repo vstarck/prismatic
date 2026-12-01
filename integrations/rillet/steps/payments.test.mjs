@@ -27,22 +27,31 @@ const event = (over = {}) => ({
   },
 });
 
-test('get-event: payment update yields the invoice id', async () => {
+test('get-event: payment update routes to payments with the invoice id', async () => {
   const { data } = await runLogged(getEvent, event());
-  assert.deepEqual(data, { shouldContinue: true, reason: null, flowInput: { invoiceId: 'inv-1' } });
+  assert.deepEqual(data, { route: 'payments', reason: null, flowInput: { invoiceId: 'inv-1' } });
+});
+
+test('get-event: customer update routes to account with the customer id', async () => {
+  const { data } = await runLogged(getEvent, event({ entity: 'CUSTOMER', event: 'UPDATED', id: 'cus-1' }));
+  assert.deepEqual(data, { route: 'account', reason: null, flowInput: { customerId: 'cus-1' } });
 });
 
 test('get-event: other entity or event is ignored and logged', async () => {
-  for (const over of [{ entity: 'CUSTOMER' }, { event: 'UPDATED' }]) {
+  const others = [{ entity: 'CUSTOMER' }, { event: 'UPDATED' }, { entity: 'CUSTOMER', event: 'CREATED' }];
+  for (const over of others) {
     const { data, logs } = await runLogged(getEvent, event(over));
-    assert.deepEqual(data, { shouldContinue: false, reason: 'event_not_handled', flowInput: null });
+    assert.deepEqual(data, { route: null, reason: 'event_not_handled', flowInput: null });
     const e = { entity: 'INVOICE', event: 'PAYMENT_UPDATED', ...over };
     assert.deepEqual(logs, [`info Ignored Rillet event ${e.entity}/${e.event} (evt-1)`]);
   }
 });
 
-test('get-event: payment update without id throws', async () => {
-  await assert.rejects(runLogged(getEvent, event({ id: null })), { message: 'PAYMENT_UPDATED without an invoice id (event evt-1)' });
+test('get-event: a routed event without id throws', async () => {
+  await assert.rejects(runLogged(getEvent, event({ id: null })), { message: 'INVOICE/PAYMENT_UPDATED without an id (event evt-1)' });
+  await assert.rejects(runLogged(getEvent, event({ entity: 'CUSTOMER', event: 'UPDATED', id: '' })), {
+    message: 'CUSTOMER/UPDATED without an id (event evt-1)',
+  });
 });
 
 // --- Get Input (flow "Update Invoice Payments") ---

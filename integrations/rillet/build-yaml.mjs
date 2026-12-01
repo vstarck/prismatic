@@ -24,7 +24,7 @@ const C = {
   branch: { isPublic: true, key: 'branch', version: 7 },
   crossFlow: { isPublic: true, key: 'cross-flow', version: 4 },
   stop: { isPublic: true, key: 'stop-execution', version: 5 },
-  rillet: { isPublic: false, key: 'rillet', version: 17 },
+  rillet: { isPublic: false, key: 'rillet', version: 18 },
   billy: { isPublic: false, key: 'dealhub-billy', version: 5 },
   loop: { isPublic: true, key: 'loop', version: 6 },
 };
@@ -66,6 +66,21 @@ const ifTrue = (name, foundRef, yesSteps, elseSteps) => ({
     },
   }),
   branches: [{ name: 'Yes', steps: yesSteps }, { name: 'Else', steps: elseSteps }],
+});
+// "If Condition is Met" with one branch per case ([branch name, value of the ref, steps]) and the Else branch, as
+// QuickBooks' "Branch on Expression" (named conditions, `equal`).
+const branchOn = (name, valueRef, cases, elseSteps) => ({
+  ...step(C.branch, 'branchOnExpression', name, {
+    conditions: {
+      type: 'complex',
+      value: cases.map(([branchName, v]) => ({
+        name: branchName,
+        type: 'complex',
+        value: ['and', ['equal', { name: '', ...ref(valueRef) }, { name: '', ...value(v) }]],
+      })),
+    },
+  }),
+  branches: [...cases.map(([branchName, , steps]) => ({ name: branchName, steps })), { name: 'Else', steps: elseSteps }],
 });
 // "Loop Over Items" (Repeat for Each): runs `steps` once per item; the body reads <loop>.currentItem and .index, and the
 // loop's results are its last step's result per iteration (Prismatic docs; to verify in a mocked run).
@@ -162,13 +177,17 @@ const dealhubCallback = flow('Dealhub Callback', 'Called by the Subskribe Generi
   respond('Return Callback Response', 'parseCallback.results.id'),
 ]);
 
-// Arc 0007 Phase 1 (design 2026-11-23): one Rillet webhook URL per instance. The trigger verifies; payment updates go
-// to Update Invoice Payments, which re-reads everything from an invoice id. Other events are logged and ignored.
-const rilletWebhook = flow('Rillet Webhook', 'Rillet webhook for this instance: verified by the trigger; payment updates go to Update Invoice Payments.', false, [
+// Arc 0007 Phase 1 (design 2026-11-23): one Rillet webhook URL per instance. The trigger verifies; Get Event picks the
+// work flow, which re-reads everything from an id: payment updates (invoice id), customer updates (customer id, arc 0008).
+// Other events are logged and ignored.
+const invoke = (name, flowName) =>
+  step(C.crossFlow, 'invokeFlow', name, { data: ref('getEvent.results.flowInput'), flowName: value(flowName) });
+const rilletWebhook = flow('Rillet Webhook', 'Rillet webhook for this instance: verified by the trigger; payment updates go to Update Invoice Payments, customer updates to Account Sync.', false, [
   rilletWebhookTrigger('Rillet Webhook Trigger'),
   code('Get Event', 'get-event.cjs'),
-  ifTrue('Payments Changed', 'getEvent.results.shouldContinue', [
-    step(C.crossFlow, 'invokeFlow', 'Update Payments', { data: ref('getEvent.results.flowInput'), flowName: value('Update Invoice Payments') }),
+  branchOn('Route Event', 'getEvent.results.route', [
+    ['Payments', 'payments', [invoke('Update Payments', 'Update Invoice Payments')]],
+    ['Account', 'account', [invoke('Sync Account', 'Account Sync')]],
   ], []),
 ]);
 
@@ -190,6 +209,18 @@ const updateInvoicePayments = flow('Update Invoice Payments', 'Re-reads one Rill
   loopOver('Loop Over Items', 'getMissingPayments.results.missingPayments', [code('Sync Payment', 'sync-payment.cjs')]),
   code('Build Response', 'build-payments-response.cjs'),
   respond('Return Payments Response', 'buildResponse.results'),
+], FIFO);
+
+// Arc 0008 scaffolding (design 2026-12-01): from { customerId } (Rillet Webhook, or a manual call). DealHub's side is a
+// stub until DealHub has endpoints. Sequential (FIFO): two edits of one customer run one after the other.
+const accountSync = flow('Account Sync', 'Re-reads one Rillet customer and, when it carries a DealHub account id, syncs its name to that account (stub: logged, not sent). Invoked by Rillet Webhook.', false, [
+  webhookTrigger('Account Sync Trigger'),
+  code('Get Input', 'get-customer-input.cjs'),
+  step(C.rillet, 'getCustomer', 'Get Customer', { connection: cv('Rillet Connection'), customerId: ref('getInput.results.customerId') }),
+  code('Check Customer', 'check-customer.cjs'),
+  ifTrue('Is Ours', 'checkCustomer.results.shouldContinue', [], [respond('Return Skipped', 'checkCustomer.results')]),
+  code('Sync Account Name', 'sync-account-name.cjs'),
+  respond('Return Sync Response', 'syncAccountName.results'),
 ], FIFO);
 
 const connectionInput = (v) => ({ meta: { orgOnly: false, visibleToCustomerDeployer: true, visibleToOrgDeployer: true }, ...value(v) });
@@ -267,7 +298,7 @@ export function integration() {
     description: 'DealHub (Subskribe) → Rillet: posted invoices and their customers. MVP: happy paths, fixed mapping.',
     documentation: '',
     endpointType: 'flow_specific',
-    flows: [invoicePosted, createAccount, dealhubCallback, rilletWebhook, updateInvoicePayments],
+    flows: [invoicePosted, createAccount, dealhubCallback, rilletWebhook, updateInvoicePayments, accountSync],
     labels: ['revhub'], // DealHub's label on its integrations (Xero has it too)
     name: 'Rillet',
     requiredConfigVars,

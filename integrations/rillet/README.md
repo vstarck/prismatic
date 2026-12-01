@@ -17,7 +17,7 @@ The DealHub Subskribe → Rillet integration. Arc 0005. What and why: `TARGET.md
 **Import:** `rillet.yml` is generated from this page and `steps/` by `node integrations/rillet/build-yaml.mjs --write`
 (never edit it by hand; `npm test` fails when it is stale). `prism integrations validate-yaml` passes on it (DEV,
 2026-11-17). Import it in the UI (YAML importer, as a **new** integration) or with `prism integrations import --path`.
-It pins `rillet` v17, `dealhub-billy` v5, the latest public components (code 11, webhook-triggers 9, cross-flow 4, branch 7, stop-execution 5) and the org's scoped Billy connection (id copied from the Xero export), so it
+It pins `rillet` v18, `dealhub-billy` v5, the latest public components (code 11, webhook-triggers 9, cross-flow 4, branch 7, stop-execution 5) and the org's scoped Billy connection (id copied from the Xero export), so it
 imports into DealHub DEV only.
 
 **Build sheet:** the tables below are what `rillet.yml` contains, and the manual fallback. Code steps: the file from `steps/`
@@ -111,11 +111,12 @@ runs and passes on only `{ entity, event, eventId, timestamp, id }`: no step can
 |---|---|---|---|
 | 1 | Rillet Webhook Trigger | rillet → Rillet Webhook | `connection` = cv Rillet Connection (its Webhook Token). Rejections answer HTTP 400 with the reason (observed) |
 | 2 | Get Event | code | `steps/get-event.cjs` |
-| 3 | Payments Changed | branch → If Condition is Met | branch "Yes": `isTrue(ref getEvent.results.shouldContinue)` (`reason` `event_not_handled` when false); else branch "Else" (other events: logged, ignored) |
-| 3.Yes.1 | Update Payments | cross-flow → Invoke Flow | `flowName` = `Update Invoice Payments` · `data` = ref `getEvent.results.flowInput` (`{ invoiceId }`) |
+| 3 | Route Event | branch → If Condition is Met | branch "Payments": `equal(ref getEvent.results.route, "payments")`; branch "Account": `equal(ref getEvent.results.route, "account")`; else branch "Else" (other events: logged, ignored; `route` null, `reason` `event_not_handled`) |
+| 3.Payments.1 | Update Payments | cross-flow → Invoke Flow | `flowName` = `Update Invoice Payments` · `data` = ref `getEvent.results.flowInput` (`{ invoiceId }`) |
+| 3.Account.1 | Sync Account | cross-flow → Invoke Flow | `flowName` = `Account Sync` · `data` = ref `getEvent.results.flowInput` (`{ customerId }`) |
 
 **Rillet setup (per customer):** Rillet → Organization Settings → Webhooks: add the instance's "Rillet Webhook" URL for
-`invoice-payment-updated` (5 webhooks per Rillet org), then put the token Rillet generates in the Rillet Connection's
+`invoice-payment-updated` and `customer:update` (5 webhooks per Rillet org), then put the token Rillet generates in the Rillet Connection's
 Webhook Token. Without a token every delivery is rejected (fail closed).
 
 ## Flow "Update Invoice Payments"
@@ -149,6 +150,24 @@ id · `amount` · `invoice_balance` = DealHub's balance before the payment, whic
 `currency` · `payment_date` = the payment's date at `T12:00:00Z` (noon UTC: same calendar day in any timezone from UTC−11 to UTC+11) · `payment_type` `EXTERNAL` · `note` `Imported from
 Rillet payment <id>`. A failed sync never touches the Rillet payment.
 
+
+## Flow "Account Sync"
+
+Arc 0008 scaffolding (design `docs/superpowers/specs/2026-12-01-rillet-account-sync-scaffolding-design.md`). Webhook
+trigger, asynchronous, **Sequential (FIFO)** (same `queueConfig` as Update Invoice Payments; no router reads it). Takes
+exactly `{ customerId }` (Rillet Webhook, or a manual call). DealHub's side is a stub until DealHub has an endpoint to
+read and update an account: the run logs the update it would send.
+
+| # | Step name | Component → action | Inputs |
+|---|---|---|---|
+| 1 | Account Sync Trigger | webhook-triggers → Universal Webhook | defaults |
+| 2 | Get Input | code | `steps/get-customer-input.cjs` |
+| 3 | Get Customer | rillet → Get Customer (v18) | `connection` = cv Rillet Connection · `customerId` = ref `getInput.results.customerId` |
+| 4 | Check Customer | code | `steps/check-customer.cjs`: not found → fails (wrong org or environment); a reference of the `External Reference Type` (ignoring case) → `{ accountId, name }`; none → `customer_not_ours` |
+| 5 | Is Ours | branch → If Condition is Met | branch "Yes": `isTrue(ref checkCustomer.results.shouldContinue)`, no steps; else "Else" → 5.Else.1 |
+| 5.Else.1 | Return Skipped | stop-execution | `jsonBody` = ref `checkCustomer.results` |
+| 6 | Sync Account Name | code | `steps/sync-account-name.cjs` (stub): logs `DealHub account <id>: would set name to "<name>" (no DealHub endpoint yet)`, returns `{ id, tranId, sent: false, reason }` |
+| 7 | Return Sync Response | stop-execution | `jsonBody` = ref `syncAccountName.results` |
 ## Mocked runs (designer test config)
 
 Test config: Rillet sandbox connection, `Rillet Subsidiary Id` `01a10f22-87ae-77a6-b339-e91fe501ab05`, `Rillet Product Id`
