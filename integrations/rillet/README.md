@@ -113,11 +113,12 @@ runs and passes on only `{ entity, event, eventId, timestamp, id }`: no step can
 | 2 | Get Event | code | `steps/get-event.cjs` |
 | 3 | Route Event | branch → If Condition is Met | branch "Payments": `equal(ref getEvent.results.route, "payments")`; branch "Account": `equal(ref getEvent.results.route, "account")`; else branch "Else" (other events: logged, ignored; `route` null, `reason` `event_not_handled`) |
 | 3.Payments.1 | Update Payments | cross-flow → Invoke Flow | `flowName` = `Update Invoice Payments` · `data` = ref `getEvent.results.flowInput` (`{ invoiceId }`) |
-| 3.Account.1 | Sync Account | cross-flow → Invoke Flow | `flowName` = `Account Sync` · `data` = ref `getEvent.results.flowInput` (`{ customerId }`) |
+| 3.Account.1 | Invoke Account Sync | cross-flow → Invoke Flow | `flowName` = `Account Sync` · `data` = ref `getEvent.results.flowInput` (`{ customerId }`) |
 
-**Rillet setup (per customer):** Rillet → Organization Settings → Webhooks: add the instance's "Rillet Webhook" URL for
-`invoice-payment-updated` and `customer:update` (5 webhooks per Rillet org), then put the token Rillet generates in the Rillet Connection's
-Webhook Token. Without a token every delivery is rejected (fail closed).
+**Rillet setup (per customer):** Rillet → Organization Settings → Webhooks: add the instance's "Rillet Webhook" URL
+with the events `invoice-payment-updated` and `customer:update` on that one webhook (Rillet allows 5 per org), then
+put the token Rillet generates in the Rillet Connection's Webhook Token. Without a token every delivery is rejected
+(fail closed).
 
 ## Flow "Update Invoice Payments"
 
@@ -149,7 +150,6 @@ Account Id, only when set (interim, TARGET Q22; Xero has the field commented out
 id · `amount` · `invoice_balance` = DealHub's balance before the payment, which `syncPayment` checks (409 "refresh first"): Rillet `total` − every DealHub payment, re-read just before this payment, so a refused earlier one doesn't shift it (not Rillet's `amount_due`, which differs once a synced payment is deleted or edited in Rillet; DealHub credits not counted, UNVERIFIED) ·
 `currency` · `payment_date` = the payment's date at `T12:00:00Z` (noon UTC: same calendar day in any timezone from UTC−11 to UTC+11) · `payment_type` `EXTERNAL` · `note` `Imported from
 Rillet payment <id>`. A failed sync never touches the Rillet payment.
-
 
 ## Flow "Account Sync"
 

@@ -12,14 +12,19 @@ module.exports = async ({ logger, configVars }, stepResults) => {
     );
   }
 
-  const type = String(configVars["External Reference Type"] || "").trim();
+  const type = configVars["External Reference Type"]?.trim() ?? "";
   if (!type) throw new Error('Config var "External Reference Type" is empty');
 
-  const reference = (customer.external_references ?? []).find((r) => r?.type?.toLowerCase() === type.toLowerCase());
-  if (!reference?.id) {
+  const isOurs = (r) => r?.id && r.type?.toLowerCase() === type.toLowerCase();
+  const ours = (customer.external_references ?? []).filter(isOurs);
+  if (!ours.length) {
     logger.info(`Rillet customer ${customerId} has no ${type} reference: not a DealHub account. Skipping.`);
     return { data: { shouldContinue: false, reason: "customer_not_ours", customerId, accountId: null, name: null } };
   }
+  const accountId = ours[0].id;
+  if (ours.length > 1) {
+    logger.warn(`Rillet customer ${customerId} has ${ours.length} ${type} references: using ${accountId}`);
+  }
 
-  return { data: { shouldContinue: true, reason: null, customerId, accountId: reference.id, name: customer.name } };
+  return { data: { shouldContinue: true, reason: null, customerId, accountId, name: customer.name ?? null } };
 };

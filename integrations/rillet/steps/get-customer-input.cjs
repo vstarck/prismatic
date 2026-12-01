@@ -1,5 +1,5 @@
 // Takes exactly { customerId } (from Rillet Webhook, or a manual call): everything else is re-read from Rillet.
-module.exports = async ({ logger, configVars }, stepResults) => {
+module.exports = async (_context, stepResults) => {
   const data = stepResults.accountSyncTrigger.results.body.data;
   const isPlainObject = data !== null && typeof data === "object" && !Array.isArray(data);
   const customerId = isPlainObject && typeof data.customerId === "string" ? data.customerId.trim() : "";

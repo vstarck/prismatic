@@ -1,5 +1,5 @@
 // The trigger has already verified the signature and passes on only { entity, event, eventId, timestamp, id }.
-// route picks the work flow ("Route Event"); id is the invoice for a payment update, the customer for a customer update.
+// route picks the work flow ("Route Event"); id is the invoice of a payment update, the customer of a customer update.
 const ROUTES = {
   "INVOICE/PAYMENT_UPDATED": { route: "payments", input: (id) => ({ invoiceId: id }) },
   "CUSTOMER/UPDATED": { route: "account", input: (id) => ({ customerId: id }) },

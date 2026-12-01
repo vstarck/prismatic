@@ -227,9 +227,9 @@ test('Route Event sends payments to Update Invoice Payments and customer updates
     ['Account', 'equal', 'getEvent.results.route', 'account'],
   ]);
   assert.deepEqual(branch('Rillet Webhook', 'Route Event', 'Payments'), ['Update Payments']);
-  assert.deepEqual(branch('Rillet Webhook', 'Route Event', 'Account'), ['Sync Account']);
+  assert.deepEqual(branch('Rillet Webhook', 'Route Event', 'Account'), ['Invoke Account Sync']);
   assert.deepEqual(branch('Rillet Webhook', 'Route Event', 'Else'), []);
-  for (const [step, target] of [['Update Payments', 'Update Invoice Payments'], ['Sync Account', 'Account Sync']]) {
+  for (const [step, target] of [['Update Payments', 'Update Invoice Payments'], ['Invoke Account Sync', 'Account Sync']]) {
     const invoke = find('Rillet Webhook', step);
     assert.equal(invoke.action.key, 'invokeFlow');
     assert.deepEqual(invoke.inputs, {

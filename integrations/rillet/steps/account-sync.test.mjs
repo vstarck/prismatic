@@ -56,6 +56,21 @@ test('check-customer: a customer without our reference is skipped and logged', a
   }
 });
 
+// Invoice Posted sets one reference; a hand edit in Rillet could add more: the first with an id wins, with a warning.
+test('check-customer: with several references of our type, the first with an id wins', async () => {
+  const refs = [{ type: 'dealhub', id: '' }, { type: 'dealhub', id: 'acc-1' }, { type: 'dealhub', id: 'acc-2' }];
+  const { data, logs } = await runLogged(checkCustomer, customer(refs), VARS);
+  assert.equal(data.accountId, 'acc-1');
+  assert.deepEqual(logs, ['warn Rillet customer cus-1 has 2 dealhub references: using acc-1']);
+});
+
+test('check-customer: a customer without a name passes null on', async () => {
+  const results = customer([{ type: 'dealhub', id: 'acc-1' }]);
+  delete results.getCustomer.results.customer.name;
+  const { data } = await runLogged(checkCustomer, results, VARS);
+  assert.equal(data.name, null);
+});
+
 test('check-customer: a customer Rillet does not have fails the run', async () => {
   const results = { getInput: { results: { customerId: 'cus-1' } }, getCustomer: { results: { found: false, customer: null } } };
   await assert.rejects(runLogged(checkCustomer, results, VARS), {

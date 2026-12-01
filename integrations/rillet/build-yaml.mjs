@@ -187,7 +187,7 @@ const rilletWebhook = flow('Rillet Webhook', 'Rillet webhook for this instance: 
   code('Get Event', 'get-event.cjs'),
   branchOn('Route Event', 'getEvent.results.route', [
     ['Payments', 'payments', [invoke('Update Payments', 'Update Invoice Payments')]],
-    ['Account', 'account', [invoke('Sync Account', 'Account Sync')]],
+    ['Account', 'account', [invoke('Invoke Account Sync', 'Account Sync')]],
   ], []),
 ]);
 
