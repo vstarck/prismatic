@@ -74,4 +74,8 @@ contacts beyond the billing contact already mapped by Build Customer.
   customer on the invoice payload's `account.id` and name it after `account.name` at creation, so the payload's account may
   be the billing (liable) account, not the subscription's: TARGET Q17, to confirm in DealHub. It decides which DealHub
   account a Rillet customer edit belongs to.
+- 2026-12-01: Mapping question answered (maintainer, DealHub): account `jBFbifx9eom7jthu` is named "Valentin" and
+  `OfbrjNuhiLsUI6GB` "December", same as their Rillet customers. INV-000005 belongs to Valentin; the mapping (customer =
+  the invoice payload's `account.id`, named after `account.name`) is right. No liable-account case here (Q17 stays open
+  in general).
 
