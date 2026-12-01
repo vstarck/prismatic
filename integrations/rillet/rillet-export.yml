@@ -1697,26 +1697,6 @@ flows:
               const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 
-              // Exact sum of decimal strings: "0.10" + "0.20" = 0.3, where
-              floats give 0.30000000000000004.
-
-              function addDecimals(values) {
-                const scale = Math.max(...values.map((v) => v.split(".")[1]?.length ?? 0));
-                let total = 0n;
-                for (const v of values) {
-                  const [whole, fraction = ""] = v.replace("-", "").split(".");
-                  const units = BigInt(whole + fraction.padEnd(scale, "0"));
-                  total += v.startsWith("-") ? -units : units;
-                }
-                const sign = total < 0n ? "-" : "";
-                const digits = (total < 0n ? -total : total).toString().padStart(scale + 1, "0");
-                return Number(scale ? `${sign}${digits.slice(0, -scale)}.${digits.slice(-scale)}` : `${sign}${digits}`);
-              }
-
-
-              const negate = (v) => (v.startsWith("-") ? v.slice(1) : `-${v}`);
-
-
               const isValidPayment = (p) =>
                 typeof p?.id === "string" &&
                 p.id !== "" &&
@@ -1758,28 +1738,13 @@ flows:
                   }
                 }
 
-                // Oldest first. invoiceBalance is DealHub's balance just before each payment, which syncPayment checks (409 "refresh
-                // first" otherwise): the total minus every DealHub payment and every earlier missing one. Rillet's amount_due would
-                // differ once a synced payment is deleted or edited in Rillet. Credits in DealHub aren't counted (UNVERIFIED).
+                // Oldest first. Sync Payment re-reads DealHub's balance before each one (a refused payment must not shift the next).
                 const missing = rilletPayments
                   .filter((p) => SYNCED_STATUSES.includes(p.status) && !syncedIds.has(p.id))
                   .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
-                // Checked only when a balance is sent: a run with nothing to sync never fails on them.
+                // Sync Payment computes the balance from it: fail early, and only when something is to be synced.
                 if (missing.length && !DECIMAL.test(total)) throw new Error(`Rillet invoice ${invoiceId} has a malformed total`);
-                const dealhubAmounts = missing.length
-                  ? dealhubPayments.map((d) => {
-                      const amount = String(d.amount);
-                      if (!Number.isFinite(d.amount) || !DECIMAL.test(amount)) throw new Error(`DealHub payment ${d.id} has a malformed amount`);
-                      return amount;
-                    })
-                  : [];
-                const missingPayments = missing.map((p, i) => ({
-                  id: p.id,
-                  date: p.date,
-                  amount: p.amount.amount,
-                  currency: p.amount.currency,
-                  invoiceBalance: addDecimals([total, ...[...dealhubAmounts, ...missing.slice(0, i).map((m) => m.amount.amount)].map(negate)]),
-                }));
+                const missingPayments = missing.map((p) => ({ id: p.id, date: p.date, amount: p.amount.amount, currency: p.amount.currency }));
 
                 logger.info(`Found ${missingPayments.length} Rillet payment(s) missing in DealHub for invoice ${invoiceId}`);
                 return { data: { missingPayments } };
@@ -1809,13 +1774,40 @@ flows:
               code:
                 type: value
                 value: >
-                  // Posts one missing Rillet payment to DealHub. Never throws,
-                  so one failure doesn't stop the others: "Build Response"
+                  // Posts one missing Rillet payment to DealHub. Never throws:
+                  "Build Response" fails the run at the end. Unlike Xero, a
 
-                  // fails the run at the end. Unlike Xero, a failure never
-                  deletes the payment on the ERP side.
+                  // failure never deletes the ERP payment. DealHub's payments
+                  are re-read first: invoice_balance = Rillet total minus
+
+                  // DealHub's payments right now (no balance endpoint),
+                  whatever happened to earlier payments in this run.
 
                   const crypto = require("crypto");
+
+
+                  const DECIMAL = /^-?\d+(\.\d+)?$/;
+
+
+                  // Exact sum of decimal strings: "0.10" + "0.20" = 0.3, where
+                  floats give 0.30000000000000004.
+
+                  function addDecimals(values) {
+                    const scale = Math.max(...values.map((v) => v.split(".")[1]?.length ?? 0));
+                    let total = 0n;
+                    for (const v of values) {
+                      const [whole, fraction = ""] = v.replace("-", "").split(".");
+                      const units = BigInt(whole + fraction.padEnd(scale, "0"));
+                      total += v.startsWith("-") ? -units : units;
+                    }
+                    const sign = total < 0n ? "-" : "";
+                    const digits = (total < 0n ? -total : total).toString().padStart(scale + 1, "0");
+                    return Number(scale ? `${sign}${digits.slice(0, -scale)}.${digits.slice(-scale)}` : `${sign}${digits}`);
+                  }
+
+
+                  const negate = (v) => (v.startsWith("-") ? v.slice(1) :
+                  `-${v}`);
 
 
                   // Signed as DealHub's ERP payment endpoints expect (same as
@@ -1847,6 +1839,38 @@ flows:
                     const missingField = ["baseUrl", "secretKey", "tenantId"].find((field) => !connection[field]);
                     if (missingField) return fail("billy_connection_incomplete", `Dealhub Billy Connection lacks ${missingField}`);
                     const { baseUrl, secretKey, tenantId } = connection;
+                    const post = (path, body) =>
+                      fetch(`${baseUrl.replace(/\/+$/, "")}/prismatic/${path}?tenantId=${encodeURIComponent(tenantId)}`, {
+                        method: "POST",
+                        headers: buildHmacHeaders({ body, secret: secretKey, timestamp: Math.floor(Date.now() / 1000).toString(), tenantId }),
+                        body,
+                      });
+
+                    const read = "getPaymentsByInvoiceInternalId";
+                    let listed;
+                    try {
+                      listed = await post(read, JSON.stringify({ invoiceInternalId: invoiceId }));
+                    } catch {
+                      return fail("dealhub_unreachable", `${read}: network error`);
+                    }
+                    if (!listed.ok) return fail(`dealhub_http_${listed.status}`, `${read}: HTTP ${listed.status}`);
+                    const dealhubPayments = await listed.json().catch(() => null);
+                    if (!Array.isArray(dealhubPayments)) return fail("dealhub_bad_payments", `${read}: unexpected response`);
+
+                    const known = dealhubPayments.find((d) => d?.paymentInternalId === payment.id);
+                    if (known) {
+                      logger.info(`Rillet payment ${payment.id} is already in DealHub (${known.id}): not sent again`);
+                      return { data: { shouldContinue: true, reason: null, paymentId: payment.id } };
+                    }
+                    const amounts = [];
+                    for (const d of dealhubPayments) {
+                      const amount = String(d?.amount);
+                      if (!Number.isFinite(Number(d?.amount)) || !DECIMAL.test(amount)) {
+                        return fail("dealhub_bad_payments", `DealHub payment ${d?.id} has a malformed amount`);
+                      }
+                      amounts.push(amount);
+                    }
+                    const invoiceBalance = addDecimals([String(stepResults.checkInvoice.results.total), ...amounts.map(negate)]);
                     // TARGET Q22 (interim): one DealHub bank account (BANK-…) for every payment. Empty: none sent, as Xero.
                     const bankAccountId = (configVars["DealHub Bank Account Id"] ?? "").trim();
 
@@ -1856,23 +1880,17 @@ flows:
                       externalId: payment.id,
                       internalId: payment.id,
                       amount: Number(payment.amount),
-                      invoice_balance: payment.invoiceBalance,
+                      invoice_balance: invoiceBalance,
                       currency: payment.currency,
                       // Rillet gives a date only; noon UTC shows the same day in DealHub from UTC-11 to UTC+11.
                       payment_date: `${payment.date}T12:00:00Z`,
                       payment_type: "EXTERNAL",
                       note: `Imported from Rillet payment ${payment.id}`,
                     });
-                    const timestamp = Math.floor(Date.now() / 1000).toString();
-                    const url = `${baseUrl.replace(/\/+$/, "")}/prismatic/syncPayment?tenantId=${encodeURIComponent(tenantId)}`;
 
                     let response;
                     try {
-                      response = await fetch(url, {
-                        method: "POST",
-                        headers: buildHmacHeaders({ body, secret: secretKey, timestamp, tenantId }),
-                        body,
-                      });
+                      response = await post("syncPayment", body);
                     } catch {
                       return fail("dealhub_unreachable", "network error");
                     }
