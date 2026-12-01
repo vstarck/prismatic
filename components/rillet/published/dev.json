@@ -1,9 +1,9 @@
 {
-  "version": 14,
-  "signature": "1659aaf1b668b4da1a14145f7727c24187fd5045",
-  "date": "2026-11-26T18:49:14.484Z",
-  "componentCommit": "ba9c53ca28fd1a5ab819d6cbd97a1ba2654e046b",
-  "repoCommit": "442a7fc2ea568c06a8988f8fbdd6fc97425cd735",
+  "version": 15,
+  "signature": "57e78a91a22d0501ac7148d391d22800dad4ebf9",
+  "date": "2026-12-01T12:54:19.326Z",
+  "componentCommit": "19686a3f461c2db742be0704b484baed7c31dc25",
+  "repoCommit": "f21d3cfd3df8e7f5ecccc1b0a68c1c098e2154a1",
   "surface": {
     "actions": {
       "createCustomer": {
@@ -55,6 +55,10 @@
           "date": {
             "type": "string",
             "required": true
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "required": false
           },
           "invoiceId": {
             "type": "string",
