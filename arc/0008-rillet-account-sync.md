@@ -78,4 +78,7 @@ contacts beyond the billing contact already mapped by Build Customer.
   `OfbrjNuhiLsUI6GB` "December", same as their Rillet customers. INV-000005 belongs to Valentin; the mapping (customer =
   the invoice payload's `account.id`, named after `account.name`) is right. No liable-account case here (Q17 stays open
   in general).
+- 2026-12-01: Scaffolding released to DEV: backup `94f7d00` (== v14 source), replace-import (re-export == rillet.yml;
+  test URLs of the 5 existing flows unchanged, Account Sync added), integration v15 published from `94f7d00`. Next: instance
+  update, a customer rename in Rillet, check the Account Sync log.
 
