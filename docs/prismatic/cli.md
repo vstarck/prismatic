@@ -118,7 +118,7 @@ Source: llms-full #102 Listing Resources with Prism CLI; <https://prismatic.io/d
 |---|---|---|
 | `prism integrations list [--search <text>] [--customer <id>] [--org-only] [--show-all-versions]` | 🟢 | Add `-x` to get `SW5…` IDs. The ID is also in the designer URL. |
 | `prism integrations versions <id> [--latest-available]` | 🟢 | Version IDs, for instances and marketplace commands. |
-| `prism integrations export <id> > file.yaml` | 🟢 | Writes YAML to stdout. |
+| `prism integrations export <id> > file.yaml` | 🟢 | Writes YAML to stdout. **prism 11 (observed 2026-12-01):** the output is `definition: "<the YAML as one string>"`; take `.definition` before comparing or committing. |
 | `prism integrations export <id> --latest-components` | 🟢 | Uses the latest component versions on import, for cross-region moves where component versions differ. |
 | `prism integrations export <id> --version <n>` | 🟢 | "Define the definition version to export." UNVERIFIED whether this means the YAML `definitionVersion` or an integration version number. |
 | `prism integrations validate-yaml <path\|->` | 🟢 | Validates YAML **without importing**. `-` reads stdin. Run it before every import. |
