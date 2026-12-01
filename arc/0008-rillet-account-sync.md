@@ -86,4 +86,7 @@ contacts beyond the billing contact already mapped by Build Customer.
   Rillet Webhook routed it (Route Event → Account → Invoke Account Sync), Account Sync resolved DealHub account
   `jBFbifx9eom7jthu` and the stub returned `no_dealhub_endpoint` for the new name. Edit → run end ≈ 9 s (delivery 1.4 s;
   ~4 s in Prismatic's FIFO queue with nothing ahead). Rillet's `name_on_invoice` kept the old name.
+- 2026-12-01: NetSuite has no account-update precedent (no customer update anywhere; its `updateAccount` step is the
+  ACCOUNT callback to DealHub with ids). Candidate Rillet → DealHub path to ask DealHub about: the same callback, if it
+  accepted account fields.
 

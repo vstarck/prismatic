@@ -49,6 +49,11 @@ Bills, vendors, journal entries, reports (unless the target doc changes).
 - [ ] Grow the surface (order in the log's "Next (component)"; `pii-in-console` fix before any action with a debug input ships)
 - [ ] Router: replace the fixed 40 s sleep with a bounded poll-until-complete loop; single callback path (router only)
 - [ ] Customer, Invoice Created, Invoice Cancelled flows
+- [ ] ACCOUNT callback when Find Customer finds the customer but DealHub has no ERP ids (NetSuite's "Account Needs
+      Update?" → `updateAccount` callback in Invoice Posted): today a pre-existing customer, or a lost first callback,
+      leaves DealHub without the account's Rillet ids
+- [ ] Look the customer up by `accountSyncData.erpInternalId` first (Get Customer, rillet v18), then by our reference
+      (NetSuite: erpInternalId, then the validation field): respects links DealHub already holds; part of Q6
 - [ ] (P1) Rillet webhook router with HMAC verification + dedup
 - [ ] `iview check` rule ideas: flows calling Rillet without an idempotency key (heuristic), and synchronous agentic flows
 
@@ -106,4 +111,9 @@ Bills, vendors, journal entries, reports (unless the target doc changes).
   Create Account Rillet (Prismatic: no concurrency control on sync flows). Fix chosen: an Idempotency-Key on customer
   creation, honoured by Rillet sequentially and concurrently (sandbox, 2026-12-01; 409 to the concurrent duplicate,
   which the client already retries when keyed). Other findings of the review: summary in the session, to triage.
+- 2026-12-01: Compared with NetSuite Subskribe (the client's reference). Same router contract; ours better on
+  find-before-create, idempotency keys, invoice dedup before the line loop, no shared instance state, no payload logging.
+  NetSuite does two things we don't (tasks added): the ACCOUNT callback for an existing customer, and the erpInternalId
+  lookup. NetSuite never updates a customer (no `updateRecord`/upsert; its `updateAccount` is a DealHub callback), so
+  Account Sync (arc 0008) has no NetSuite precedent. TARGET: Q23 credit memos, Q24 callback message field, stale P0s fixed.
 
