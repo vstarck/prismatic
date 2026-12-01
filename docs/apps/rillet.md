@@ -38,6 +38,13 @@ HTTP component steps or code steps (`fetch` is built in), or build a custom conn
   `POST /invoices/{invoice_id}/payments`**: the same key and body posted twice returned 200 both times with the same
   payment id (`01a23198-8d1a-…`), and the invoice held one new payment. Not tested: the retention window (guide: 24 h),
   the same key with a different body, a concurrent duplicate (guide: 409), and `POST /customers`.
+- **Guide vs observed (re-read 2026-12-01, [Getting started](https://docs.api.rillet.com/docs/getting-started.md)):**
+  the payment result matches the guide: any POST, response saved for 24 h, a failed create (e.g. a validation error) is
+  not saved and can be retried with the same key, a request arriving while the first is still processing gets 409. The
+  published spec changed since our copy (2026-11-02; now sha256 `05c172f7…`, still `v4.0`): it defines an
+  `Idempotency-Key` header parameter on some newer endpoints (contracts, adjustments, prepaid expenses, subsidiaries;
+  there the same key with a different body or path → 409), but still not on `POST /invoices/{invoice_id}/payments`.
+  So payments rely on the guide's general rule, confirmed by the test, not on the spec.
 - **Until a sandbox test shows the header works on a given endpoint, treat that create as non-idempotent** (payments: works, see above). For customers and invoices,
   search by external reference before creating. Payments have no external reference (see below), so nothing on
   Rillet's side dedups them.
@@ -183,6 +190,9 @@ All from the spec. Lists take `limit` and `cursor`. `sort_by` sorts **descending
   - **Accepted:** USD $1.00 on `11112` (Mercury Checking UK, GBP, UK subsidiary) → 200: Rillet doesn't check the bank
     account's currency or subsidiary against the invoice. Picking the right account is on us.
   - The two payments created were deleted (204); the invoice was back to $1,203.25 due.
+  - Docs: none of the three error types is documented (the spec gives payments only `200` and `default: Error`; the
+    guide says 4xx bodies follow RFC 9457). The spec's description hints at the cash account check ("a GL account code
+    that maps to a funded cash account") but says nothing on overpayment, currency, or the account's currency.
 - **Unknown invoice id (curl + live test, sandbox, 2026-11-20):** `GET /invoices/{id}/payments` answers **200
   `{"payments": []}`**, not 404, while `GET /invoices/{id}` answers 404; a non-UUID id gets 400
   (`IllegalArgumentException`). So an empty payment list doesn't prove the invoice exists.
