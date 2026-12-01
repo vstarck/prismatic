@@ -34,7 +34,9 @@ contacts beyond the billing contact already mapped by Build Customer.
 - [ ] Field list: which fields change on each side and map both ways (name, emails, billing address, tax ids?),
       from Build Customer's mapping and Rillet's customer schema (`docs/apps/rillet.md`)
 - [ ] Rillet `customer-updated` webhook: a real delivery (envelope, `id` = customer id?) and what fires it (UI edit,
-      API `PUT`, metadata `PATCH`); whether our own `PUT` fires it (echo). Sandbox writes: approval per action
+      API `PUT`, metadata `PATCH`); whether our own `PUT` fires it (echo). Sandbox writes: approval per action.
+      Partly done 2026-12-01: UI edit → `CUSTOMER` / `UPDATED`, `id` = customer id, no fields, ~0.4 s; needs
+      `customer:update` on the webhook. Open: API `PUT`, metadata `PATCH`
 - [ ] Rillet customer update: `PUT /customers/{id}` is a full replace (omitted fields are wiped): component action
       "Update Customer Fields" (read, merge, write), already in the component README as to do
 - [ ] Echo and conflict rule: how a change we wrote is recognised when it comes back, and what "DealHub wins" means
@@ -66,4 +68,10 @@ contacts beyond the billing contact already mapped by Build Customer.
 - 2026-12-01: Scaffolding first, one field (the customer name), Rillet → DealHub: Rillet Webhook gains a CUSTOMER/UPDATED
   branch that invokes a new async FIFO flow "Account Sync" (Get Customer → ours? → DealHub read and write as stubs until
   DealHub has endpoints). Started with the component: Get Customer, test-first (10 tests), builder surface and probe.
+- 2026-12-01: First customer event captured (maintainer renamed customer `01a1ef4f-…` in Rillet's UI): `CUSTOMER` /
+  `UPDATED`, `id` = customer id, envelope only. Mapping question raised: the maintainer sees DealHub account "December"
+  invoiced to Rillet customer "Valentin" (`dealhub` ref `jBFbifx9eom7jthu`, also INV-000003 and INV-000005). We key the
+  customer on the invoice payload's `account.id` and name it after `account.name` at creation, so the payload's account may
+  be the billing (liable) account, not the subscription's: TARGET Q17, to confirm in DealHub. It decides which DealHub
+  account a Rillet customer edit belongs to.
 
