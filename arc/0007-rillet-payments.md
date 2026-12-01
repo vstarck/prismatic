@@ -86,6 +86,9 @@ FX (cross-currency) payments.
       (v13 shipped without it: missing from the builder surface); live-tested 2026-11-27
 - [ ] Component: Create Invoice Payment takes an Idempotency Key (sent as the `Idempotency-Key` header, honoured by
       Rillet: 2026-12-01), e.g. a UUID from the DealHub payment id, so a retried Payment Sync creates no second payment
+      Built 2026-12-01 (DealHub `60b66c9`, `c8d7c56`, `19686a3`; design
+      `docs/superpowers/specs/2026-12-01-rillet-payment-idempotency-key-design.md`): input + header, the client retries a
+      keyed POST on 5xx, dropped connection and 409 (not on timeout). Reviewed; not pushed or published yet (rillet v15)
 - [ ] Flow, steps, tests, YAML; mocked runs; end-to-end with DealHub
 
 ## Findings (2026-11-19)
@@ -375,3 +378,6 @@ Send to DealHub's developers (maintainer: they will make reasonable changes). R1
   header is honoured on payments (same id twice). So DealHub → Rillet can map Rillet's refusals to PRD reasons
   (`AMOUNT_MISMATCH`, a currency reason, `CASH_ACCOUNT_NOT_MAPPED`) and dedup retries with the key; the cash account
   mapping must pick an account in the invoice's currency itself. Test payments deleted. Details: `docs/apps/rillet.md`.
+- 2026-12-01: Create Invoice Payment: optional Idempotency Key built (DealHub `60b66c9`..`19686a3`), final review clean
+  (2 minors deferred: retry tests don't assert the key is re-sent; live test header needs 2.00 due). Next: push, v15
+  publish (approval), optional live write test.
