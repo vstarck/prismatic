@@ -34,7 +34,11 @@ HTTP component steps or code steps (`fetch` is built in), or build a custom conn
   proposal. Ignored when approvals are disabled or the invoice belongs to a contract. Use a new key for a distinct
   proposal."*
 - `POST /customers` and `POST /invoices/{invoice_id}/payments` have no idempotency parameter in the spec.
-- **Until a sandbox test shows the header works, treat every create as non-idempotent.** For customers and invoices,
+- **Observed (curl, sandbox, 2026-12-01, approved write):** the `Idempotency-Key` header **is honoured on
+  `POST /invoices/{invoice_id}/payments`**: the same key and body posted twice returned 200 both times with the same
+  payment id (`01a23198-8d1a-…`), and the invoice held one new payment. Not tested: the retention window (guide: 24 h),
+  the same key with a different body, a concurrent duplicate (guide: 409), and `POST /customers`.
+- **Until a sandbox test shows the header works on a given endpoint, treat that create as non-idempotent** (payments: works, see above). For customers and invoices,
   search by external reference before creating. Payments have no external reference (see below), so nothing on
   Rillet's side dedups them.
 
@@ -170,6 +174,15 @@ All from the spec. Lists take `limit` and `cursor`. `sort_by` sorts **descending
 - **Observed through the component (rillet v14 Create Invoice Payment, sandbox, 2026-11-27):** the same answer as the
   2026-11-19 curl: payment `UNCLEARED`, amount normalized (`"1.00"` sent, `"1"` back), `amount_due` reduced by it,
   the invoice's `updated_at` set to the payment's.
+- **Refusals (curl, sandbox, 2026-12-01, approved writes on INV-TEST-1, USD, $1,203.25 due):** typed problem+json errors,
+  nothing created:
+  - overpayment by 1¢ ($1,203.26) → 400 `InvoiceOverpaymentError` *"Cannot overpay invoice"* (no tolerance);
+  - EUR on a USD invoice → 400 `PaymentCurrencyMismatch` *"Payment currency EUR does not match invoice currency USD"*;
+  - `account_code` `40110` (not a bank account) → 400 `AccountNotMappedToACashAccount` *"Account 40110 must be mapped to a
+    bank account."*
+  - **Accepted:** USD $1.00 on `11112` (Mercury Checking UK, GBP, UK subsidiary) → 200: Rillet doesn't check the bank
+    account's currency or subsidiary against the invoice. Picking the right account is on us.
+  - The two payments created were deleted (204); the invoice was back to $1,203.25 due.
 - **Unknown invoice id (curl + live test, sandbox, 2026-11-20):** `GET /invoices/{id}/payments` answers **200
   `{"payments": []}`**, not 404, while `GET /invoices/{id}` answers 404; a non-UUID id gets 400
   (`IllegalArgumentException`). So an empty payment list doesn't prove the invoice exists.
@@ -248,9 +261,9 @@ Source: `integrations/rillet-webhook-capture/`, Capture step results (arc 0007).
 ## To verify with sandbox access
 - ~~Payments on `REVENUE_RECOGNITION_ONLY` invoices~~: accepted, `status` and `amount_due` move (2026-11-19, see
   [Invoice payments](#invoice-payments)).
-- Payments: overpayment, wrong-currency or non-cash `account_code` errors.
+- ~~Payments: overpayment, wrong-currency or non-cash `account_code` errors~~: all refused, typed (2026-12-01, see [Invoice payments](#invoice-payments)).
 - What `AR_ONLY` does, and whether Rillet supports it.
-- Whether the `Idempotency-Key` header is honoured on `POST /customers` and `POST /invoices/{id}/payments`.
+- Whether the `Idempotency-Key` header is honoured on `POST /customers` (payments: yes, 2026-12-01), and its retention window.
 - Approval workflow: does the approved invoice keep its `external_references`? Does `invoice-created` fire on approval?
 - How a payment goes from `UNCLEARED` to cleared (a deleted payment fired `invoice-payment-updated` on 2026-11-23, not on 2026-11-30).
 - ~~Webhook signature key handling~~: Base64-decoded token (2026-11-23, see Webhooks, Observed).

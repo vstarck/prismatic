@@ -84,6 +84,8 @@ FX (cross-currency) payments.
 - [x] Component: Create Invoice Payment (`POST /invoices/{id}/payments`). Built 2026-11-26 (DealHub `b9e043c`, live test
       `ba9c53c`; design `docs/superpowers/specs/2026-11-26-rillet-create-invoice-payment-design.md`). Published as `rillet` v14 to DEV
       (v13 shipped without it: missing from the builder surface); live-tested 2026-11-27
+- [ ] Component: Create Invoice Payment takes an Idempotency Key (sent as the `Idempotency-Key` header, honoured by
+      Rillet: 2026-12-01), e.g. a UUID from the DealHub payment id, so a retried Payment Sync creates no second payment
 - [ ] Flow, steps, tests, YAML; mocked runs; end-to-end with DealHub
 
 ## Findings (2026-11-19)
@@ -367,3 +369,9 @@ Send to DealHub's developers (maintainer: they will make reasonable changes). R1
   1 − 5 − 5 = −9). DealHub Balance Due $0.50. Run failed at Build Response naming the two $5, as designed.
 - 2026-11-30: Bank account (TARGET Q22): DealHub has a List Bank Accounts endpoint on its roadmap; the maintainer asked
   for it as a `dealhub-billy` action. Until then every payment goes to the placeholder `DealHub Bank Account Id`.
+- 2026-12-01: Rillet sandbox checks for Phase 2 (INV-TEST-1, approved; instance Payment Sync on Outbound only):
+  overpayment by 1¢, EUR on a USD invoice and a non-bank `account_code` are refused with typed 400s; a USD payment on
+  the UK/GBP bank account is accepted (Rillet doesn't match account to currency or subsidiary); the `Idempotency-Key`
+  header is honoured on payments (same id twice). So DealHub → Rillet can map Rillet's refusals to PRD reasons
+  (`AMOUNT_MISMATCH`, a currency reason, `CASH_ACCOUNT_NOT_MAPPED`) and dedup retries with the key; the cash account
+  mapping must pick an account in the invoice's currency itself. Test payments deleted. Details: `docs/apps/rillet.md`.
