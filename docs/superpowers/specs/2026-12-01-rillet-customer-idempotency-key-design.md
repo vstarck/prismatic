@@ -20,6 +20,9 @@ sequentially and concurrently (sandbox, 2026-12-01: the concurrent duplicate get
   dropped connection, so the losing run of a race gets the winning run's customer. Help text: one sentence.
 - Integration: Get Account Input returns `idempotencyKey: dealhub:account:<accountId>`; Create Customer passes it. All
   rillet steps move from v14 to v17 (v15/v16: payment key and readability, surface otherwise unchanged).
+- Same key, different body (sandbox, 2026-12-01): 409 for as long as the key lives, never the first customer. So
+  the losing run gets the first customer only when both bodies match; otherwise it fails after the retries and a
+  resync links it. No duplicate either way. A failed create (4xx) isn't stored under the key.
 - Key scope: Rillet keeps keys per API key, i.e. per Rillet org; one DealHub tenant per org, so the account id is
   enough. After 24 h the key expires, but by then Find Customer finds the customer.
 

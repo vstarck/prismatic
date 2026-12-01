@@ -41,7 +41,10 @@ HTTP component steps or code steps (`fetch` is built in), or build a custom conn
 - **Observed on `POST /customers` (curl, sandbox, 2026-12-01, approved writes):** honoured too. Same key and body twice
   in a row → 200 both times, same customer id, one customer (`IDEM-TEST-1796134181`). Same key sent **concurrently** →
   one 200 and one **409** with Spring's default body `{"timestamp","status":409,"error":"Conflict","path"}` (not
-  problem+json), one customer (`IDEM-RACE-1796134195`). Both test customers stay in the sandbox.
+  problem+json), one customer (`IDEM-RACE-1796134195`). **Same key, different body** (another email), sequential or
+  concurrent → the second gets **409** (Spring body), never the first customer; one customer (`IDEM-DIFF-1796134614`,
+  `IDEM-DIFFC-1796134614`). **A failed create isn't stored:** a 400 (`Constraint Violation`, no name) with a key, then a
+  valid body with the same key → 200, one customer (`IDEM-FAIL-1796134614`), as the guide says. All test customers stay.
 - **Guide vs observed (re-read 2026-12-01, [Getting started](https://docs.api.rillet.com/docs/getting-started.md)):**
   the payment result matches the guide: any POST, response saved for 24 h, a failed create (e.g. a validation error) is
   not saved and can be retried with the same key, a request arriving while the first is still processing gets 409. The

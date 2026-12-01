@@ -48,7 +48,7 @@ Webhook trigger, **Response type: Synchronous** (Invoice Posted reads its result
 | 3 | Find Customer | rillet → Find Customer by External Reference | `connection` = cv Rillet Connection · `externalReferenceType` = cv External Reference Type · `externalReferenceId` = ref `getAccountInput.results.accountId` |
 | 4 | Customer Exists | branch → If Condition is Met | branch "Yes": `isTrue(ref findCustomer.results.found)`; else branch "Else" |
 | 4.Else.1 | Build Customer | code | `steps/build-customer.cjs` |
-| 4.Else.2 | Create Customer | rillet → Create Customer | `connection` = cv Rillet Connection · `customer` = ref `buildCustomer.results` · `idempotencyKey` = ref `getAccountInput.results.idempotencyKey` (`dealhub:account:<accountId>`; rillet v17): two Invoice Posted runs for a new account at once get one customer (Rillet answers the second 409, the client retries) |
+| 4.Else.2 | Create Customer | rillet → Create Customer | `connection` = cv Rillet Connection · `customer` = ref `buildCustomer.results` · `idempotencyKey` = ref `getAccountInput.results.idempotencyKey` (`dealhub:account:<accountId>`; rillet v17): two Invoice Posted runs for a new account at once get one customer (Rillet answers the second 409; the client's retry gets the first customer when the bodies match, otherwise that run fails and a resync links it) |
 | 5 | Build Account Response | code | `steps/build-account-response.cjs` |
 | 6 | Has Customer | branch → If Condition is Met | branch "Yes": `isTrue(ref buildAccountResponse.results.found)`; else branch "Else" |
 | 6.Else.1 | Return Customer Error | stop-execution → Stop Execution | `statusCode` `404` · `jsonBody` = ref `buildAccountResponse.results.response` (`{ error }`): early return |
