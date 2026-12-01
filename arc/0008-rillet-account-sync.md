@@ -43,7 +43,7 @@ contacts beyond the billing contact already mapped by Build Customer.
       without timestamps on both sides (design)
 
 - [x] Component: Get Customer (`GET /customers/{id}` → `{ found, customer }`, 404 → `found: false`), the Rillet → DealHub
-      flow's first read. Built 2026-12-01 (DealHub repo), not published yet (rillet v18)
+      flow's first read. Published as `rillet` v18 to DEV (2026-12-01, from `e48737a`)
 
 ### Blocked on DealHub
 - [ ] Rillet → DealHub needs a DealHub endpoint to update an account from the ERP: none known (`dealhub-billy` has only
