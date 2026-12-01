@@ -32,8 +32,10 @@ module.exports = async ({ logger, configVars }, stepResults) => {
     logger.info(`Rillet payment ${payment.id} is already in DealHub (${known.id}): not sent again`);
     return synced;
   }
-  const malformed = dealhubPayments.find((d) => !DECIMAL.test(String(d?.amount)));
-  if (malformed) return fail("dealhub_bad_payments", `DealHub payment ${malformed?.id} has a malformed amount`);
+  const malformed = dealhubPayments.filter((d) => !DECIMAL.test(String(d?.amount)));
+  if (malformed.length) {
+    return fail("dealhub_bad_payments", `DealHub payment ${malformed[0]?.id} has a malformed amount`);
+  }
   const total = String(stepResults.checkInvoice.results.total);
   const invoiceBalance = subtract(total, dealhubPayments.map((d) => String(d.amount)));
   // Interim: one DealHub bank account (BANK-…) for every payment. Empty: none sent, as Xero.

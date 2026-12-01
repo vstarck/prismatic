@@ -18,15 +18,16 @@ Behaviour unchanged (exceptions listed); the existing tests prove it, updated on
 1. `?.` / `??` everywhere instead of `a && a.b && a.b.c`.
 2. A found-lookup read once (`wasFound`) in Build Account/Invoice Response and Get Customer Id.
 3. `configVar()` in Build Customer; optional fields with `if (x) body.k = …` (Build Invoice, Sync Payment).
-4. Sync Payment: one `postDealhub()` helper returning the parsed result or a failure; cents arithmetic; the amount check
-   by `Number.isFinite` alone; "TARGET Q22" reference replaced by plain words. Get DealHub Payments builds its request
+4. Sync Payment: one signed `postDealhub()` helper (same text in Get DealHub Payments); integer-unit arithmetic; the
+   amount check by the decimal pattern alone; "TARGET Q22" reference replaced by plain words. Get DealHub Payments builds its request
    with the same helper text.
 5. Impossible guards out: Build Payments Response (`Array.isArray`, `?? "?"`), Build Invoice's currency re-assert
    (Build Line asserts it), Check Invoice's unread `amountDue`.
 6. Validate Line: plain field search, message "has no valid <field>"; `n` → `lineNo`.
 7. Report Error steps (`build-error-email`, `get-recipients`, `check-recipients`; used by `rillet-dev`): 2–3 line
    headers (details to `integrations/rillet-dev/README.md`), no step-id constants, Map-based dedupe, no Xero jab.
-8. Identical `assert` copies; lines ≤ 120 columns.
+8. `assert` copies identical where the flow is synchronous; lines ≤ 120 columns; messages kept whole (not split
+   into fragments to fit).
 
 ## Component (`external/prismatic/components/rillet`), one publish (v16)
 1. Each rule stated once: "messages never quote values" in `errors/RilletApiError.ts`; retry policy in `shouldRetry`.
@@ -35,3 +36,8 @@ Behaviour unchanged (exceptions listed); the existing tests prove it, updated on
    Customer/Invoice bodies.
 4. Client: drop the unused `debug` option; `shouldRetry` as early returns; plain interceptor message.
 5. Small: `RilletWebhookError` message map, `Number(amount) <= 0`, Health Check's double validation, restating comments.
+
+## Outcome (2026-12-01)
+Fresh review of both diffs: no Critical. Fixed: a `null` DealHub payment entry made Sync Payment throw (test added);
+Get Payments Input's input check reverted to the plain form; messages rejoined; stale retry comment and long lines.
+Deliberately unchanged messages except Validate Line ("has no valid <field>") and the webhook MISSING_HEADER text.

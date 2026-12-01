@@ -68,7 +68,7 @@ function escapeHtml(value) {
     .replace(/'/g, "&#39;");
 }
 
-// Throws with `message` when `condition` is falsy. The message becomes the HTTP 400 body of a synchronous flow.
+// Throws with `message` when `condition` is falsy.
 function assert(condition, message) {
   if (!condition) throw new Error(message);
 }

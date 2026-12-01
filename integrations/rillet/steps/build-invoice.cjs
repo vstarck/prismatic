@@ -19,12 +19,17 @@ module.exports = async ({ logger, configVars }, stepResults) => {
   // Every line must have come back from the loop, in order.
   const results = stepResults.loopOverItems.results;
   const items = Array.isArray(results) ? results : [];
-  const failed = `INVOICE_CREATE_FAILED: invoice ${number}`;
-  const count = `${items.length} item(s) for ${lines.length} line(s)`;
-  assert(items.length === lines.length, `${failed}: the line loop returned ${count}.`);
+  assert(
+    items.length === lines.length,
+    `INVOICE_CREATE_FAILED: invoice ${number}: ` +
+      `the line loop returned ${items.length} item(s) for ${lines.length} line(s).`,
+  );
   items.forEach((item, i) => {
     const lineNo = lines[i].invoiceLineNumber || i + 1;
-    assert(item?.external_references?.[0]?.id === lines[i].id, `${failed}: loop item ${i + 1} is not line ${lineNo}.`);
+    assert(
+      item?.external_references?.[0]?.id === lines[i].id,
+      `INVOICE_CREATE_FAILED: invoice ${number}: loop item ${i + 1} is not line ${lineNo}.`,
+    );
   });
 
   const body = {

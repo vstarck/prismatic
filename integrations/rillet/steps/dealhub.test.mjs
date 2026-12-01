@@ -220,6 +220,7 @@ test('syncPayment fails the payment, without throwing, when the re-read fails', 
     [() => ({ status: 200, body: {} }), 'dealhub_bad_payments', 'getPaymentsByInvoiceInternalId: unexpected response'],
     [() => ({ status: 200, body: [{ id: 'dh-1', paymentInternalId: null, amount: 'abc' }] }), 'dealhub_bad_payments', 'DealHub payment dh-1 has a malformed amount'],
     [() => ({ status: 200, body: [{ id: 'dh-1', paymentInternalId: null }] }), 'dealhub_bad_payments', 'DealHub payment dh-1 has a malformed amount'],
+    [() => ({ status: 200, body: [null] }), 'dealhub_bad_payments', 'DealHub payment undefined has a malformed amount'],
   ];
   for (const [respond, reason, detail] of cases) {
     const calls = stubFetch(respond);

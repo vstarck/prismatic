@@ -5,18 +5,22 @@ const OFF = ["Outbound only (DealHub -> Rillet)", "Off"];
 
 module.exports = async ({ logger, configVars }, stepResults) => {
   const data = stepResults.updateInvoicePaymentsTrigger.results.body.data;
-  const onlyInvoiceId = data?.constructor === Object && Object.keys(data).join() === "invoiceId";
-  const invoiceId = onlyInvoiceId && typeof data.invoiceId === "string" ? data.invoiceId.trim() : "";
-  if (!invoiceId) throw new Error("Update Invoice Payments expects { invoiceId }");
+  const isPlainObject = data !== null && typeof data === "object" && !Array.isArray(data);
+  const invoiceId = isPlainObject && typeof data.invoiceId === "string" ? data.invoiceId.trim() : "";
+  if (!invoiceId || Object.keys(data).length !== 1) throw new Error("Update Invoice Payments expects { invoiceId }");
 
   const lever = configVars["Payment Sync"] ?? "";
   if (ON.includes(lever)) return { data: { invoiceId, shouldContinue: true } };
   if (!OFF.includes(lever)) {
-    const expected = "As DealHub, Inbound only (Rillet -> DealHub), Outbound only (DealHub -> Rillet) or Off";
-    throw new Error(`Payment Sync has an unknown value: expected ${expected}`);
+    throw new Error(
+      "Payment Sync has an unknown value: expected As DealHub, Inbound only (Rillet -> DealHub), " +
+        "Outbound only (DealHub -> Rillet) or Off",
+    );
   }
 
-  const off = `Rillet → DealHub payments are switched off in this instance (Payment Sync = ${lever})`;
-  logger.info(`${off}: invoice ${invoiceId} not synced.`);
+  logger.info(
+    `Rillet → DealHub payments are switched off in this instance (Payment Sync = ${lever}): ` +
+      `invoice ${invoiceId} not synced.`,
+  );
   return { data: { invoiceId, shouldContinue: false, reason: "inbound_switched_off" } };
 };
