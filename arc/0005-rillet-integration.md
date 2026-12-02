@@ -127,4 +127,5 @@ Bills, vendors, journal entries, reports (unless the target doc changes).
   ERP-fed dropdown), Get Subsidiary in Invoice Posted, guard on subsidiary mismatch. Probes first: Rillet accepts the
   same external number in two subsidiaries, converts currency itself, has ELIMINATION subsidiaries. Not released yet.
 - 2026-12-02: Subsidiary mapping released (integration v17) and verified: wizard table renders (Rillet's legal entities in the dropdown), INV-000008 recorded under the mapped US subsidiary. Cosmetic fix pending: the entity column's title.
+- 2026-12-02: The Entity Subsidiary Mapping form moved into the rillet component (data source `subsidiaryMapping`, v20); integration v18 verified (INV-000009 created under the mapped subsidiary; INV-000008 re-sent and linked, guard passed).
 
