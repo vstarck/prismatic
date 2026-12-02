@@ -1,0 +1,31 @@
+{
+  "connection": { "key": "rilletApiKey", "values": { "environment": "sandbox" } },
+  "cases": [
+    {
+      "name": "lists legal entities",
+      "expect": "success",
+      "inputs": {},
+      "http": [
+        {
+          "method": "GET",
+          "url": "https://sandbox.api.rillet.com/subsidiaries",
+          "status": 200,
+          "body": { "subsidiaries": [{ "id": "0199e21a-14c2-7abc-9d3e-000000000001", "legal_name": "{{PII}} Ltd", "trade_name": null, "currency": "USD", "type": "LEGAL_ENTITY" }] }
+        }
+      ]
+    },
+    {
+      "name": "api error echoes the request",
+      "expect": "success",
+      "inputs": {},
+      "http": [
+        {
+          "method": "GET",
+          "url": "https://sandbox.api.rillet.com/subsidiaries",
+          "status": 422,
+          "body": { "detail": "Unprocessable request for {{PII}}" }
+        }
+      ]
+    }
+  ]
+}
