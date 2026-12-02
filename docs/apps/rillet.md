@@ -283,9 +283,16 @@ Source: `integrations/rillet-webhook-capture/`, Capture step results (arc 0007).
   numbering "sequences across subsidiaries"; used numbers are never reused.
 - In our sandbox (1,073 invoices, US and UK subsidiaries) no number repeats, and Rillet's own numbering is one sequence
   across the organization (UK continues after US). All 22 externally sent invoices are in the US subsidiary.
-- Untested: a second `INV-000001` in another subsidiary (rejected, linked, or created). Our own Find Invoice (search by
-  `CUSTOMER_CUSTOM` = the bare number) would link it to the US invoice and report SUCCESS whatever Rillet allows: an
-  entity-specific reference is needed if DealHub numbers per entity (TARGET Q25).
+- **Probed (curl, sandbox, 2026-12-02, approved writes, both deleted after: 204, then 404):**
+  - A second `INV-000001` (`REVENUE_RECOGNITION_ONLY`) in the UK subsidiary → **200, created**; the US `INV-000001`
+    untouched. Rillet doesn't enforce invoice number uniqueness across subsidiaries for external numbers.
+  - A USD invoice on the GBP subsidiary → **200**; Rillet sets `exchange_rate: { base: USD, target: GBP, rate, date }`
+    (its own rate, dated the invoice date). The PRD's "Rillet applies its own rate" holds; no currency check needed.
+  - Our own Find Invoice (search by `CUSTOMER_CUSTOM` = the bare number) would still link a UK `INV-000001` to the US one
+    and report SUCCESS: an entity-specific reference is needed if DealHub numbers per entity (TARGET Q25).
+- Subsidiaries (`GET /subsidiaries`): `type` `LEGAL_ENTITY` or `ELIMINATION` (a consolidation entity; the sandbox has
+  one, child of the US parent). Fields: `id`, `legal_name` (null on the elimination one), `trade_name`, `currency`,
+  `timezone`, `parent_subsidiary_id`. A mapping dropdown should offer only `LEGAL_ENTITY`.
 
 ## To verify with sandbox access
 - ~~Payments on `REVENUE_RECOGNITION_ONLY` invoices~~: accepted, `status` and `amount_due` move (2026-11-19, see
