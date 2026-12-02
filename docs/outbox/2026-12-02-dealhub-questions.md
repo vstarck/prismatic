@@ -6,7 +6,8 @@ Rillet → DealHub payments working end to end.
 
 ## A. Decisions (product)
 
-1. **Invoice numbers across legal entities.** Does DealHub number invoices with one sequence across entities, or one
+1. **Invoice numbers across legal entities.** *(Answered by the client's developer, 2026-12-02: one sequence per entity,
+   no duplicates, "as far as I know"; follow-up asked about per-entity prefixes.)* Does DealHub number invoices with one sequence across entities, or one
    per entity (two entities can both issue `INV-000001`)? The invoice event carries no unique invoice id besides the
    number, and Rillet accepts the same number in two subsidiaries (tested). If numbers repeat per entity, the reference
    we use to find an invoice again must include the entity, or a UK `INV-000001` would be linked to the US one.
