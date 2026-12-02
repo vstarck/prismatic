@@ -24,7 +24,7 @@ const C = {
   branch: { isPublic: true, key: 'branch', version: 7 },
   crossFlow: { isPublic: true, key: 'cross-flow', version: 4 },
   stop: { isPublic: true, key: 'stop-execution', version: 5 },
-  rillet: { isPublic: false, key: 'rillet', version: 18 },
+  rillet: { isPublic: false, key: 'rillet', version: 20 },
   billy: { isPublic: false, key: 'dealhub-billy', version: 5 },
   loop: { isPublic: true, key: 'loop', version: 6 },
 };
@@ -224,16 +224,15 @@ const accountSync = flow('Account Sync', 'Re-reads one Rillet customer and, when
   respond('Return Sync Response', 'syncAccountName.results'),
 ], FIFO);
 
-// A wizard table (jsonForm) whose form a code data source builds when the wizard shows the page; shape as NetSuite
-// Subskribe's "Subsidiary Field Mapping". Its inputs are org-only and hidden; `connection` is what the code may call.
+// A wizard table (jsonForm) whose form the rillet component's data source builds when the wizard shows the page; shape as
+// "NetSuite old"'s component-backed jsonForm. Its inputs are org-only and hidden.
 const HIDDEN = { orgOnly: true, visibleToCustomerDeployer: false, visibleToOrgDeployer: false };
-const jsonForm = (key, file, connectionVar) => ({
-  dataSource: { component: C.code, key: 'runCodeJsonForm' },
+const rilletForm = (key, dataSourceKey) => ({
+  dataSource: { component: C.rillet, key: dataSourceKey },
   dataType: 'jsonForm',
   defaultValue: '',
   inputs: {
-    code: { meta: HIDDEN, ...value(readFileSync(new URL(`./steps/${file}`, import.meta.url), 'utf8')) },
-    connection: { meta: HIDDEN, ...cv(connectionVar) },
+    connection: { meta: HIDDEN, ...cv('Rillet Connection') },
     contextValue: { meta: HIDDEN, ...value('') },
   },
   key,
@@ -291,7 +290,7 @@ const requiredConfigVars = [
     useScopedConfigVar: BILLY_SCOPED_VAR,
   },
   // PRD Story 1: DealHub entity → Rillet subsidiary, filled by the admin, no default (design 2026-12-02).
-  jsonForm('Entity Subsidiary Mapping', 'subsidiary-form.cjs', 'Rillet Connection'),
+  rilletForm('Entity Subsidiary Mapping', 'subsidiaryMapping'),
 ];
 
 export function integration() {

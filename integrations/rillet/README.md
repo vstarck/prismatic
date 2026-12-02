@@ -17,7 +17,7 @@ The DealHub Subskribe → Rillet integration. Arc 0005. What and why: `TARGET.md
 **Import:** `rillet.yml` is generated from this page and `steps/` by `node integrations/rillet/build-yaml.mjs --write`
 (never edit it by hand; `npm test` fails when it is stale). `prism integrations validate-yaml` passes on it (DEV,
 2026-11-17). Import it in the UI (YAML importer, as a **new** integration) or with `prism integrations import --path`.
-It pins `rillet` v18, `dealhub-billy` v5, the latest public components (code 11, webhook-triggers 9, cross-flow 4, branch 7, stop-execution 5) and the org's scoped Billy connection (id copied from the Xero export), so it
+It pins `rillet` v20, `dealhub-billy` v5, the latest public components (code 11, webhook-triggers 9, cross-flow 4, branch 7, stop-execution 5) and the org's scoped Billy connection (id copied from the Xero export), so it
 imports into DealHub DEV only.
 
 **Build sheet:** the tables below are what `rillet.yml` contains, and the manual fallback. Code steps: the file from `steps/`
@@ -31,7 +31,7 @@ written: they set the step ids the code reads (`Get Account Input` → `getAccou
 |---|---|---|---|---|
 | Rillet Connection | connection, `rillet` → "Rillet API Key" (`rilletApiKey`) | customer | — | environment + API key; Webhook Token (optional, rillet v11): the token of this instance's Rillet webhook, needed by "Rillet Webhook" |
 | External Reference Type | string | org | `dealhub` | customers only; must exist in the customer's Rillet org |
-| Entity Subsidiary Mapping | jsonForm (page "Subsidiaries") | customer | — (no default, PRD) | rows DealHub entity (typed: entity id `ENT-…` or display id `ENT-1`) → Rillet subsidiary (a dropdown of the connection's `LEGAL_ENTITY` subsidiaries, from `steps/subsidiary-form.cjs` at configuration time); every invoice goes to its entity's subsidiary |
+| Entity Subsidiary Mapping | jsonForm (page "Subsidiaries") | customer | — (no default, PRD) | rows DealHub entity (typed: entity id `ENT-…` or display id `ENT-1`) → Rillet subsidiary (a dropdown of the connection's `LEGAL_ENTITY` subsidiaries, from the rillet component's data source `subsidiaryMapping`, v20); every invoice goes to its entity's subsidiary |
 | Rillet Product Id | string | customer | — | every line uses this product |
 | DealHub Bank Account Id | string | customer | empty | DealHub bank account (`BANK-…`) of every payment from Rillet; empty: `payment_bank_account_id` not sent (as Xero). Interim, TARGET Q22 |
 | Payment Sync | picklist (`As DealHub`, `Inbound only (Rillet -> DealHub)`, `Outbound only (DealHub -> Rillet)`, `Off`; arrows in the labels since v11) | org | `As DealHub` | instance lever (2026-11-27): switches a payment direction off here, never on. `As DealHub` (and empty) gates nothing: DealHub's direction routes. Off for Rillet → DealHub: Update Invoice Payments logs and stops at Return Switched Off. An unknown value fails the run |

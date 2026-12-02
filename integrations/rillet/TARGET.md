@@ -226,3 +226,4 @@ RFC 9457 `type`/`detail` in `erpSyncMessage`.
 - 2026-12-01: Dealhub Callback: `erpSyncMessage` carries the sync message (maintainer). Failure: `message` = the error alone, `erpSyncMessage` = `"<flow> execution FAILED, message: <error>"` (NetSuite's split); success: `erpSyncMessage` = the router's message.
 - 2026-12-02: PRD review triaged: Q25–Q28 added; all open DealHub questions consolidated in `docs/outbox/2026-12-02-dealhub-questions.md`.
 - 2026-12-02: Entity → subsidiary mapping (PRD Stories 1, 8): wizard table "Entity Subsidiary Mapping" (jsonForm, Rillet's legal entities in a dropdown), no default ("Rillet Subsidiary Id" removed), `SUBSIDIARY_NOT_MAPPED`; an invoice found by number in another subsidiary fails instead of being linked.
+- 2026-12-02: The Entity Subsidiary Mapping form moved from a code data source in the YAML into the rillet component (data source `subsidiaryMapping`, rillet v20); same table and saved shape. All rillet steps pin v20.

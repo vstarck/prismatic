@@ -80,7 +80,7 @@ test('steps use the latest public component versions', () => {
     'webhook-triggers': 9,
     code: 11,
     'cross-flow': 4,
-    rillet: 18,
+    rillet: 20,
     branch: 7,
     'stop-execution': 5,
     'dealhub-billy': 5,
@@ -294,10 +294,10 @@ test('Update Invoice Payments: async; Is Ours Else = Return Skipped; loop body =
   }
 });
 
-test('every rillet step pins version 18', () => {
+test('every rillet step pins version 20', () => {
   const rillet = doc.flows.flatMap((f) => allSteps(f.steps)).filter((s) => s.action.component.key === 'rillet');
   assert.equal(rillet.length, 9); // 5 in the invoice and account flows, the trigger, Get Invoice, List Invoice Payments, Get Customer
-  for (const s of rillet) assert.equal(s.action.component.version, 18, s.name);
+  for (const s of rillet) assert.equal(s.action.component.version, 20, s.name);
 });
 
 test('no stop step in the new flows has "account" in its name', () => {
@@ -349,19 +349,18 @@ test('Rillet Connection lists every rilletApiKey input, Webhook Token included, 
   });
 });
 
-// PRD Story 1: "Mapping tables the admin fills. DealHub entity → Rillet subsidiary", no default. Shape copied from NetSuite
-// Subskribe's "Subsidiary Field Mapping" (jsonForm, code data source); on its own page after the connection's.
-test('Entity Subsidiary Mapping: a jsonForm fed by the Rillet Connection, on the Subsidiaries page; no default', () => {
+// PRD Story 1: "Mapping tables the admin fills. DealHub entity → Rillet subsidiary", no default. The form comes from the
+// rillet component's data source (shape as "NetSuite old"'s component-backed jsonForm); on its own page after the connection.
+test('Entity Subsidiary Mapping: a jsonForm from the rillet data source, on the Subsidiaries page; no default', () => {
   const cv = doc.requiredConfigVars.find((v) => v.key === 'Entity Subsidiary Mapping');
   const hidden = { orgOnly: true, visibleToCustomerDeployer: false, visibleToOrgDeployer: false };
   assert.deepEqual([cv.dataType, cv.defaultValue, cv.orgOnly], ['jsonForm', '', false]);
-  assert.deepEqual(cv.dataSource, { component: { isPublic: true, key: 'code', version: 11 }, key: 'runCodeJsonForm' });
-  assert.deepEqual(cv.inputs.connection, { meta: hidden, type: 'configVar', value: 'Rillet Connection' });
-  assert.deepEqual(cv.inputs.contextValue, { meta: hidden, type: 'value', value: '' });
-  assert.deepEqual(cv.inputs.code.meta, hidden);
-  assert.equal(cv.inputs.code.value, stepFile('subsidiary-form.cjs'));
+  assert.deepEqual(cv.dataSource, { component: { isPublic: false, key: 'rillet', version: 20 }, key: 'subsidiaryMapping' });
+  assert.deepEqual(cv.inputs, {
+    connection: { meta: hidden, type: 'configVar', value: 'Rillet Connection' },
+    contextValue: { meta: hidden, type: 'value', value: '' },
+  });
   assert.equal(doc.requiredConfigVars.some((v) => v.key === 'Rillet Subsidiary Id'), false);
   assert.deepEqual(doc.configPages.map((p) => p.name), ['Configuration', 'Subsidiaries']);
   assert.deepEqual(doc.configPages[1].elements, [{ type: 'configVar', value: 'Entity Subsidiary Mapping' }]);
 });
-
