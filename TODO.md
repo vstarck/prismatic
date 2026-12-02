@@ -35,7 +35,7 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 - [ ] Same idempotency key after a rejected proposal; two copies of one event at once with approvals off · 0005
 
 ## Later
-- [ ] Entity dropdown in the Subsidiaries wizard page: get `GET /entities` details from DealHub (path, signing, sample response, per tenant, `dealhub-billy` action or data source), then decide how the form gets both lists (TARGET Q11) · 0005 · @maintainer
+- [ ] Entity dropdown in the Subsidiaries wizard page: get `GET /entities` details from DealHub (developer, 2026-12-02: "just like the other endpoints", so likely under `/prismatic/`, `?tenantId`, HMAC headers; still unknown: GET or POST `getEntities`, how a body-less GET is signed, the response fields; ask for one example request and response), then decide how the form gets both lists (TARGET Q11) · 0005 · @maintainer
 - [ ] Simplify `get-subsidiary.cjs` (maintainer, 2026-12-02: "feels convoluted"): settle what Prismatic passes a code step for a jsonForm config var (array or JSON text; log `typeof` once on DEV) and keep one branch; split the filter/normalise/dedupe chain into named steps with a `normalize()` helper; compute the error label where it's used. Ship with the next integration release · 0005 · @us
 - [ ] `Payment Sync` lever left off: make it visible beyond the logs (Rillet → DealHub has no DealHub-side trace) · 0007 · @us
 - [ ] Use `accountSyncData.erpInternalId` to skip Find Customer · 0005
