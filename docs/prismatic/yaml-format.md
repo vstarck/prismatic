@@ -126,6 +126,10 @@ Consequence: **renaming a step breaks every reference to it** unless the referen
     DealHub's exports (2026-12-02).
   - Code steps read the saved rows as an array: `configVars["Subsidiary Field Mapping"] || []` (Xero, NetSuite;
     inferred from their code, not seen in a run).
+  - Observed (Rillet DEV instance, 2026-12-02): the wizard renders a `type: array` schema as a table with "Add" and
+    per-row delete; `oneOf` as a dropdown (plus "None"); `required` errors block Finish. A property without `title` gets
+    a header split from its name ("DealHub Entity" → "Deal Hub Entity"). The saved value, read through the GraphQL API,
+    is JSON text.
 - **Scoped connections** (customer, organization or user connections managed outside the integration) appear as
   a `connection` var with **no inputs**, `meta.visibleTo*: false` and `useScopedConfigVar: <uuid>`. They
   are on no config page by design, so the secret stays out of the YAML. Integration-scoped connections (with
