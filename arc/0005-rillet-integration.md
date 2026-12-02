@@ -126,4 +126,5 @@ Bills, vendors, journal entries, reports (unless the target doc changes).
   jsonForm config var with a code data source on the Rillet Connection (NetSuite's shape; QuickBooks precedent for an
   ERP-fed dropdown), Get Subsidiary in Invoice Posted, guard on subsidiary mismatch. Probes first: Rillet accepts the
   same external number in two subsidiaries, converts currency itself, has ELIMINATION subsidiaries. Not released yet.
+- 2026-12-02: Subsidiary mapping released (integration v17) and verified: wizard table renders (Rillet's legal entities in the dropdown), INV-000008 recorded under the mapped US subsidiary. Cosmetic fix pending: the entity column's title.
 
