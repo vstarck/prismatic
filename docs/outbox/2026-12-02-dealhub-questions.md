@@ -94,3 +94,6 @@ Additive changes only: existing callers (Xero, NetSuite) must not break.
 9. Invoice number "Unique in the Rillet organization" (Story 8 table): Rillet doesn't enforce it across subsidiaries
    (tested: a second `INV-000001` in another subsidiary is accepted). The identifier the admin selects (Story 1) needs a
    field unique across entities; the invoice event has only the number, so entity + number if numbering is per entity.
+10. Line quantity "must be above zero" (Story 9): Rillet's current spec accepts zero on revenue-recognition-only items
+    (usage lines with no usage); negative quantities are refused. Does Subskribe send negative quantities (e.g. seat
+    reductions on an amendment)?

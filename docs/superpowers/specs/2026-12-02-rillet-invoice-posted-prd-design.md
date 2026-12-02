@@ -38,4 +38,8 @@ release (backup, import, publish) and DEV checks (an invoice for a synced accoun
 - Zero total: option (a) confirmed by the maintainer after weighing the router's `ignoreCallback` (no callback; used by
   Xero for "not this instance's entity"; only in the DEV router version): success with an empty ERP internal id works
   with every router version and reads as "handled".
+- Quantity: option (i). Rillet's current spec allows quantity 0 on revenue-recognition-only items ("Zero is accepted for
+  a usage line whose metric saw no usage"), so zero is sent as is; a negative quantity stops the invoice with
+  `VALIDATION_ERROR` and the value. Sending |quantity| with the signed total waits for a real negative line (and the
+  `quantity` vs `precisionQuantity` answer).
 

@@ -79,15 +79,17 @@ test('buildLine fails without a currency', async () => {
   await assert.rejects(run(buildLine, lineInput({ invoiceNumber: 'INV-1001' })), /^Error: MAPPING_INCOMPLETE:.*currency/);
 });
 
-// PRD Story 9: "Quantity must be above zero" (Rillet answers a bare 400 otherwise).
-test('validateLine stops a zero or negative quantity', async () => {
-  for (const quantity of [0, -1]) {
-    assert.deepEqual(
-      await check((l) => (l.quantity = quantity)),
-      stopped('MAPPING_INCOMPLETE: line 1 of invoice INV-1001 has no valid quantity.'),
-      String(quantity),
-    );
-  }
+// Rillet's spec (2026-12): quantity minimum 0, "Zero is accepted for a usage line whose metric saw no usage"; the PRD's
+// "above zero" is out of date. A negative quantity is refused by Rillet: we say so, with the value.
+test('validateLine accepts a zero quantity', async () => {
+  assert.deepEqual(await check((l) => (l.quantity = 0)), { valid: true });
+});
+
+test('validateLine stops a negative quantity with VALIDATION_ERROR and the value', async () => {
+  assert.deepEqual(
+    await check((l) => (l.quantity = -3)),
+    stopped('VALIDATION_ERROR: line 1 of invoice INV-1001 has a negative quantity (-3); Rillet needs zero or more.'),
+  );
 });
 
 // Half a period would be sent without one, booking the whole line on the invoice date.
