@@ -3,15 +3,15 @@
 module.exports = async ({ logger, configVars }, stepResults) => {
   const { invoice, entity } = stepResults.getInvoicePayload.results;
   assert(entity, `MAPPING_INCOMPLETE: invoice ${invoice.invoiceNumber} has no entity.`);
+
+  const names = [entity.entityId, entity.displayId].filter(Boolean).map(normalize);
+  const rowsForEntity = rows(configVars["Entity Subsidiary Mapping"]).filter((row) =>
+    names.includes(normalize(row["DealHub Entity"])),
+  );
+  const subsidiaryIds = rowsForEntity.map((row) => String(row["Rillet Subsidiary"] ?? "").trim()).filter(Boolean);
+  const subsidiaries = [...new Set(subsidiaryIds)];
+
   const label = entity.name || entity.displayId || entity.entityId;
-
-  const keys = [entity.entityId, entity.displayId].filter(Boolean).map((k) => k.toLowerCase());
-  const matches = rows(configVars["Entity Subsidiary Mapping"])
-    .filter((row) => keys.includes(String(row["DealHub Entity"] ?? "").trim().toLowerCase()))
-    .map((row) => String(row["Rillet Subsidiary"] ?? "").trim())
-    .filter(Boolean);
-  const subsidiaries = [...new Set(matches)];
-
   assert(
     subsidiaries.length > 0,
     `SUBSIDIARY_NOT_MAPPED: Entity ${label} has no Rillet subsidiary. Map it in the Prismatic wizard, then resync.`,
@@ -23,9 +23,14 @@ module.exports = async ({ logger, configVars }, stepResults) => {
   return { data: { subsidiaryId: subsidiaries[0] } };
 };
 
-// The saved table: an array of rows (as DealHub's other integrations read it), or the same as JSON text.
+function normalize(value) {
+  return String(value ?? "").trim().toLowerCase();
+}
+
+// The saved table. Prismatic's API stores it as JSON text; DealHub's other integrations read it as an array: both work.
 function rows(mapping) {
-  if (typeof mapping !== "string" || !mapping.trim()) return Array.isArray(mapping) ? mapping : [];
+  if (Array.isArray(mapping)) return mapping;
+  if (typeof mapping !== "string" || !mapping.trim()) return [];
   try {
     const value = JSON.parse(mapping);
     return Array.isArray(value) ? value : [];

@@ -66,18 +66,25 @@ and ignores the status code. No stop step name may contain "account" (the router
 | 1 | Invoice Posted Trigger | webhook-triggers → Universal Webhook | defaults |
 | 2 | Get Invoice Payload | code | `steps/get-invoice-payload.cjs` (also the invoice's `entity`: `{ entityId, displayId, name }`) |
 | 2b | Get Subsidiary | code | `steps/get-subsidiary.cjs`: the entity's row in Entity Subsidiary Mapping; none → `SUBSIDIARY_NOT_MAPPED` (PRD text), two subsidiaries → `MAPPING_INCOMPLETE`. Before any Rillet write |
-| 3 | Find Customer | rillet → Find Customer by External Reference | `connection` = cv Rillet Connection · `externalReferenceType` = cv External Reference Type · `externalReferenceId` = ref `getInvoicePayload.results.accountId` |
-| 4 | Customer Exists | branch → If Condition is Met | branch "Yes": `isTrue(ref findCustomer.results.found)`; else branch "Else" |
-| 4.Else.1 | Sync Account | cross-flow → Invoke Flow | `flowName` = `Create Account Rillet` · `data` = ref `getInvoicePayload.results.accountFlowInput` |
-| 5 | Get Customer Id | code | `steps/get-customer-id.cjs` |
-| 6 | Has Customer | branch → If Condition is Met | branch "Yes": `isTrue(ref getCustomerId.results.found)`; else branch "Else" |
-| 6.Else.1 | Return Customer Error | stop-execution → Stop Execution | `statusCode` `404` · `jsonBody` = ref `getCustomerId.results.response` (`{ error: "CUSTOMER_NOT_FOUND_IN_ERP: …" }`) |
+| 2c | Check Total | code | `steps/check-total.cjs` (PRD Story 8): total > 0 → go on; 0 → `{ tranId }` (success, nothing recorded, logged); < 0 → `{ error: NEGATIVE_INVOICE_TOTAL … }` |
+| 2d | Has Total | branch → If Condition is Met | branch "Yes": `isTrue(ref checkTotal.results.hasTotal)`, no steps; else → 2d.Else.1 |
+| 2d.Else.1 | Return Not Synced | stop-execution → Stop Execution | `statusCode` `200` · `jsonBody` = ref `checkTotal.results.response` |
+| 3 | Has ERP Id | branch → If Condition is Met | branch "Yes": `exists(ref getInvoicePayload.results.customerErpId)` (the Rillet customer DealHub links to the account, `accountSyncData.erpInternalId`; PRD Story 2: looked up first); else "Else" |
+| 3.Yes.1 | Get Customer | rillet → Get Customer | `connection` = cv Rillet Connection · `customerId` = ref `getInvoicePayload.results.customerErpId` |
+| 3.Else.1 | Find Customer | rillet → Find Customer by External Reference | `connection` = cv Rillet Connection · `externalReferenceType` = cv External Reference Type · `externalReferenceId` = ref `getInvoicePayload.results.accountId` |
+| 3.Else.2 | Customer Exists | branch → If Condition is Met | branch "Yes": `isTrue(ref findCustomer.results.found)`; else → 3.Else.2.Else.1 |
+| 3.Else.2.Else.1 | Sync Account | cross-flow → Invoke Flow | `flowName` = `Create Account Rillet` · `data` = ref `getInvoicePayload.results.accountFlowInput` |
+| 4 | Get Customer Id | code | `steps/get-customer-id.cjs`: ERP id found → it; gone from Rillet → `CUSTOMER_NOT_FOUND_IN_ERP`, no new customer; found by reference → it, plus the ACCOUNT callback; else the one Sync Account created |
+| 5 | Has Customer | branch → If Condition is Met | branch "Yes": `isTrue(ref getCustomerId.results.found)`; else → 5.Else.1 |
+| 5.Else.1 | Return Customer Error | stop-execution → Stop Execution | `statusCode` `404` · `jsonBody` = ref `getCustomerId.results.response` |
+| 6 | Account Ids Missing | branch → If Condition is Met | branch "Yes": `isTrue(ref getCustomerId.results.sendAccountCallback)` → 6.Yes.1; else nothing |
+| 6.Yes.1 | Send Account Callback | dealhub-billy → Dealhub Callback | as Create Account Rillet's step 7, `entityData` = ref `getCustomerId.results.callback`, `entityId` = ref `getInvoicePayload.results.accountId`. **Step error handling: ignore** |
 | 7 | Find Invoice | rillet → Find Invoice by External Reference | `connection` = cv Rillet Connection · `externalReferenceType` = `CUSTOMER_CUSTOM` · `externalReferenceId` = ref `getInvoicePayload.results.invoiceId` |
 | 8 | Invoice Exists | branch → If Condition is Met | branch "Yes": `isTrue(ref findInvoice.results.found)`; else branch "Else" |
 | 8.Yes.1 | Build Existing Invoice Response | code | `steps/build-invoice-response.cjs`; an invoice found by number in another subsidiary fails (`INVOICE_CREATE_FAILED`) instead of being linked (DealHub numbers per entity) |
 | 8.Yes.2 | Return Existing Invoice | stop-execution → Stop Execution | `statusCode` `200` · `jsonBody` = ref `buildExistingInvoiceResponse.results.response` (`{ id, tranId }`) |
 | 8.Else.1 | Loop Over Items | loop → Loop Over Items (Repeat for Each) | `items` = ref `getInvoicePayload.results.invoice.invoiceItems`. DealHub's shape (Xero, ns-billy), without their saved state (design 2026-11-19). The loop's results = Build Line's result per line, in order, not wrapped (verified, mocked run 3, 2026-11-19) |
-| 8.Else.1.1 | Validate Line | code | `steps/validate-line.cjs` (reads `loopOverItems.currentItem` / `.index`) |
+| 8.Else.1.1 | Validate Line | code | `steps/validate-line.cjs` (reads `loopOverItems.currentItem` / `.index`): id, numeric amount and quantity, quantity above zero (PRD Story 9), both period dates or neither |
 | 8.Else.1.2 | Line Valid | branch → If Condition is Met | branch "Yes": `isTrue(ref validateLine.results.valid)`; else branch "Else" |
 | 8.Else.1.2.Else.1 | Return Line Error | stop-execution → Stop Execution | `statusCode` `400` · `jsonBody` = ref `validateLine.results.response` (`{ error: "MAPPING_INCOMPLETE: line <n> of invoice <number> has no <field>." }`) |
 | 8.Else.1.3 | Build Line | code | `steps/build-line.cjs` (last body step: its result is the loop's result) |

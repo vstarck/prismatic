@@ -9,6 +9,7 @@ const buildLine = loadStep('build-line.cjs');
 const getCustomerId = loadStep('get-customer-id.cjs');
 const buildInvoiceResponse = loadStep('build-invoice-response.cjs');
 const getSubsidiary = loadStep('get-subsidiary.cjs');
+const checkTotal = loadStep('check-total.cjs');
 
 const trigger = (data) => ({ invoicePostedTrigger: { results: { body: { data } } } });
 const payload = async (change = (b) => b) =>
@@ -146,22 +147,109 @@ const customerFrom = async (findCustomer, syncAccount) =>
     ...(syncAccount === undefined ? {} : { syncAccount: { results: syncAccount } }),
   });
 
-test('getCustomerId uses the found customer', async () => {
+// PRD Story 2: "With no ERP id, the flow searches by the identifier. Found: the flow writes the Rillet ids to the
+// account" (NetSuite's "Account Needs Update?"): the ACCOUNT callback DealHub never got for this customer.
+test('getCustomerId uses the customer found by reference, and asks for the ACCOUNT callback', async () => {
   const result = await customerFrom({ found: true, customer: { id: 'CUS-1' } });
-  assert.deepEqual(result, { found: true, customerId: 'CUS-1' });
+  assert.deepEqual(result, {
+    found: true,
+    customerId: 'CUS-1',
+    sendAccountCallback: true,
+    callback: {
+      customerExternalId: 'TENANT-0001',
+      status: 'SUCCESS',
+      internalId: 'CUS-1',
+      externalId: 'ACCT-0001',
+      message: 'Rillet customer found.',
+    },
+  });
 });
 
-// Invoke Flow returns the account flow's Stop Execution body as is (designer run 3, 2026-11-17).
+// Invoke Flow returns the account flow's Stop Execution body as is (designer run 3, 2026-11-17). The account flow
+// sends its own ACCOUNT callback.
 test('getCustomerId uses the customer the account flow returned', async () => {
   const result = await customerFrom({ found: false, customer: null }, { id: 'CUS-1', tranId: 'ACCT-0001' });
-  assert.deepEqual(result, { found: true, customerId: 'CUS-1' });
+  assert.deepEqual(result, { found: true, customerId: 'CUS-1', sendAccountCallback: false });
+});
+
+// PRD Story 2: "By the ERP internal id first. If Rillet no longer has that customer: CUSTOMER_NOT_FOUND_IN_ERP, no new
+// customer."
+const byErpId = async (getCustomer) =>
+  run(getCustomerId, {
+    getInvoicePayload: { results: { ...(await payload()), customerErpId: 'CUS-9' } },
+    getCustomer: { results: getCustomer },
+  });
+
+test('getCustomerId uses the customer DealHub already links (ERP id), without a callback', async () => {
+  const result = await byErpId({ found: true, customer: { id: 'CUS-9' } });
+  assert.deepEqual(result, { found: true, customerId: 'CUS-9', sendAccountCallback: false });
+});
+
+test('getCustomerId fails when Rillet no longer has the linked customer, and creates none', async () => {
+  const result = await byErpId({ found: false, customer: null });
+  assert.deepEqual(result, {
+    found: false,
+    response: { error: 'CUSTOMER_NOT_FOUND_IN_ERP: invoice INV-1001: Rillet no longer has the account\'s customer CUS-9.' },
+  });
+});
+
+test('getInvoicePayload passes on the Rillet customer DealHub links to the account', async () => {
+  const withErp = await payload((b) => {
+    b.dataPayload.accountSyncData = { objectType: 'ACCOUNT', erpInternalId: 'CUS-9', erpSyncStatus: 'SUCCESS' };
+    return b;
+  });
+  assert.equal(withErp.customerErpId, 'CUS-9');
+  assert.equal((await payload()).customerErpId, null);
+  const other = await payload((b) => {
+    b.dataPayload.accountSyncData = { objectType: 'INVOICE', erpInternalId: 'X' };
+    return b;
+  });
+  assert.equal(other.customerErpId, null);
+});
+
+// --- Check Total (PRD Story 8: zero-total invoices don't sync; negative ones fail with NEGATIVE_INVOICE_TOTAL) ---
+
+const totalOf = async (total) => {
+  const logs = [];
+  const logger = { info: (m) => logs.push(m), warn() {}, error() {}, debug() {} };
+  const p = await payload((b) => {
+    b.dataPayload.invoice.total = total;
+    return b;
+  });
+  const { data } = await checkTotal({ logger, configVars: {} }, { getInvoicePayload: { results: p } });
+  return { data, logs };
+};
+
+test('checkTotal lets a positive total through', async () => {
+  assert.deepEqual((await totalOf(1000)).data, { hasTotal: true, response: null });
+});
+
+// The maintainer's call (2026-12-02): a zero-total invoice is a normal case, reported as success with nothing created.
+test('checkTotal stops a zero total as a success, nothing recorded', async () => {
+  const { data, logs } = await totalOf(0);
+  assert.deepEqual(data, { hasTotal: false, response: { tranId: 'INV-1001' } });
+  assert.deepEqual(logs, ['Invoice INV-1001 has a zero total: not recorded in Rillet (PRD).']);
+});
+
+test('checkTotal stops a negative total with NEGATIVE_INVOICE_TOTAL', async () => {
+  const { data } = await totalOf(-5);
+  assert.deepEqual(data, {
+    hasTotal: false,
+    response: { error: 'NEGATIVE_INVOICE_TOTAL: invoice INV-1001 has a negative total (-5). Issue a credit memo instead.' },
+  });
+});
+
+test('checkTotal fails without a numeric total', async () => {
+  await assert.rejects(totalOf(undefined), { message: 'MAPPING_INCOMPLETE: invoice INV-1001 has no total.' });
 });
 
 test('getCustomerId returns an early-return error when there is no customer', async () => {
-  for (const sync of [undefined, null, {}, { error: 'CUSTOMER_CREATE_FAILED: no Rillet customer for account ACCT-0001.' }]) {
+  for (const sync of [undefined, null, {}]) {
     const result = await customerFrom({ found: false, customer: null }, sync);
-    assert.equal(result.found, false);
-    assert.match(result.response.error, /^CUSTOMER_NOT_FOUND_IN_ERP: .*INV-1001/);
+    assert.deepEqual(result, {
+      found: false,
+      response: { error: 'CUSTOMER_NOT_FOUND_IN_ERP: no Rillet customer for invoice INV-1001.' },
+    });
   }
 });
 

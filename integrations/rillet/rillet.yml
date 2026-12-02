@@ -92,6 +92,7 @@ flows:
                     invoiceId: data.entityId,
                     idempotencyKey: `dealhub:invoice:${data.entityId}`,
                     accountId: account.id,
+                    customerErpId: accountErpId(dataPayload.accountSyncData),
                     customerExternalId: data.customerExternalId || null,
                     invoice,
                     entity: dataPayload.entity ? pick(dataPayload.entity, ["entityId", "displayId", "name"]) : null,
@@ -107,6 +108,11 @@ flows:
                   },
                 };
               };
+
+              // The Rillet customer DealHub links to the account, once the account synced (PRD Story 2: looked up first).
+              function accountErpId(syncData) {
+                return syncData?.objectType === "ACCOUNT" && syncData.erpInternalId ? syncData.erpInternalId : null;
+              }
 
               function pick(object, keys) {
                 return Object.fromEntries(keys.map((key) => [key, object[key] ?? null]));
@@ -130,15 +136,15 @@ flows:
               module.exports = async ({ logger, configVars }, stepResults) => {
                 const { invoice, entity } = stepResults.getInvoicePayload.results;
                 assert(entity, `MAPPING_INCOMPLETE: invoice ${invoice.invoiceNumber} has no entity.`);
+
+                const names = [entity.entityId, entity.displayId].filter(Boolean).map(normalize);
+                const rowsForEntity = rows(configVars["Entity Subsidiary Mapping"]).filter((row) =>
+                  names.includes(normalize(row["DealHub Entity"])),
+                );
+                const subsidiaryIds = rowsForEntity.map((row) => String(row["Rillet Subsidiary"] ?? "").trim()).filter(Boolean);
+                const subsidiaries = [...new Set(subsidiaryIds)];
+
                 const label = entity.name || entity.displayId || entity.entityId;
-
-                const keys = [entity.entityId, entity.displayId].filter(Boolean).map((k) => k.toLowerCase());
-                const matches = rows(configVars["Entity Subsidiary Mapping"])
-                  .filter((row) => keys.includes(String(row["DealHub Entity"] ?? "").trim().toLowerCase()))
-                  .map((row) => String(row["Rillet Subsidiary"] ?? "").trim())
-                  .filter(Boolean);
-                const subsidiaries = [...new Set(matches)];
-
                 assert(
                   subsidiaries.length > 0,
                   `SUBSIDIARY_NOT_MAPPED: Entity ${label} has no Rillet subsidiary. Map it in the Prismatic wizard, then resync.`,
@@ -150,9 +156,14 @@ flows:
                 return { data: { subsidiaryId: subsidiaries[0] } };
               };
 
-              // The saved table: an array of rows (as DealHub's other integrations read it), or the same as JSON text.
+              function normalize(value) {
+                return String(value ?? "").trim().toLowerCase();
+              }
+
+              // The saved table. Prismatic's API stores it as JSON text; DealHub's other integrations read it as an array: both work.
               function rows(mapping) {
-                if (typeof mapping !== "string" || !mapping.trim()) return Array.isArray(mapping) ? mapping : [];
+                if (Array.isArray(mapping)) return mapping;
+                if (typeof mapping !== "string" || !mapping.trim()) return [];
                 try {
                   const value = JSON.parse(mapping);
                   return Array.isArray(value) ? value : [];
@@ -167,23 +178,33 @@ flows:
               }
         name: Get Subsidiary
       - action:
-          component: &a3
-            isPublic: false
-            key: rillet
-            version: 20
-          key: findCustomerByExternalReference
+          component: *a1
+          key: runCode
         description: ""
         inputs:
-          connection:
-            type: configVar
-            value: Rillet Connection
-          externalReferenceId:
-            type: reference
-            value: getInvoicePayload.results.accountId
-          externalReferenceType:
-            type: configVar
-            value: External Reference Type
-        name: Find Customer
+          code:
+            type: value
+            value: |
+              // PRD Story 8: "Zero-total invoices do not sync. Negative-total invoices do not sync: NEGATIVE_INVOICE_TOTAL." A zero
+              // total stops as a success with nothing created (maintainer, 2026-12-02); a negative one as a failure.
+              module.exports = async ({ logger }, stepResults) => {
+                const { invoice } = stepResults.getInvoicePayload.results;
+                const number = invoice.invoiceNumber;
+                const total = invoice.total;
+                if (typeof total !== "number" || !Number.isFinite(total)) {
+                  throw new Error(`MAPPING_INCOMPLETE: invoice ${number} has no total.`);
+                }
+
+                if (total > 0) return { data: { hasTotal: true, response: null } };
+                if (total === 0) {
+                  logger.info(`Invoice ${number} has a zero total: not recorded in Rillet (PRD).`);
+                  return { data: { hasTotal: false, response: { tranId: number } } };
+                }
+                const error =
+                  `NEGATIVE_INVOICE_TOTAL: invoice ${number} has a negative total (${total}). ` + "Issue a credit memo instead.";
+                return { data: { hasTotal: false, response: { error } } };
+              };
+        name: Check Total
       - action:
           component: &a2
             isPublic: true
@@ -196,20 +217,26 @@ flows:
           - name: Else
             steps:
               - action:
-                  component: &a6
+                  component: &a4
                     isPublic: true
-                    key: cross-flow
-                    version: 4
-                  key: invokeFlow
+                    key: stop-execution
+                    version: 5
+                  key: stopExecution
                 description: ""
                 inputs:
-                  data:
-                    type: reference
-                    value: getInvoicePayload.results.accountFlowInput
-                  flowName:
+                  contentType:
                     type: value
-                    value: Create Account Rillet
-                name: Sync Account
+                    value: application/json
+                  headers:
+                    type: complex
+                    value: []
+                  jsonBody:
+                    type: reference
+                    value: checkTotal.results.response
+                  statusCode:
+                    type: value
+                    value: "200"
+                name: Return Not Synced
         description: ""
         inputs:
           conditions:
@@ -222,8 +249,97 @@ flows:
                   - - isTrue
                     - name: ""
                       type: reference
-                      value: findCustomer.results.found
-        name: Customer Exists
+                      value: checkTotal.results.hasTotal
+        name: Has Total
+      - action:
+          component: *a2
+          key: branchOnExpression
+        branches:
+          - name: "Yes"
+            steps:
+              - action:
+                  component: &a3
+                    isPublic: false
+                    key: rillet
+                    version: 20
+                  key: getCustomer
+                description: ""
+                inputs:
+                  connection:
+                    type: configVar
+                    value: Rillet Connection
+                  customerId:
+                    type: reference
+                    value: getInvoicePayload.results.customerErpId
+                name: Get Customer
+          - name: Else
+            steps:
+              - action:
+                  component: *a3
+                  key: findCustomerByExternalReference
+                description: ""
+                inputs:
+                  connection:
+                    type: configVar
+                    value: Rillet Connection
+                  externalReferenceId:
+                    type: reference
+                    value: getInvoicePayload.results.accountId
+                  externalReferenceType:
+                    type: configVar
+                    value: External Reference Type
+                name: Find Customer
+              - action:
+                  component: *a2
+                  key: branchOnExpression
+                branches:
+                  - name: "Yes"
+                    steps: []
+                  - name: Else
+                    steps:
+                      - action:
+                          component: &a8
+                            isPublic: true
+                            key: cross-flow
+                            version: 4
+                          key: invokeFlow
+                        description: ""
+                        inputs:
+                          data:
+                            type: reference
+                            value: getInvoicePayload.results.accountFlowInput
+                          flowName:
+                            type: value
+                            value: Create Account Rillet
+                        name: Sync Account
+                description: ""
+                inputs:
+                  conditions:
+                    type: complex
+                    value:
+                      - name: "Yes"
+                        type: complex
+                        value:
+                          - and
+                          - - isTrue
+                            - name: ""
+                              type: reference
+                              value: findCustomer.results.found
+                name: Customer Exists
+        description: ""
+        inputs:
+          conditions:
+            type: complex
+            value:
+              - name: "Yes"
+                type: complex
+                value:
+                  - and
+                  - - exists
+                    - name: ""
+                      type: reference
+                      value: getInvoicePayload.results.customerErpId
+        name: Has ERP Id
       - action:
           component: *a1
           key: runCode
@@ -232,19 +348,40 @@ flows:
           code:
             type: value
             value: |
-              // The customer "Find Customer" found, else the one "Sync Account" (Invoke Flow → "Create Account Rillet") returned.
+              // PRD Story 2: by the ERP id DealHub holds first (gone from Rillet → CUSTOMER_NOT_FOUND_IN_ERP, no new customer); else
+              // by our reference (found → DealHub gets the ACCOUNT callback with the ids), else the one Sync Account created.
               // found: false feeds "Return Customer Error" (the router reads `error` as FAILURE).
               module.exports = async ({ logger, configVars }, stepResults) => {
-                const number = stepResults.getInvoicePayload.results.invoice.invoiceNumber;
+                const { invoice, customerErpId, accountId, customerExternalId } = stepResults.getInvoicePayload.results;
+                const number = invoice.invoiceNumber;
+                const notFound = (error) => ({ data: { found: false, response: { error } } });
+
+                if (customerErpId) {
+                  const linked = stepResults.getCustomer.results;
+                  if (!linked?.found) {
+                    const gone = `Rillet no longer has the account's customer ${customerErpId}`;
+                    return notFound(`CUSTOMER_NOT_FOUND_IN_ERP: invoice ${number}: ${gone}.`);
+                  }
+                  return { data: { found: true, customerId: linked.customer.id, sendAccountCallback: false } };
+                }
+
                 const lookup = stepResults.findCustomer.results;
+                if (lookup?.found === true) {
+                  const customerId = lookup.customer.id;
+                  const callback = {
+                    customerExternalId,
+                    status: "SUCCESS",
+                    internalId: customerId,
+                    externalId: accountId,
+                    message: "Rillet customer found.",
+                  };
+                  return { data: { found: true, customerId, sendAccountCallback: true, callback } };
+                }
+
                 const synced = stepResults.syncAccount?.results;
-
-                const customerId = lookup?.found === true ? lookup.customer.id : synced?.id;
-                if (customerId) return { data: { found: true, customerId } };
-
+                if (synced?.id) return { data: { found: true, customerId: synced.id, sendAccountCallback: false } };
                 const reason = synced?.error ? ` ${synced.error}` : "";
-                const error = `CUSTOMER_NOT_FOUND_IN_ERP: no Rillet customer for invoice ${number}.${reason}`;
-                return { data: { found: false, response: { error } } };
+                return notFound(`CUSTOMER_NOT_FOUND_IN_ERP: no Rillet customer for invoice ${number}.${reason}`);
               };
         name: Get Customer Id
       - action:
@@ -256,10 +393,7 @@ flows:
           - name: Else
             steps:
               - action:
-                  component: &a4
-                    isPublic: true
-                    key: stop-execution
-                    version: 5
+                  component: *a4
                   key: stopExecution
                 description: ""
                 inputs:
@@ -290,6 +424,61 @@ flows:
                       type: reference
                       value: getCustomerId.results.found
         name: Has Customer
+      - action:
+          component: *a2
+          key: branchOnExpression
+        branches:
+          - name: "Yes"
+            steps:
+              - action:
+                  component: &a6
+                    isPublic: false
+                    key: dealhub-billy
+                    version: 5
+                  key: dealhubCallback
+                description: ""
+                errorConfig: &a7
+                  delaySeconds: null
+                  errorHandlerType: ignore
+                  ignoreFinalError: null
+                  maxAttempts: null
+                  usesExponentialBackoff: null
+                inputs:
+                  connectionInput:
+                    type: configVar
+                    value: Dealhub Billy Connection
+                  customerExternalId:
+                    type: reference
+                    value: getInvoicePayload.results.customerExternalId
+                  debugInput:
+                    type: value
+                    value: "false"
+                  entity:
+                    type: value
+                    value: ACCOUNT
+                  entityData:
+                    type: reference
+                    value: getCustomerId.results.callback
+                  entityId:
+                    type: reference
+                    value: getInvoicePayload.results.accountId
+                name: Send Account Callback
+          - name: Else
+            steps: []
+        description: ""
+        inputs:
+          conditions:
+            type: complex
+            value:
+              - name: "Yes"
+                type: complex
+                value:
+                  - and
+                  - - isTrue
+                    - name: ""
+                      type: reference
+                      value: getCustomerId.results.sendAccountCallback
+        name: Account Ids Missing
       - action:
           component: *a3
           key: findInvoiceByExternalReference
@@ -393,7 +582,7 @@ flows:
                         type: value
                         value: |
                           // The first failed check wins; { valid: false, response: { error } } feeds "Return Line Error" (the router reads
-                          // `error` as FAILURE). Subskribe sends numbers, never numeric strings.
+                          // `error` as FAILURE). Subskribe sends numbers. Rillet needs a quantity above zero, and both period dates or neither.
                           const REQUIRED_NUMBERS = ["amount", "quantity"];
                           const OPTIONAL_NUMBERS = ["taxAmount", "periodStartDate", "periodEndDate"];
 
@@ -412,7 +601,12 @@ flows:
                           function firstInvalidField(line) {
                             if (!line.id) return "id";
                             const required = REQUIRED_NUMBERS.find((field) => !isNumber(line[field]));
-                            return required || OPTIONAL_NUMBERS.find((field) => line[field] != null && !isNumber(line[field]));
+                            if (required) return required;
+                            const optional = OPTIONAL_NUMBERS.find((field) => line[field] != null && !isNumber(line[field]));
+                            if (optional) return optional;
+                            if (line.quantity <= 0) return "quantity";
+                            if ((line.periodStartDate == null) !== (line.periodEndDate == null)) return "period";
+                            return null;
                           }
 
                           function isNumber(value) {
@@ -986,18 +1180,10 @@ flows:
                       value: buildAccountResponse.results.found
         name: Has Customer
       - action:
-          component: &a7
-            isPublic: false
-            key: dealhub-billy
-            version: 5
+          component: *a6
           key: dealhubCallback
         description: ""
-        errorConfig: &a8
-          delaySeconds: null
-          errorHandlerType: ignore
-          ignoreFinalError: null
-          maxAttempts: null
-          usesExponentialBackoff: null
+        errorConfig: *a7
         inputs:
           connectionInput:
             type: configVar
@@ -1043,7 +1229,7 @@ flows:
     name: Dealhub Callback
     steps:
       - action:
-          component: *a6
+          component: *a8
           key: crossFlow
         description: ""
         inputs: {}
@@ -1094,10 +1280,10 @@ flows:
               }
         name: Parse Callback
       - action:
-          component: *a7
+          component: *a6
           key: dealhubCallback
         description: ""
-        errorConfig: *a8
+        errorConfig: *a7
         inputs:
           connectionInput:
             type: configVar
@@ -1188,7 +1374,7 @@ flows:
           - name: Payments
             steps:
               - action:
-                  component: *a6
+                  component: *a8
                   key: invokeFlow
                 description: ""
                 inputs:
@@ -1202,7 +1388,7 @@ flows:
           - name: Account
             steps:
               - action:
-                  component: *a6
+                  component: *a8
                   key: invokeFlow
                 description: ""
                 inputs:

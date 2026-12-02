@@ -30,6 +30,7 @@ const CODES = [
   ['Create Account Rillet', 'Build Account Response', 'build-account-response.cjs'],
   ['Invoice Posted', 'Get Invoice Payload', 'get-invoice-payload.cjs'],
   ['Invoice Posted', 'Get Subsidiary', 'get-subsidiary.cjs'],
+  ['Invoice Posted', 'Check Total', 'check-total.cjs'],
   ['Invoice Posted', 'Get Customer Id', 'get-customer-id.cjs'],
   ['Invoice Posted', 'Validate Line', 'validate-line.cjs'],
   ['Invoice Posted', 'Build Line', 'build-line.cjs'],
@@ -94,22 +95,26 @@ test('branch names stay strings under YAML 1.1', () => {
     ...(s.branches ?? []).map((b) => b.name),
     ...(s.inputs.conditions?.value ?? []).map((c) => c.name),
   ]));
-  assert.equal(names.length, 35);
+  assert.equal(names.length, 44);
   assert.ok(names.every((n) => ['Yes', 'Else', 'Payments', 'Account'].includes(n)), names.join());
   // The same trap for picklist values: an unquoted Off would reach Prismatic as false.
   const lever = parse(render(), { version: '1.1' }).requiredConfigVars.find((v) => v.key === 'Payment Sync');
   assert.deepEqual([lever.defaultValue, lever.pickList], ['As DealHub', ['As DealHub', 'Inbound only (Rillet -> DealHub)', 'Outbound only (DealHub -> Rillet)', 'Off']]);
 });
 
+// PRD Story 2: by the ERP id DealHub holds first (no create then), else by our reference (callback with the ids), else
+// the account flow creates it. Story 8: zero and negative totals stop before any Rillet write.
 test('Invoice Posted finds the customer itself and invokes the account flow only when it is missing', () => {
   assert.deepEqual(flow('Invoice Posted').map((s) => s.name), [
     'Invoice Posted Trigger',
     'Get Invoice Payload',
     'Get Subsidiary',
-    'Find Customer',
-    'Customer Exists',
+    'Check Total',
+    'Has Total',
+    'Has ERP Id',
     'Get Customer Id',
     'Has Customer',
+    'Account Ids Missing',
     'Find Invoice',
     'Invoice Exists',
     'Build Invoice Response',
@@ -120,8 +125,23 @@ test('Invoice Posted finds the customer itself and invokes the account flow only
     type: 'reference',
     value: 'getInvoicePayload.results.accountId',
   });
+  assert.deepEqual(branch('Invoice Posted', 'Has Total', 'Else'), ['Return Not Synced']);
+  assert.equal(find('Invoice Posted', 'Return Not Synced').inputs.jsonBody.value, 'checkTotal.results.response');
+  const hasErpId = find('Invoice Posted', 'Has ERP Id').inputs.conditions.value[0].value;
+  assert.deepEqual(hasErpId, ['and', ['exists', { name: '', type: 'reference', value: 'getInvoicePayload.results.customerErpId' }]]);
+  assert.deepEqual(branch('Invoice Posted', 'Has ERP Id', 'Yes'), ['Get Customer']);
+  assert.deepEqual(find('Invoice Posted', 'Get Customer').inputs.customerId, {
+    type: 'reference',
+    value: 'getInvoicePayload.results.customerErpId',
+  });
+  assert.deepEqual(branch('Invoice Posted', 'Has ERP Id', 'Else'), ['Find Customer', 'Customer Exists']);
   assert.deepEqual(branch('Invoice Posted', 'Customer Exists', 'Yes'), []);
   assert.deepEqual(branch('Invoice Posted', 'Customer Exists', 'Else'), ['Sync Account']);
+  assert.deepEqual(branch('Invoice Posted', 'Account Ids Missing', 'Yes'), ['Send Account Callback']);
+  const accountCallback = find('Invoice Posted', 'Send Account Callback');
+  assert.deepEqual(accountCallback.inputs.entity, { type: 'value', value: 'ACCOUNT' });
+  assert.deepEqual(accountCallback.inputs.entityData, { type: 'reference', value: 'getCustomerId.results.callback' });
+  assert.equal(accountCallback.errorConfig.errorHandlerType, 'ignore');
   assert.deepEqual(branch('Invoice Posted', 'Invoice Exists', 'Yes'), ['Build Existing Invoice Response', 'Return Existing Invoice']);
   assert.deepEqual(branch('Invoice Posted', 'Invoice Exists', 'Else'), ['Loop Over Items', 'Build Invoice', 'Create Invoice']);
 });
@@ -163,7 +183,7 @@ test('early returns stop with a status per case', () => {
 // The router labels the event "account" when the last step's name contains "account" (Subskribe Generic Router).
 test('no Invoice Posted stop step has "account" in its name', () => {
   const stops = allSteps(flow('Invoice Posted')).filter((s) => s.action.key === 'stopExecution').map((s) => s.name);
-  assert.equal(stops.length, 5);
+  assert.equal(stops.length, 6);
   for (const name of stops) assert.doesNotMatch(name, /account/i);
 });
 
@@ -296,7 +316,7 @@ test('Update Invoice Payments: async; Is Ours Else = Return Skipped; loop body =
 
 test('every rillet step pins version 20', () => {
   const rillet = doc.flows.flatMap((f) => allSteps(f.steps)).filter((s) => s.action.component.key === 'rillet');
-  assert.equal(rillet.length, 9); // 5 in the invoice and account flows, the trigger, Get Invoice, List Invoice Payments, Get Customer
+  assert.equal(rillet.length, 10); // 6 in the invoice and account flows, the trigger, Get Invoice, List Invoice Payments, Get Customer
   for (const s of rillet) assert.equal(s.action.component.version, 20, s.name);
 });
 

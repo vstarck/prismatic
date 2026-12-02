@@ -24,6 +24,7 @@ module.exports = async ({ logger, configVars }, stepResults) => {
       invoiceId: data.entityId,
       idempotencyKey: `dealhub:invoice:${data.entityId}`,
       accountId: account.id,
+      customerErpId: accountErpId(dataPayload.accountSyncData),
       customerExternalId: data.customerExternalId || null,
       invoice,
       entity: dataPayload.entity ? pick(dataPayload.entity, ["entityId", "displayId", "name"]) : null,
@@ -39,6 +40,11 @@ module.exports = async ({ logger, configVars }, stepResults) => {
     },
   };
 };
+
+// The Rillet customer DealHub links to the account, once the account synced (PRD Story 2: looked up first).
+function accountErpId(syncData) {
+  return syncData?.objectType === "ACCOUNT" && syncData.erpInternalId ? syncData.erpInternalId : null;
+}
 
 function pick(object, keys) {
   return Object.fromEntries(keys.map((key) => [key, object[key] ?? null]));

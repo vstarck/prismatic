@@ -67,6 +67,16 @@ const ifTrue = (name, foundRef, yesSteps, elseSteps) => ({
   }),
   branches: [{ name: 'Yes', steps: yesSteps }, { name: 'Else', steps: elseSteps }],
 });
+// "If Condition is Met" with a branch "Yes" when the reference holds a value (`exists`, shape from Xero's export).
+const ifExists = (name, valueRef, yesSteps, elseSteps) => ({
+  ...step(C.branch, 'branchOnExpression', name, {
+    conditions: {
+      type: 'complex',
+      value: [{ name: 'Yes', type: 'complex', value: ['and', ['exists', { name: '', ...ref(valueRef) }]] }],
+    },
+  }),
+  branches: [{ name: 'Yes', steps: yesSteps }, { name: 'Else', steps: elseSteps }],
+});
 // "If Condition is Met" with one branch per case ([branch name, value of the ref, steps]) and the Else branch, as
 // QuickBooks' "Branch on Expression" (named conditions, `equal`).
 const branchOn = (name, valueRef, cases, elseSteps) => ({
@@ -102,16 +112,33 @@ const invoicePosted = flow('Invoice Posted', 'Subskribe Generic Router event: re
   webhookTrigger('Invoice Posted Trigger'),
   code('Get Invoice Payload', 'get-invoice-payload.cjs'),
   code('Get Subsidiary', 'get-subsidiary.cjs'),
-  step(C.rillet, 'findCustomerByExternalReference', 'Find Customer', {
-    connection: cv('Rillet Connection'),
-    externalReferenceId: ref('getInvoicePayload.results.accountId'),
-    externalReferenceType: cv('External Reference Type'),
-  }),
-  ifTrue('Customer Exists', 'findCustomer.results.found', [], [
-    step(C.crossFlow, 'invokeFlow', 'Sync Account', { data: ref('getInvoicePayload.results.accountFlowInput'), flowName: value('Create Account Rillet') }),
+  // PRD Story 8: zero-total invoices don't sync (a success, nothing created); negative ones fail.
+  code('Check Total', 'check-total.cjs'),
+  ifTrue('Has Total', 'checkTotal.results.hasTotal', [], [respond('Return Not Synced', 'checkTotal.results.response')]),
+  // PRD Story 2: by the ERP id DealHub holds first (never creates then); else by our reference, else create.
+  ifExists('Has ERP Id', 'getInvoicePayload.results.customerErpId', [
+    step(C.rillet, 'getCustomer', 'Get Customer', { connection: cv('Rillet Connection'), customerId: ref('getInvoicePayload.results.customerErpId') }),
+  ], [
+    step(C.rillet, 'findCustomerByExternalReference', 'Find Customer', {
+      connection: cv('Rillet Connection'),
+      externalReferenceId: ref('getInvoicePayload.results.accountId'),
+      externalReferenceType: cv('External Reference Type'),
+    }),
+    ifTrue('Customer Exists', 'findCustomer.results.found', [], [
+      step(C.crossFlow, 'invokeFlow', 'Sync Account', { data: ref('getInvoicePayload.results.accountFlowInput'), flowName: value('Create Account Rillet') }),
+    ]),
   ]),
   code('Get Customer Id', 'get-customer-id.cjs'),
   ifTrue('Has Customer', 'getCustomerId.results.found', [], [respond('Return Customer Error', 'getCustomerId.results.response', '404')]),
+  // A customer found by our reference: DealHub never got its ids (NetSuite's "Account Needs Update?").
+  ifTrue('Account Ids Missing', 'getCustomerId.results.sendAccountCallback', [
+    callback('Send Account Callback', {
+      customerExternalId: ref('getInvoicePayload.results.customerExternalId'),
+      entity: value('ACCOUNT'),
+      entityData: ref('getCustomerId.results.callback'),
+      entityId: ref('getInvoicePayload.results.accountId'),
+    }),
+  ], []),
   step(C.rillet, 'findInvoiceByExternalReference', 'Find Invoice', {
     connection: cv('Rillet Connection'),
     externalReferenceId: ref('getInvoicePayload.results.invoiceId'),

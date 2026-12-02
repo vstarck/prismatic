@@ -78,3 +78,26 @@ test('buildLine fails on an empty product config var', async () => {
 test('buildLine fails without a currency', async () => {
   await assert.rejects(run(buildLine, lineInput({ invoiceNumber: 'INV-1001' })), /^Error: MAPPING_INCOMPLETE:.*currency/);
 });
+
+// PRD Story 9: "Quantity must be above zero" (Rillet answers a bare 400 otherwise).
+test('validateLine stops a zero or negative quantity', async () => {
+  for (const quantity of [0, -1]) {
+    assert.deepEqual(
+      await check((l) => (l.quantity = quantity)),
+      stopped('MAPPING_INCOMPLETE: line 1 of invoice INV-1001 has no valid quantity.'),
+      String(quantity),
+    );
+  }
+});
+
+// Half a period would be sent without one, booking the whole line on the invoice date.
+test('validateLine stops a line with only one period date', async () => {
+  for (const field of ['periodStartDate', 'periodEndDate']) {
+    assert.deepEqual(
+      await check((l) => delete l[field]),
+      stopped('MAPPING_INCOMPLETE: line 1 of invoice INV-1001 has no valid period.'),
+      field,
+    );
+  }
+});
+
