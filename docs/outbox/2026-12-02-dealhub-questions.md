@@ -6,7 +6,11 @@ Rillet → DealHub payments working end to end.
 
 ## A. Decisions (product)
 
-1. **Invoice reference before production.** The router's `entityId` turned out to be the invoice *number*
+1. **Invoice numbers across legal entities.** Does DealHub number invoices with one sequence across entities, or one
+   per entity (two entities can both issue `INV-000001`)? The invoice event carries no unique invoice id besides the
+   number, and Rillet accepts the same number in two subsidiaries (tested). If numbers repeat per entity, the reference
+   we use to find an invoice again must include the entity, or a UK `INV-000001` would be linked to the US one.
+1b. **Invoice reference before production.** The router's `entityId` turned out to be the invoice *number*
    (`INV-000005`), and we store it as the Rillet invoice's reference. Another source writing the same number into the same
    Rillet org would make us link to the wrong invoice. Prefixing (`dealhub:INV-000005`) is cheap now and a data migration
    later. OK to prefix?
@@ -83,3 +87,6 @@ Additive changes only: existing callers (Xero, NetSuite) must not break.
 6. `PAYMENT_REMOVED_IN_ERP` can't be detected reliably: Rillet's webhook doesn't always deliver deletions.
 7. Cash account: it depends on currency and subsidiary, not only provider and type; Rillet accepts a wrong one silently.
 8. `AR_ONLY`: undocumented in Rillet; better not offered.
+9. Invoice number "Unique in the Rillet organization" (Story 8 table): Rillet doesn't enforce it across subsidiaries
+   (tested: a second `INV-000001` in another subsidiary is accepted). The identifier the admin selects (Story 1) needs a
+   field unique across entities; the invoice event has only the number, so entity + number if numbering is per entity.
