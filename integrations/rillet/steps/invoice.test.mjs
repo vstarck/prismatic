@@ -185,11 +185,20 @@ test('getCustomerId uses the customer DealHub already links (ERP id), without a 
   assert.deepEqual(result, { found: true, customerId: 'CUS-9', sendAccountCallback: false });
 });
 
-test('getCustomerId fails when Rillet no longer has the linked customer, and creates none', async () => {
+// PRD Story 14: CUSTOMER_NOT_FOUND_IN_ERP shows on the account too ("The customer is not in Rillet. Resync the account
+// first.").
+test('getCustomerId fails when Rillet no longer has the linked customer, creates none, and tells the account', async () => {
   const result = await byErpId({ found: false, customer: null });
   assert.deepEqual(result, {
     found: false,
     response: { error: 'CUSTOMER_NOT_FOUND_IN_ERP: invoice INV-1001: Rillet no longer has the account\'s customer CUS-9.' },
+    sendAccountCallback: true,
+    callback: {
+      customerExternalId: 'TENANT-0001',
+      status: 'FAILURE',
+      externalId: 'ACCT-0001',
+      message: 'CUSTOMER_NOT_FOUND_IN_ERP: Rillet no longer has customer CUS-9. Resync the account first.',
+    },
   });
 });
 
@@ -256,6 +265,12 @@ test('getCustomerId returns an early-return error when there is no customer', as
 test('getCustomerId keeps the account flow error in its message', async () => {
   const result = await customerFrom({ found: false, customer: null }, { error: 'CUSTOMER_CREATE_FAILED: boom' });
   assert.match(result.response.error, /CUSTOMER_CREATE_FAILED: boom/);
+});
+
+// The account flow already sent its own FAILURE ACCOUNT callback.
+test('getCustomerId sends no account callback when the account flow failed', async () => {
+  const result = await customerFrom({ found: false, customer: null }, { error: 'CUSTOMER_CREATE_FAILED: boom' });
+  assert.equal('sendAccountCallback' in result, false);
 });
 
 test('buildInvoice fails without a customer id', async () => {
