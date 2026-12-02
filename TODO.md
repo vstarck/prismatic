@@ -35,6 +35,7 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 - [ ] Same idempotency key after a rejected proposal; two copies of one event at once with approvals off · 0005
 
 ## Later
+- [ ] Simplify `get-subsidiary.cjs` (maintainer, 2026-12-02: "feels convoluted"): settle what Prismatic passes a code step for a jsonForm config var (array or JSON text; log `typeof` once on DEV) and keep one branch; split the filter/normalise/dedupe chain into named steps with a `normalize()` helper; compute the error label where it's used. Ship with the next integration release · 0005 · @us
 - [ ] `Payment Sync` lever left off: make it visible beyond the logs (Rillet → DealHub has no DealHub-side trace) · 0007 · @us
 - [ ] Use `accountSyncData.erpInternalId` to skip Find Customer · 0005
 - [ ] Delete the old "DEV Rillet" integration (`SW5…YTNhMjc5`) in DEV · 0005 · @maintainer
