@@ -38,8 +38,10 @@ contacts beyond the billing contact already mapped by Build Customer.
       API `PUT`, metadata `PATCH`); whether our own `PUT` fires it (echo). Sandbox writes: approval per action.
       Partly done 2026-12-01: UI edit → `CUSTOMER` / `UPDATED`, `id` = customer id, no fields, ~0.4 s; needs
       `customer:update` on the webhook. Open: API `PUT`, metadata `PATCH`
-- [ ] Rillet customer update: `PUT /customers/{id}` is a full replace (omitted fields are wiped): component action
-      "Update Customer Fields" (read, merge, write), already in the component README as to do
+- [x] Rillet customer update: `PUT /customers/{id}` is a full replace (omitted fields are wiped): component action
+      "Update Customer Fields" (GET, shallow merge, PUT; address fields only when given, metadata never; no PUT when
+      nothing changes). Built 2026-12-02 (DealHub repo, design `docs/superpowers/specs/2026-12-02-rillet-update-customer-fields-design.md`),
+      not published yet (rillet v19)
 - [ ] Echo and conflict rule: how a change we wrote is recognised when it comes back, and what "DealHub wins" means
       without timestamps on both sides (design)
 
@@ -89,4 +91,8 @@ contacts beyond the billing contact already mapped by Build Customer.
 - 2026-12-01: NetSuite has no account-update precedent (no customer update anywhere; its `updateAccount` step is the
   ACCOUNT callback to DealHub with ids). Candidate Rillet → DealHub path to ask DealHub about: the same callback, if it
   accepted account fields.
+- 2026-12-02: The client's developer is building a DealHub webhook on account update (DealHub → Rillet), and matching
+  DealHub legal entities to Rillet subsidiaries (to test "later today"). Asked: the event name and payload; how the
+  entity → subsidiary match is stored (on the DealHub entity, or an instance mapping). Built Update Customer Fields for
+  the DealHub → Rillet update (16 unit tests, builder probe, opt-in live test).
 

@@ -1,0 +1,56 @@
+{
+  "connection": { "key": "rilletApiKey", "values": { "environment": "sandbox" } },
+  "cases": [
+    {
+      "name": "updated",
+      "expect": "success",
+      "inputs": { "customerId": "0199e21a-14c2-7abc-9d3e-112233445566", "fields": "{\"name\": \"Acme Corp\"}" },
+      "http": [
+        {
+          "method": "GET",
+          "url": "https://sandbox.api.rillet.com/customers/0199e21a-14c2-7abc-9d3e-112233445566",
+          "status": 200,
+          "body": { "id": "0199e21a-14c2-7abc-9d3e-112233445566", "name": "{{PII}}", "emails": [{ "email": "{{PII}}@example.test", "type": "MAIN_SENDER" }] }
+        },
+        {
+          "method": "PUT",
+          "url": "https://sandbox.api.rillet.com/customers/0199e21a-14c2-7abc-9d3e-112233445566",
+          "status": 200,
+          "body": { "id": "0199e21a-14c2-7abc-9d3e-112233445566", "name": "Acme Corp", "emails": [{ "email": "{{PII}}@example.test", "type": "MAIN_SENDER" }] }
+        }
+      ]
+    },
+    {
+      "name": "not found",
+      "expect": "success",
+      "inputs": { "customerId": "0199e21a-14c2-7abc-9d3e-112233445566", "fields": "{\"name\": \"Acme Corp\"}" },
+      "http": [
+        {
+          "method": "GET",
+          "url": "https://sandbox.api.rillet.com/customers/0199e21a-14c2-7abc-9d3e-112233445566",
+          "status": 404,
+          "body": { "title": "Not Found", "detail": "No customer for {{PII}}" }
+        }
+      ]
+    },
+    {
+      "name": "api error echoes the request",
+      "expect": "error",
+      "inputs": { "customerId": "0199e21a-14c2-7abc-9d3e-112233445566", "fields": "{\"name\": \"Acme Corp\"}" },
+      "http": [
+        {
+          "method": "GET",
+          "url": "https://sandbox.api.rillet.com/customers/0199e21a-14c2-7abc-9d3e-112233445566",
+          "status": 200,
+          "body": { "id": "0199e21a-14c2-7abc-9d3e-112233445566", "name": "{{PII}}" }
+        },
+        {
+          "method": "PUT",
+          "url": "https://sandbox.api.rillet.com/customers/0199e21a-14c2-7abc-9d3e-112233445566",
+          "status": 422,
+          "body": { "detail": "Unprocessable customer for {{PII}}" }
+        }
+      ]
+    }
+  ]
+}
