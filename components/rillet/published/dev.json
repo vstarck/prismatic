@@ -1,9 +1,9 @@
 {
-  "version": 18,
-  "signature": "7ad6630e7786a09983905ca75417c8d4d6b21c98",
-  "date": "2026-12-01T15:53:25.230Z",
-  "componentCommit": "e48737ae264d06a20e0c48385c66e0b2fad87f62",
-  "repoCommit": "4c94dc7031c0910f3870c8d54cfb6cc909f0ab38",
+  "version": 19,
+  "signature": "e60451927721209ec15b374dcb17a9f3dd0abc8f",
+  "date": "2026-12-02T13:05:00.305Z",
+  "componentCommit": "31cf28c949a3d4e30b0e9485b884853fbd8a82f4",
+  "repoCommit": "f4151a61f3c1964bd51ddc32c89b37c1f852cb0d",
   "surface": {
     "actions": {
       "createCustomer": {
@@ -150,6 +150,22 @@
           },
           "invoiceId": {
             "type": "string",
+            "required": true
+          }
+        }
+      },
+      "updateCustomerFields": {
+        "inputs": {
+          "connection": {
+            "type": "connection",
+            "required": true
+          },
+          "customerId": {
+            "type": "string",
+            "required": true
+          },
+          "fields": {
+            "type": "code",
             "required": true
           }
         }

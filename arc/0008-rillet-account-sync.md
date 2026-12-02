@@ -41,7 +41,7 @@ contacts beyond the billing contact already mapped by Build Customer.
 - [x] Rillet customer update: `PUT /customers/{id}` is a full replace (omitted fields are wiped): component action
       "Update Customer Fields" (GET, shallow merge, PUT; address fields only when given, metadata never; no PUT when
       nothing changes). Built 2026-12-02 (DealHub repo, design `docs/superpowers/specs/2026-12-02-rillet-update-customer-fields-design.md`),
-      not published yet (rillet v19)
+      published as `rillet` v19 to DEV (2026-12-02, from `31cf28c`)
 - [ ] Echo and conflict rule: how a change we wrote is recognised when it comes back, and what "DealHub wins" means
       without timestamps on both sides (design)
 
