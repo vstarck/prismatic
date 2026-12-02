@@ -120,8 +120,76 @@ test('buildAccountResponse uses the created customer', async () => {
   assert.equal(result.callback.message, 'Rillet customer created.');
 });
 
+const failureCallback = (message) => ({
+  customerExternalId: 'TENANT-0001',
+  status: 'FAILURE',
+  externalId: 'ACCT-0001',
+  message,
+});
+
 test('buildAccountResponse returns an early-return error when there is no customer id', async () => {
   const result = await responseFrom({ found: false, customer: null });
   assert.equal(result.found, false);
   assert.match(result.response.error, /^CUSTOMER_CREATE_FAILED: .*ACCT-0001/);
+  assert.deepEqual(result.callback, failureCallback(result.response.error));
+});
+
+// PRD Story 2: "Account errors show on the account, not on the invoice". Find Customer and Create Customer ignore
+// errors, so their `error` reaches this step; the typed reason comes from the HTTP status in the component's message.
+const AUTH_FAILED =
+  'AUTH_FAILED: Rillet rejected the API key. Check the key and the environment in the integration settings.';
+const NO_ANSWER = 'CUSTOMER_CREATE_FAILED: Rillet did not answer. Resync.';
+
+test('buildAccountResponse reports a rejected API key as AUTH_FAILED, with a FAILURE callback', async () => {
+  for (const status of [401, 403]) {
+    const result = await responseFrom({ error: `Rillet GET /customers failed: HTTP ${status}` });
+    assert.equal(result.found, false);
+    assert.deepEqual(result.response, { error: AUTH_FAILED });
+    assert.deepEqual(result.callback, failureCallback(AUTH_FAILED));
+  }
+});
+
+test('buildAccountResponse reports a refused customer as VALIDATION_ERROR (error as an object)', async () => {
+  const result = await responseFrom(
+    { found: false, customer: null },
+    { error: { message: 'Rillet POST /customers failed: HTTP 400' } },
+  );
+  assert.deepEqual(result.response, { error: 'VALIDATION_ERROR: Rillet rejected the customer (HTTP 400).' });
+  assert.equal(result.callback.status, 'FAILURE');
+});
+
+test('buildAccountResponse reports no answer from Rillet (5xx, 429, no status) as a resync', async () => {
+  const errors = [
+    'Rillet POST /customers failed: HTTP 503',
+    'Rillet POST /customers failed: HTTP 429',
+    'Rillet POST /customers failed: timeout of 30000ms exceeded',
+  ];
+  for (const error of errors) {
+    const result = await responseFrom({ found: false, customer: null }, { error });
+    assert.deepEqual(result.response, { error: NO_ANSWER }, error);
+  }
+});
+
+test('buildAccountResponse keeps any other error text as CUSTOMER_CREATE_FAILED', async () => {
+  const result = await responseFrom({ error: 'Several Rillet customers hold external reference dealhub ACCT-0001.' });
+  assert.deepEqual(result.response, {
+    error: 'CUSTOMER_CREATE_FAILED: Several Rillet customers hold external reference dealhub ACCT-0001.',
+  });
+});
+
+test('buildAccountResponse reads the create error only when the search succeeded', async () => {
+  const findFailed = await responseFrom({ error: 'Rillet GET /customers failed: HTTP 401' });
+  assert.equal(findFailed.response.error, AUTH_FAILED);
+  const createFailed = await responseFrom(
+    { found: false, customer: null },
+    { error: 'Rillet POST /customers failed: HTTP 401' },
+  );
+  assert.equal(createFailed.response.error, AUTH_FAILED);
+});
+
+test('buildAccountResponse never writes out an error object whole', async () => {
+  const error = { message: 'Rillet POST /customers failed: HTTP 400', config: { data: 'billing@example.com' } };
+  const result = await responseFrom({ found: false, customer: null }, { error });
+  assert.equal(result.response.error, 'VALIDATION_ERROR: Rillet rejected the customer (HTTP 400).');
+  assert.ok(!JSON.stringify(result).includes('billing@example.com'));
 });
