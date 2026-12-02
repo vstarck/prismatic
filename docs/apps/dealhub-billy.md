@@ -162,7 +162,13 @@ not seen; one credit memo or void on a DEV invoice would show it).
 **Entities (2026-12-02):** DealHub announced `GET /entities` ("just like the other endpoints"). Probed from Prismatic with
 the Billy connection's HMAC signing on service-eu3-billy: `GET /prismatic/entities`, `GET /prismatic/entities/{id}` and
 `POST /prismatic/getEntities` → 404 `{"code":404,"message":"HTTP 404 Not Found"}`; `GET /entities` → 401 "Credentials are
-required to access this resource." So not (yet) a `/prismatic/` endpoint there; path and credentials asked.
+required to access this resource." So not (yet) a `/prismatic/` endpoint there; path and credentials asked. Second probe:
+`/prismatic/entities` and `/prismatic/entity` are 404 signed and unsigned (the path, not the auth).
+
+**`GET /prismatic/schema` (probed 2026-12-02):** unsigned works (only `tenantId`); it returns DealHub's JSON Schema of an
+object (`com.subskribe.billy.prismatic.model.*`, e.g. `Account` with `id`, `name`, `legalName`, `currency`, `erpId`,
+`externalId`, `entityIds`, `address`, `customFields`, …). Accepted `object` values: `ACCOUNT`, `INVOICE`,
+`ACCOUNT_CONTACT`, `PAYMENT`, `CREDIT_MEMO`, `CREDIT_MEMO_APPLICATION` (400 otherwise); no entity object.
 
 Unknown (DealHub's backend is not in the repo): whether `syncPayment` rejects an `internalId` it already has. Both
 callers check for duplicates themselves first.
