@@ -131,77 +131,22 @@ flows:
           code:
             type: value
             value: |
-              // The Rillet subsidiary of the invoice's DealHub entity, from the wizard's "Entity Subsidiary Mapping" (PRD Story 1: no
-              // default; Story 8: SUBSIDIARY_NOT_MAPPED). A row names the entity by its id (ENT-…) or display id (ENT-1).
-              module.exports = async ({ logger, configVars }, stepResults) => {
-                const { invoice, entity } = stepResults.getInvoicePayload.results;
-                assert(entity, `MAPPING_INCOMPLETE: invoice ${invoice.invoiceNumber} has no entity.`);
-
-                const names = [entity.entityId, entity.displayId].filter(Boolean).map(normalize);
-                const rowsForEntity = rows(configVars["Entity Subsidiary Mapping"]).filter((row) =>
-                  names.includes(normalize(row["DealHub Entity"])),
-                );
-                const subsidiaryIds = rowsForEntity.map((row) => String(row["Rillet Subsidiary"] ?? "").trim()).filter(Boolean);
-                const subsidiaries = [...new Set(subsidiaryIds)];
-
-                const label = entity.name || entity.displayId || entity.entityId;
-                assert(
-                  subsidiaries.length > 0,
-                  `SUBSIDIARY_NOT_MAPPED: Entity ${label} has no Rillet subsidiary. Map it in the Prismatic wizard, then resync.`,
-                );
-                assert(
-                  subsidiaries.length === 1,
-                  `MAPPING_INCOMPLETE: entity ${label} is mapped to ${subsidiaries.length} Rillet subsidiaries in the wizard.`,
-                );
-                return { data: { subsidiaryId: subsidiaries[0] } };
-              };
-
-              function normalize(value) {
-                return String(value ?? "").trim().toLowerCase();
-              }
-
-              // The saved table. Prismatic's API stores it as JSON text; DealHub's other integrations read it as an array: both work.
-              function rows(mapping) {
-                if (Array.isArray(mapping)) return mapping;
-                if (typeof mapping !== "string" || !mapping.trim()) return [];
-                try {
-                  const value = JSON.parse(mapping);
-                  return Array.isArray(value) ? value : [];
-                } catch {
-                  throw new Error('MAPPING_INCOMPLETE: config var "Entity Subsidiary Mapping" is not a valid table.');
-                }
-              }
-
-              // Throws with `message` when `condition` is falsy. The message becomes the HTTP 400 body of a synchronous flow.
-              function assert(condition, message) {
-                if (!condition) throw new Error(message);
-              }
-        name: Get Subsidiary
-      - action:
-          component: *a1
-          key: runCode
-        description: ""
-        inputs:
-          code:
-            type: value
-            value: |
               // PRD Story 8: "Zero-total invoices do not sync. Negative-total invoices do not sync: NEGATIVE_INVOICE_TOTAL." A zero
               // total stops as a success with nothing created (maintainer, 2026-12-02); a negative one as a failure.
               module.exports = async ({ logger }, stepResults) => {
                 const { invoice } = stepResults.getInvoicePayload.results;
                 const number = invoice.invoiceNumber;
                 const total = invoice.total;
-                if (typeof total !== "number" || !Number.isFinite(total)) {
+                if (!Number.isFinite(total)) {
                   throw new Error(`MAPPING_INCOMPLETE: invoice ${number} has no total.`);
                 }
 
-                if (total > 0) return { data: { hasTotal: true, response: null } };
+                if (total > 0) return { data: { hasTotal: true } };
                 if (total === 0) {
                   logger.info(`Invoice ${number} has a zero total: not recorded in Rillet (PRD).`);
                   return { data: { hasTotal: false, response: { tranId: number } } };
                 }
-                const error =
-                  `NEGATIVE_INVOICE_TOTAL: invoice ${number} has a negative total (${total}). ` + "Issue a credit memo instead.";
+                const error = `NEGATIVE_INVOICE_TOTAL: invoice ${number} has a negative total (${total}). Issue a credit memo instead.`;
                 return { data: { hasTotal: false, response: { error } } };
               };
         name: Check Total
@@ -251,6 +196,60 @@ flows:
                       type: reference
                       value: checkTotal.results.hasTotal
         name: Has Total
+      - action:
+          component: *a1
+          key: runCode
+        description: ""
+        inputs:
+          code:
+            type: value
+            value: |
+              // The Rillet subsidiary of the invoice's DealHub entity, from the wizard's "Entity Subsidiary Mapping" (PRD Story 1: no
+              // default; Story 8: SUBSIDIARY_NOT_MAPPED). A row names the entity by its id (ENT-…) or display id (ENT-1).
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                const { invoice, entity } = stepResults.getInvoicePayload.results;
+                assert(entity, `MAPPING_INCOMPLETE: invoice ${invoice.invoiceNumber} has no entity.`);
+
+                const names = [entity.entityId, entity.displayId].filter(Boolean).map(normalize);
+                const rowsForEntity = rows(configVars["Entity Subsidiary Mapping"]).filter((row) =>
+                  names.includes(normalize(row["DealHub Entity"])),
+                );
+                const subsidiaryIds = rowsForEntity.map((row) => String(row["Rillet Subsidiary"] ?? "").trim()).filter(Boolean);
+                const subsidiaries = [...new Set(subsidiaryIds)];
+
+                const label = entity.name || entity.displayId || entity.entityId;
+                assert(
+                  subsidiaries.length > 0,
+                  `SUBSIDIARY_NOT_MAPPED: Entity ${label} has no Rillet subsidiary. Map it in the Prismatic wizard, then resync.`,
+                );
+                assert(
+                  subsidiaries.length === 1,
+                  `MAPPING_INCOMPLETE: entity ${label} is mapped to ${subsidiaries.length} Rillet subsidiaries in the wizard.`,
+                );
+                return { data: { subsidiaryId: subsidiaries[0] } };
+              };
+
+              function normalize(value) {
+                return String(value ?? "").trim().toLowerCase();
+              }
+
+              // The saved table. Prismatic's API stores it as JSON text; DealHub's other integrations read it as an array: both work.
+              function rows(mapping) {
+                if (Array.isArray(mapping)) return mapping;
+                if (typeof mapping !== "string" || !mapping.trim()) return [];
+                try {
+                  const value = JSON.parse(mapping);
+                  return Array.isArray(value) ? value : [];
+                } catch {
+                  throw new Error('MAPPING_INCOMPLETE: config var "Entity Subsidiary Mapping" is not a valid table.');
+                }
+              }
+
+              // Throws with `message` when `condition` is falsy. The message becomes the HTTP 400 body of a synchronous flow.
+              function assert(condition, message) {
+                if (!condition) throw new Error(message);
+              }
+        name: Get Subsidiary
       - action:
           component: *a2
           key: branchOnExpression
@@ -359,8 +358,7 @@ flows:
                 if (customerErpId) {
                   const linked = stepResults.getCustomer.results;
                   if (!linked?.found) {
-                    const gone = `Rillet no longer has the account's customer ${customerErpId}`;
-                    return notFound(`CUSTOMER_NOT_FOUND_IN_ERP: invoice ${number}: ${gone}.`);
+                    return notFound(`CUSTOMER_NOT_FOUND_IN_ERP: invoice ${number}: Rillet no longer has the account's customer ${customerErpId}.`);
                   }
                   return { data: { found: true, customerId: linked.customer.id, sendAccountCallback: false } };
                 }

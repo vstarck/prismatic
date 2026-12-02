@@ -65,11 +65,11 @@ and ignores the status code. No stop step name may contain "account" (the router
 |---|---|---|---|
 | 1 | Invoice Posted Trigger | webhook-triggers → Universal Webhook | defaults |
 | 2 | Get Invoice Payload | code | `steps/get-invoice-payload.cjs` (also the invoice's `entity`: `{ entityId, displayId, name }`) |
-| 2b | Get Subsidiary | code | `steps/get-subsidiary.cjs`: the entity's row in Entity Subsidiary Mapping; none → `SUBSIDIARY_NOT_MAPPED` (PRD text), two subsidiaries → `MAPPING_INCOMPLETE`. Before any Rillet write |
-| 2c | Check Total | code | `steps/check-total.cjs` (PRD Story 8): total > 0 → go on; 0 → `{ tranId }` (success, nothing recorded, logged); < 0 → `{ error: NEGATIVE_INVOICE_TOTAL … }` |
-| 2d | Has Total | branch → If Condition is Met | branch "Yes": `isTrue(ref checkTotal.results.hasTotal)`, no steps; else → 2d.Else.1 |
-| 2d.Else.1 | Return Not Synced | stop-execution → Stop Execution | `statusCode` `200` · `jsonBody` = ref `checkTotal.results.response` |
-| 3 | Has ERP Id | branch → If Condition is Met | branch "Yes": `exists(ref getInvoicePayload.results.customerErpId)` (the Rillet customer DealHub links to the account, `accountSyncData.erpInternalId`; PRD Story 2: looked up first); else "Else" |
+| 2b | Check Total | code | `steps/check-total.cjs` (PRD Story 8): total > 0 → go on; 0 → `{ tranId }` (success, nothing recorded, logged); < 0 → `{ error: NEGATIVE_INVOICE_TOTAL … }` |
+| 2c | Has Total | branch → If Condition is Met | branch "Yes": `isTrue(ref checkTotal.results.hasTotal)`, no steps; else → 2c.Else.1 |
+| 2c.Else.1 | Return Not Synced | stop-execution → Stop Execution | `statusCode` `200` · `jsonBody` = ref `checkTotal.results.response` |
+| 2d | Get Subsidiary | code | `steps/get-subsidiary.cjs`: the entity's row in Entity Subsidiary Mapping; none → `SUBSIDIARY_NOT_MAPPED` (PRD text), two subsidiaries → `MAPPING_INCOMPLETE`. Before any Rillet write |
+| 3 | Has ERP Id | branch → If Condition is Met | branch "Yes": `exists(ref getInvoicePayload.results.customerErpId)` (the Rillet customer DealHub links to the account, `accountSyncData.erpInternalId`; PRD Story 2: looked up first, never creating then: an id left from a previous ERP fails every invoice with `CUSTOMER_NOT_FOUND_IN_ERP`); else "Else" |
 | 3.Yes.1 | Get Customer | rillet → Get Customer | `connection` = cv Rillet Connection · `customerId` = ref `getInvoicePayload.results.customerErpId` |
 | 3.Else.1 | Find Customer | rillet → Find Customer by External Reference | `connection` = cv Rillet Connection · `externalReferenceType` = cv External Reference Type · `externalReferenceId` = ref `getInvoicePayload.results.accountId` |
 | 3.Else.2 | Customer Exists | branch → If Condition is Met | branch "Yes": `isTrue(ref findCustomer.results.found)`; else → 3.Else.2.Else.1 |

@@ -100,4 +100,3 @@ test('validateLine stops a line with only one period date', async () => {
     );
   }
 });
-

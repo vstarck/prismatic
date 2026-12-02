@@ -221,7 +221,7 @@ const totalOf = async (total) => {
 };
 
 test('checkTotal lets a positive total through', async () => {
-  assert.deepEqual((await totalOf(1000)).data, { hasTotal: true, response: null });
+  assert.deepEqual((await totalOf(1000)).data, { hasTotal: true });
 });
 
 // The maintainer's call (2026-12-02): a zero-total invoice is a normal case, reported as success with nothing created.

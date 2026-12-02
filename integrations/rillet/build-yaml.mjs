@@ -111,10 +111,10 @@ const flow = (name, description, isSynchronous, steps, extra = {}) => ({
 const invoicePosted = flow('Invoice Posted', 'Subskribe Generic Router event: records a posted DealHub invoice in Rillet (revenue recognition only).', false, [
   webhookTrigger('Invoice Posted Trigger'),
   code('Get Invoice Payload', 'get-invoice-payload.cjs'),
-  code('Get Subsidiary', 'get-subsidiary.cjs'),
-  // PRD Story 8: zero-total invoices don't sync (a success, nothing created); negative ones fail.
+  // PRD Story 8: zero-total invoices don't sync (a success, nothing created); negative ones fail. Before any mapping.
   code('Check Total', 'check-total.cjs'),
   ifTrue('Has Total', 'checkTotal.results.hasTotal', [], [respond('Return Not Synced', 'checkTotal.results.response')]),
+  code('Get Subsidiary', 'get-subsidiary.cjs'),
   // PRD Story 2: by the ERP id DealHub holds first (never creates then); else by our reference, else create.
   ifExists('Has ERP Id', 'getInvoicePayload.results.customerErpId', [
     step(C.rillet, 'getCustomer', 'Get Customer', { connection: cv('Rillet Connection'), customerId: ref('getInvoicePayload.results.customerErpId') }),

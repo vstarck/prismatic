@@ -9,8 +9,7 @@ module.exports = async ({ logger, configVars }, stepResults) => {
   if (customerErpId) {
     const linked = stepResults.getCustomer.results;
     if (!linked?.found) {
-      const gone = `Rillet no longer has the account's customer ${customerErpId}`;
-      return notFound(`CUSTOMER_NOT_FOUND_IN_ERP: invoice ${number}: ${gone}.`);
+      return notFound(`CUSTOMER_NOT_FOUND_IN_ERP: invoice ${number}: Rillet no longer has the account's customer ${customerErpId}.`);
     }
     return { data: { found: true, customerId: linked.customer.id, sendAccountCallback: false } };
   }

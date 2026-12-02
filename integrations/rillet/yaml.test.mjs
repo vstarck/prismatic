@@ -108,9 +108,9 @@ test('Invoice Posted finds the customer itself and invokes the account flow only
   assert.deepEqual(flow('Invoice Posted').map((s) => s.name), [
     'Invoice Posted Trigger',
     'Get Invoice Payload',
-    'Get Subsidiary',
     'Check Total',
     'Has Total',
+    'Get Subsidiary',
     'Has ERP Id',
     'Get Customer Id',
     'Has Customer',
