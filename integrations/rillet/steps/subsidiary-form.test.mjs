@@ -27,7 +27,7 @@ test('subsidiary-form: a table of DealHub entity → Rillet legal entity, read w
   const calls = stubFetch(() => ({ status: 200, body: { subsidiaries: SUBSIDIARIES } }));
   const { schema, uiSchema, data } = await subsidiaryForm({}, { connection: connection(), contextValue: '' });
 
-  assert.equal(calls[0].url, 'https://sandbox.api.rillet.com/subsidiaries?limit=100');
+  assert.equal(calls[0].url, 'https://sandbox.api.rillet.com/subsidiaries');
   assert.equal(calls[0].headers.Authorization, 'Bearer sandbox_k');
   assert.equal(calls[0].headers['X-Rillet-API-Version'], '4');
   assert.equal(schema.type, 'array');
@@ -52,6 +52,7 @@ test('subsidiary-form: when Rillet cannot be read, the subsidiary is typed and t
   const cases = [
     [() => ({ status: 401, body: {} }), 'HTTP 401'],
     [() => new TypeError('fetch failed'), 'network error'],
+    [() => new DOMException('timed out', 'TimeoutError'), 'network error'],
     [() => ({ status: 200, body: { subsidiaries: [] } }), 'no legal entity'],
   ];
   for (const [respond, reason] of cases) {

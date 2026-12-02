@@ -135,7 +135,7 @@ flows:
                 const keys = [entity.entityId, entity.displayId].filter(Boolean).map((k) => k.toLowerCase());
                 const matches = rows(configVars["Entity Subsidiary Mapping"])
                   .filter((row) => keys.includes(String(row["DealHub Entity"] ?? "").trim().toLowerCase()))
-                  .map((row) => row["Rillet Subsidiary"])
+                  .map((row) => String(row["Rillet Subsidiary"] ?? "").trim())
                   .filter(Boolean);
                 const subsidiaries = [...new Set(matches)];
 
@@ -152,8 +152,13 @@ flows:
 
               // The saved table: an array of rows (as DealHub's other integrations read it), or the same as JSON text.
               function rows(mapping) {
-                const value = typeof mapping === "string" && mapping.trim() ? JSON.parse(mapping) : mapping;
-                return Array.isArray(value) ? value : [];
+                if (typeof mapping !== "string" || !mapping.trim()) return Array.isArray(mapping) ? mapping : [];
+                try {
+                  const value = JSON.parse(mapping);
+                  return Array.isArray(value) ? value : [];
+                } catch {
+                  throw new Error('MAPPING_INCOMPLETE: config var "Entity Subsidiary Mapping" is not a valid table.');
+                }
               }
 
               // Throws with `message` when `condition` is falsy. The message becomes the HTTP 400 body of a synchronous flow.
@@ -327,10 +332,12 @@ flows:
                           const error = `INVOICE_PENDING_APPROVAL_IN_ERP: invoice ${number} waits for approval in Rillet.`;
                           return { data: { held: true, response: { error } } };
                         }
-                        // DealHub numbers invoices per entity: an invoice found by number in another subsidiary is not this one.
-                        if (wasFound) {
-                          const otherSubsidiary = lookup.invoice?.subsidiary_id !== stepResults.getSubsidiary.results.subsidiaryId;
-                          assert(!otherSubsidiary, `INVOICE_CREATE_FAILED: invoice ${number} exists in Rillet under another subsidiary.`);
+                        // DealHub numbers invoices per entity, and Find Invoice searches by the number (the router's entityId): an invoice
+                        // found in another subsidiary than this entity's is another entity's invoice, or the mapping changed since.
+                        const subsidiaryId = stepResults.getSubsidiary.results.subsidiaryId;
+                        if (wasFound && lookup.invoice?.subsidiary_id !== subsidiaryId) {
+                          const where = `subsidiary ${lookup.invoice?.subsidiary_id}; this invoice's entity maps to ${subsidiaryId}`;
+                          throw new Error(`INVOICE_CREATE_FAILED: invoice ${number} already exists in Rillet under ${where}.`);
                         }
                         const id = (wasFound ? lookup.invoice : created?.invoice)?.id;
                         assert(id, `INVOICE_CREATE_FAILED: no Rillet invoice for invoice ${number}.`);
@@ -639,10 +646,12 @@ flows:
                   const error = `INVOICE_PENDING_APPROVAL_IN_ERP: invoice ${number} waits for approval in Rillet.`;
                   return { data: { held: true, response: { error } } };
                 }
-                // DealHub numbers invoices per entity: an invoice found by number in another subsidiary is not this one.
-                if (wasFound) {
-                  const otherSubsidiary = lookup.invoice?.subsidiary_id !== stepResults.getSubsidiary.results.subsidiaryId;
-                  assert(!otherSubsidiary, `INVOICE_CREATE_FAILED: invoice ${number} exists in Rillet under another subsidiary.`);
+                // DealHub numbers invoices per entity, and Find Invoice searches by the number (the router's entityId): an invoice
+                // found in another subsidiary than this entity's is another entity's invoice, or the mapping changed since.
+                const subsidiaryId = stepResults.getSubsidiary.results.subsidiaryId;
+                if (wasFound && lookup.invoice?.subsidiary_id !== subsidiaryId) {
+                  const where = `subsidiary ${lookup.invoice?.subsidiary_id}; this invoice's entity maps to ${subsidiaryId}`;
+                  throw new Error(`INVOICE_CREATE_FAILED: invoice ${number} already exists in Rillet under ${where}.`);
                 }
                 const id = (wasFound ? lookup.invoice : created?.invoice)?.id;
                 assert(id, `INVOICE_CREATE_FAILED: no Rillet invoice for invoice ${number}.`);
@@ -2013,8 +2022,9 @@ requiredConfigVars:
 
             let response;
             try {
-              response = await fetch(`${host}/subsidiaries?limit=100`, {
+              response = await fetch(`${host}/subsidiaries`, {
                 headers: { Accept: "application/json", Authorization: `Bearer ${apiKey}`, "X-Rillet-API-Version": "4" },
+                signal: AbortSignal.timeout(15_000), // a hung call would hang the wizard page
               });
             } catch {
               return { subsidiaries: [], problem: "Couldn't list Rillet subsidiaries (network error)." };

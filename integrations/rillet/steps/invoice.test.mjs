@@ -240,12 +240,14 @@ test('buildInvoiceResponse returns an early-return error for a held invoice', as
   assert.match(result.response.error, /^INVOICE_PENDING_APPROVAL_IN_ERP: .*INV-1001/);
 });
 
-// DealHub numbers invoices per entity ("no duplicates", 2026-12-02): an invoice found by number in another subsidiary is
-// someone else's, so it fails loudly instead of being linked.
+// DealHub numbers invoices per entity (2026-12-02) and Find Invoice searches by the number: an invoice found in another
+// subsidiary is another entity's (or the mapping changed), so it fails loudly instead of being linked.
 test('buildInvoiceResponse fails when the invoice found by number is in another subsidiary', async () => {
   const found = { found: true, invoice: { id: 'RIN-1', subsidiary_id: 'SUB-2' } };
   await assert.rejects(respond(found), {
-    message: 'INVOICE_CREATE_FAILED: invoice INV-1001 exists in Rillet under another subsidiary.',
+    message:
+      'INVOICE_CREATE_FAILED: invoice INV-1001 already exists in Rillet under subsidiary SUB-2; ' +
+      "this invoice's entity maps to SUB-1.",
   });
   const same = await respond({ found: true, invoice: { id: 'RIN-1', subsidiary_id: 'SUB-1' } });
   assert.deepEqual(same.response, { id: 'RIN-1', tranId: 'INV-1001' });
@@ -317,30 +319,44 @@ test('getInvoicePayload passes the invoice entity on', async () => {
 
 test('getSubsidiary finds the row by entity id or display id, trimmed and ignoring case', async () => {
   for (const key of ['ENT-0001', ' ent-0001 ', 'ENT-1', 'ent-1']) {
-    const rows = [{ 'DealHub Entity': 'ENT-9', 'Rillet Subsidiary': 'SUB-9' }, { 'DealHub Entity': key, 'Rillet Subsidiary': 'SUB-1' }];
+    const rows = [
+      { 'DealHub Entity': 'ENT-9', 'Rillet Subsidiary': 'SUB-9' },
+      { 'DealHub Entity': key, 'Rillet Subsidiary': ' SUB-1 ' },
+    ];
     assert.deepEqual(await subsidiaryFor(rows), { subsidiaryId: 'SUB-1' }, key);
   }
 });
 
 test('getSubsidiary fails with SUBSIDIARY_NOT_MAPPED when no row names the entity', async () => {
-  const message = 'SUBSIDIARY_NOT_MAPPED: Entity Test Selling Entity has no Rillet subsidiary. Map it in the Prismatic wizard, then resync.';
+  const message =
+    'SUBSIDIARY_NOT_MAPPED: Entity Test Selling Entity has no Rillet subsidiary. ' +
+    'Map it in the Prismatic wizard, then resync.';
   for (const rows of [[{ 'DealHub Entity': 'ENT-9', 'Rillet Subsidiary': 'SUB-9' }], [], undefined]) {
     await assert.rejects(subsidiaryFor(rows), { message }, JSON.stringify(rows));
   }
 });
 
-// How Prismatic hands a jsonForm value to a code step isn't confirmed (DealHub's code reads an array): accept JSON text too.
-test('getSubsidiary accepts the mapping as JSON text', async () => {
+// How Prismatic hands a jsonForm value to a code step isn't confirmed (DealHub's code reads an array): JSON text too.
+test('getSubsidiary accepts the mapping as JSON text, and names a broken one', async () => {
   const rows = JSON.stringify([{ 'DealHub Entity': 'ENT-1', 'Rillet Subsidiary': 'SUB-1' }]);
   assert.deepEqual(await subsidiaryFor(rows), { subsidiaryId: 'SUB-1' });
+  await assert.rejects(subsidiaryFor('[{'), {
+    message: 'MAPPING_INCOMPLETE: config var "Entity Subsidiary Mapping" is not a valid table.',
+  });
 });
 
 test('getSubsidiary fails when the entity is mapped to two subsidiaries', async () => {
-  const rows = [{ 'DealHub Entity': 'ENT-0001', 'Rillet Subsidiary': 'SUB-1' }, { 'DealHub Entity': 'ENT-1', 'Rillet Subsidiary': 'SUB-2' }];
+  const rows = [
+    { 'DealHub Entity': 'ENT-0001', 'Rillet Subsidiary': 'SUB-1' },
+    { 'DealHub Entity': 'ENT-1', 'Rillet Subsidiary': 'SUB-2' },
+  ];
   await assert.rejects(subsidiaryFor(rows), {
     message: 'MAPPING_INCOMPLETE: entity Test Selling Entity is mapped to 2 Rillet subsidiaries in the wizard.',
   });
-  const twice = [{ 'DealHub Entity': 'ENT-0001', 'Rillet Subsidiary': 'SUB-1' }, { 'DealHub Entity': 'ENT-1', 'Rillet Subsidiary': 'SUB-1' }];
+  const twice = [
+    { 'DealHub Entity': 'ENT-0001', 'Rillet Subsidiary': 'SUB-1' },
+    { 'DealHub Entity': 'ENT-1', 'Rillet Subsidiary': 'SUB-1' },
+  ];
   assert.deepEqual(await subsidiaryFor(twice), { subsidiaryId: 'SUB-1' });
 });
 

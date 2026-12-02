@@ -8,7 +8,7 @@ module.exports = async ({ logger, configVars }, stepResults) => {
   const keys = [entity.entityId, entity.displayId].filter(Boolean).map((k) => k.toLowerCase());
   const matches = rows(configVars["Entity Subsidiary Mapping"])
     .filter((row) => keys.includes(String(row["DealHub Entity"] ?? "").trim().toLowerCase()))
-    .map((row) => row["Rillet Subsidiary"])
+    .map((row) => String(row["Rillet Subsidiary"] ?? "").trim())
     .filter(Boolean);
   const subsidiaries = [...new Set(matches)];
 
@@ -25,8 +25,13 @@ module.exports = async ({ logger, configVars }, stepResults) => {
 
 // The saved table: an array of rows (as DealHub's other integrations read it), or the same as JSON text.
 function rows(mapping) {
-  const value = typeof mapping === "string" && mapping.trim() ? JSON.parse(mapping) : mapping;
-  return Array.isArray(value) ? value : [];
+  if (typeof mapping !== "string" || !mapping.trim()) return Array.isArray(mapping) ? mapping : [];
+  try {
+    const value = JSON.parse(mapping);
+    return Array.isArray(value) ? value : [];
+  } catch {
+    throw new Error('MAPPING_INCOMPLETE: config var "Entity Subsidiary Mapping" is not a valid table.');
+  }
 }
 
 // Throws with `message` when `condition` is falsy. The message becomes the HTTP 400 body of a synchronous flow.

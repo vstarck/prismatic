@@ -36,8 +36,9 @@ async function listLegalEntities({ environment, apiKey }) {
 
   let response;
   try {
-    response = await fetch(`${host}/subsidiaries?limit=100`, {
+    response = await fetch(`${host}/subsidiaries`, {
       headers: { Accept: "application/json", Authorization: `Bearer ${apiKey}`, "X-Rillet-API-Version": "4" },
+      signal: AbortSignal.timeout(15_000), // a hung call would hang the wizard page
     });
   } catch {
     return { subsidiaries: [], problem: "Couldn't list Rillet subsidiaries (network error)." };

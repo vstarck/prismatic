@@ -11,10 +11,12 @@ module.exports = async ({ logger, configVars }, stepResults) => {
     const error = `INVOICE_PENDING_APPROVAL_IN_ERP: invoice ${number} waits for approval in Rillet.`;
     return { data: { held: true, response: { error } } };
   }
-  // DealHub numbers invoices per entity: an invoice found by number in another subsidiary is not this one.
-  if (wasFound) {
-    const otherSubsidiary = lookup.invoice?.subsidiary_id !== stepResults.getSubsidiary.results.subsidiaryId;
-    assert(!otherSubsidiary, `INVOICE_CREATE_FAILED: invoice ${number} exists in Rillet under another subsidiary.`);
+  // DealHub numbers invoices per entity, and Find Invoice searches by the number (the router's entityId): an invoice
+  // found in another subsidiary than this entity's is another entity's invoice, or the mapping changed since.
+  const subsidiaryId = stepResults.getSubsidiary.results.subsidiaryId;
+  if (wasFound && lookup.invoice?.subsidiary_id !== subsidiaryId) {
+    const where = `subsidiary ${lookup.invoice?.subsidiary_id}; this invoice's entity maps to ${subsidiaryId}`;
+    throw new Error(`INVOICE_CREATE_FAILED: invoice ${number} already exists in Rillet under ${where}.`);
   }
   const id = (wasFound ? lookup.invoice : created?.invoice)?.id;
   assert(id, `INVOICE_CREATE_FAILED: no Rillet invoice for invoice ${number}.`);
