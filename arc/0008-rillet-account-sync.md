@@ -37,7 +37,8 @@ contacts beyond the billing contact already mapped by Build Customer.
 - [ ] Rillet `customer-updated` webhook: a real delivery (envelope, `id` = customer id?) and what fires it (UI edit,
       API `PUT`, metadata `PATCH`); whether our own `PUT` fires it (echo). Sandbox writes: approval per action.
       Partly done 2026-12-01: UI edit → `CUSTOMER` / `UPDATED`, `id` = customer id, no fields, ~0.4 s; needs
-      `customer:update` on the webhook. Open: API `PUT`, metadata `PATCH`
+      `customer:update` on the webhook. 2026-12-02: an API `PUT` fires it too (echo confirmed); a no-op fires nothing.
+      Open: metadata `PATCH`
 - [x] Rillet customer update: `PUT /customers/{id}` is a full replace (omitted fields are wiped): component action
       "Update Customer Fields" (GET, shallow merge, PUT; address fields only when given, metadata never; no PUT when
       nothing changes). Built 2026-12-02 (DealHub repo, design `docs/superpowers/specs/2026-12-02-rillet-update-customer-fields-design.md`),
@@ -95,4 +96,9 @@ contacts beyond the billing contact already mapped by Build Customer.
   DealHub legal entities to Rillet subsidiaries (to test "later today"). Asked: the event name and payload; how the
   entity → subsidiary match is stored (on the DealHub entity, or an instance mapping). Built Update Customer Fields for
   the DealHub → Rillet update (16 unit tests, builder probe, opt-in live test).
+- 2026-12-02: Update Customer Fields published (rillet v19) and live-tested on the sandbox customer
+  `IDEM-TEST-1796134181`: rename, other fields kept, repeat → no `PUT`, rename back. **Echo confirmed:** each API `PUT`
+  fired `CUSTOMER` / `UPDATED` (~7–11 s), and Account Sync ran for both; the no-op fired nothing. So every DealHub →
+  Rillet write comes back as a Rillet → DealHub event: compare before writing on both sides (Update Customer Fields
+  already skips unchanged values); the runs re-read the customer, so intermediate states collapse to the latest.
 

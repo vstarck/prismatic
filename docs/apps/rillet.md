@@ -225,6 +225,7 @@ Source: [Webhooks](https://docs.api.rillet.com/docs/webhooks); spec `webhooks` a
 |---|---|
 | Event headers | `X-Rillet-Entity: INVOICE`, `X-Rillet-Event: PAYMENT_UPDATED` (not `INVOICE_PAYMENT`/`UPDATED`) |
 | Customer edit (2026-12-01, DEV instance, maintainer's UI edit) | `CUSTOMER` / `UPDATED`; body `{ entity, event, eventId, timestamp, id }` with `id` = the customer id, no fields (re-read it). Delivered ~0.4 s after the edit. Only sent once `customer:update` is added to the webhook's events (setup step) |
+| Customer API `PUT` (2026-12-02, sandbox, approved live test of Update Customer Fields) | Fires `CUSTOMER` / `UPDATED` too: two `PUT`s (rename, rename back) → two deliveries ~7–11 s later; a no-op (no `PUT`) fires nothing. Our own writes come back as events (echo). Both runs re-read the customer after both writes and saw the final state |
 | `X-Rillet-Id` | a UUID per delivery (event id), not the invoice id |
 | `X-Rillet-Timestamp` | ISO 8601 with nanoseconds (`2026-11-23T12:55:46.038534844Z`), not Unix seconds; signed as is |
 | Signature | one value, 44 chars: Base64 HMAC-SHA256 over `timestamp.id.entity.event.rawBody`, **keyed by the Base64-decoded token**. The token used as is doesn't match. Plain HMAC: no AES |
