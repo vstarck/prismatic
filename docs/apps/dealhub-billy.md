@@ -141,6 +141,11 @@ hex HMAC-SHA256(`secretKey`, `timestamp.tenantId.body`), headers `X-Prismatic-Ti
 | `POST /prismatic/syncPayment` | `invoiceInternalId`, `externalId`, `internalId` (both = ERP payment id), `amount`, `invoice_balance`, `currency`, `payment_date` (ISO), `payment_type` (`EXTERNAL`), `note` | text; NetSuite stores it on the ERP payment (likely the DealHub payment id, UNVERIFIED) | Xero, NetSuite |
 | `PATCH /prismatic/callback/PAYMENT/{id}` | `{ customerExternalId, status, externalId, internalId, message }` | — | Xero Payment Sync, switched off (`performSync = false`) |
 
+**Entities (2026-12-02):** DealHub announced `GET /entities` ("just like the other endpoints"). Probed from Prismatic with
+the Billy connection's HMAC signing on service-eu3-billy: `GET /prismatic/entities`, `GET /prismatic/entities/{id}` and
+`POST /prismatic/getEntities` → 404 `{"code":404,"message":"HTTP 404 Not Found"}`; `GET /entities` → 401 "Credentials are
+required to access this resource." So not (yet) a `/prismatic/` endpoint there; path and credentials asked.
+
 Unknown (DealHub's backend is not in the repo): whether `syncPayment` rejects an `internalId` it already has. Both
 callers check for duplicates themselves first.
 
