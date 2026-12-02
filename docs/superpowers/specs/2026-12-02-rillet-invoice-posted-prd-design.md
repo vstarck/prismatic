@@ -33,3 +33,9 @@ NetSuite Subskribe's "Account Needs Update?" → ACCOUNT callback; the PRD revie
 ## Tasks
 Test-first per step file; then YAML (flow structure, yaml tests), README build sheet, TARGET change log; review;
 release (backup, import, publish) and DEV checks (an invoice for a synced account → found by ERP id).
+
+## Decisions after review (2026-12-02)
+- Zero total: option (a) confirmed by the maintainer after weighing the router's `ignoreCallback` (no callback; used by
+  Xero for "not this instance's entity"; only in the DEV router version): success with an empty ERP internal id works
+  with every router version and reads as "handled".
+
