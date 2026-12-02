@@ -253,6 +253,10 @@ https://prismatic.io/docs/integrations/integration-runner-environment-limits
 - The docs give **no numeric bounds** for step-level Max Attempts or Seconds Between Attempts.
 - Pattern: Ignore (or Retry + Ignore Final Error), then branch on `<stepId>.results.error` with
   **exists**, and route to a dead-letter destination or a notification.
+- **Observed shape** (DealHub DEV, Rillet designer run, 2026-12-02, `dealhub-billy` Dealhub Callback with Ignore): the
+  step's results are `{ error: { message, data, status, headers } }`: an object, not a string, holding the HTTP
+  answer's body (`data`) and headers. So read `error.message` only; never log or forward the whole object (it can
+  carry response bodies). Whether other components' errors arrive with the same keys is UNVERIFIED.
 - Many connectors' HTTP and raw-request actions also have their **own** retry inputs (see §8). They are
   separate from step-level `errorConfig`.
 
