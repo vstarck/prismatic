@@ -141,6 +141,15 @@ hex HMAC-SHA256(`secretKey`, `timestamp.tenantId.body`), headers `X-Prismatic-Ti
 | `POST /prismatic/syncPayment` | `invoiceInternalId`, `externalId`, `internalId` (both = ERP payment id), `amount`, `invoice_balance`, `currency`, `payment_date` (ISO), `payment_type` (`EXTERNAL`), `note` | text; NetSuite stores it on the ERP payment (likely the DealHub payment id, UNVERIFIED) | Xero, NetSuite |
 | `PATCH /prismatic/callback/PAYMENT/{id}` | `{ customerExternalId, status, externalId, internalId, message }` | — | Xero Payment Sync, switched off (`performSync = false`) |
 
+**`getPaymentsByInvoiceInternalId`, a real item (2026-12-02, INV-000005, signed call from a throwaway DEV code step):**
+`{ id: <uuid>, entityId: "ENT-WNKGYB2", customerAccountId, invoiceNumber: "INV-000005", paymentId: "PAY-NFHEGMG0",
+creditMemoNumber: null, applicationType: "PAYMENT", amount: 1.00, note, appliedOn, exchangeRateId, exchangeRate,
+exchangeRateDate, functionalAmount, createdOn, status: null, negatedSettlementId: null, paymentInternalId: <Rillet
+payment id> }`. `id` is the settlement's id (not the `PAY-…` number); `paymentInternalId` confirmed as the ERP payment
+id; `amount` a number. `applicationType` and `creditMemoNumber` suggest credit memo applications are listed too, and
+`negatedSettlementId` reversal entries: if so, "total − everything listed" already counts credits and voids (inferred,
+not seen; one credit memo or void on a DEV invoice would show it).
+
 **Entities (2026-12-02):** DealHub announced `GET /entities` ("just like the other endpoints"). Probed from Prismatic with
 the Billy connection's HMAC signing on service-eu3-billy: `GET /prismatic/entities`, `GET /prismatic/entities/{id}` and
 `POST /prismatic/getEntities` → 404 `{"code":404,"message":"HTTP 404 Not Found"}`; `GET /entities` → 401 "Credentials are

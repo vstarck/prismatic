@@ -41,8 +41,10 @@ Additive changes only: existing callers (Xero, NetSuite) must not break.
    totals (credits, rounding, adjustments) blocks every later payment on that invoice. Either make `invoice_balance`
    optional (DealHub checks the amount itself), or add `POST /prismatic/getInvoiceBalance { invoiceInternalId }` →
    `{ invoiceBalance, currency }`.
-2. **`getPaymentsByInvoiceInternalId`:** document `status`/`state` values, and whether voided or failed payments are
-   listed. We count every listed payment in the balance. A per-payment `source` (`ERP` or `DEALHUB`) would help too.
+2. **`getPaymentsByInvoiceInternalId`:** a real item (2026-12-02) has `applicationType` ("PAYMENT"), `creditMemoNumber`,
+   `negatedSettlementId` and `status` (null). Which `applicationType` values exist (credit memo applications?), is a
+   voided payment shown as a negating entry (`negatedSettlementId`, negative amount?), and when is `status` set? Are
+   voided or failed payments listed otherwise? We count every listed payment in the balance. A per-payment `source` (`ERP` or `DEALHUB`) would help too.
 3. **`syncPayment`:**
    - idempotent on the ERP payment id (`internalId`): return the existing payment instead of creating a second;
    - a JSON response `{ id, internalId, created, status, invoiceBalance }` (today's success body is undocumented);
