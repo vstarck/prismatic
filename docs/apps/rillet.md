@@ -277,6 +277,16 @@ Source: `integrations/rillet-webhook-capture/`, Capture step results (arc 0007).
   Webhooks, Observed). Prismatic side settled (2026-11-23): a code step gets the exact raw body
   (`rawBody.data`, Buffer), so any recipe over the raw body is checkable.
 
+## Subsidiaries and invoice numbers (Rillet's AI agent, 2026-12-02; not verified)
+- Asked whether an invoice number must be unique per organization or per subsidiary. The agent ("Aura") found no rule in
+  Rillet's manual for numbers sent from an outside system. The manual's only multi-subsidiary rule: customer-specific
+  numbering "sequences across subsidiaries"; used numbers are never reused.
+- In our sandbox (1,073 invoices, US and UK subsidiaries) no number repeats, and Rillet's own numbering is one sequence
+  across the organization (UK continues after US). All 22 externally sent invoices are in the US subsidiary.
+- Untested: a second `INV-000001` in another subsidiary (rejected, linked, or created). Our own Find Invoice (search by
+  `CUSTOMER_CUSTOM` = the bare number) would link it to the US invoice and report SUCCESS whatever Rillet allows: an
+  entity-specific reference is needed if DealHub numbers per entity (TARGET Q25).
+
 ## To verify with sandbox access
 - ~~Payments on `REVENUE_RECOGNITION_ONLY` invoices~~: accepted, `status` and `amount_due` move (2026-11-19, see
   [Invoice payments](#invoice-payments)).
