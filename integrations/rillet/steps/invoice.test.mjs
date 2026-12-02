@@ -22,11 +22,30 @@ test('getInvoicePayload builds the account flow input', async () => {
   assert.equal(p.customerExternalId, 'TENANT-0001');
   assert.equal(p.invoice.invoiceNumber, 'INV-1001');
   assert.equal(p.charges['CHRG-1'], 'Enterprise Plan');
-  assert.equal(p.accountFlowInput.id, 'ACCT-0001');
-  assert.equal(p.accountFlowInput.encodedId, 'ACCT-0001');
-  assert.equal(p.accountFlowInput.customerExternalId, 'TENANT-0001');
-  assert.equal(p.accountFlowInput.billingContact.email, 'billing@example.com');
-  assert.equal(p.accountFlowInput.account.name, 'Acme Test Inc.');
+  assert.deepEqual(p.accountFlowInput, {
+    id: 'ACCT-0001',
+    encodedId: 'ACCT-0001',
+    account: { id: 'ACCT-0001', name: 'Acme Test Inc.' },
+    billingContact: {
+      email: 'billing@example.com',
+      address: { streetAddressLine1: '100 Test Avenue', city: 'Testville', state: 'CA', zipcode: '90000', country: 'US' },
+    },
+    customerExternalId: 'TENANT-0001',
+  });
+});
+
+// Personal data only where it is used (maintainer, 2026-12-02): the later steps read these invoice fields alone.
+test('getInvoicePayload keeps only the invoice fields the flow reads', async () => {
+  const p = await payload();
+  assert.deepEqual(Object.keys(p.invoice), ['invoiceNumber', 'invoiceDate', 'dueDate', 'currency', 'total', 'invoiceItems']);
+});
+
+test('getInvoicePayload passes no billing contact on when the invoice has none', async () => {
+  const p = await payload((b) => {
+    delete b.dataPayload.invoice.billingContact;
+    return b;
+  });
+  assert.equal(p.accountFlowInput.billingContact, null);
 });
 
 // A self-describing key: Create Invoice (rillet v7) sends it as its UUID v8 (SHA-256), no magic namespace.

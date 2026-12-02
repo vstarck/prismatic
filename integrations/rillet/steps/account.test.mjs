@@ -6,20 +6,30 @@ const getAccountInput = loadStep('get-account-input.cjs');
 const buildCustomer = loadStep('build-customer.cjs');
 const buildAccountResponse = loadStep('build-account-response.cjs');
 
+const checkAccountCallback = loadStep('check-account-callback.cjs');
+
 // The body Invoice Posted sends through Invoke Flow (get-invoice-payload.cjs → accountFlowInput).
 const invokeBody = () => {
   const { dataPayload, customerExternalId } = fixture('invoice-posted');
   const { account, invoice } = dataPayload;
+  const { email, address } = invoice.billingContact;
   return {
     id: account.id,
     encodedId: account.id,
-    account,
-    billingContact: invoice.billingContact,
-    shippingContact: invoice.shippingContact,
+    account: { id: account.id, name: account.name },
+    billingContact: { email, address },
     customerExternalId,
   };
 };
 const trigger = (data) => ({ createAccountRilletTrigger: { results: { body: { data } } } });
+
+/** Runs a step with a logger that records every line as "<level> <message>". Returns { data, logs }. */
+const runLogged = async (step, stepResults, configVars = {}) => {
+  const logs = [];
+  const logger = Object.fromEntries(['info', 'warn', 'error', 'debug'].map((l) => [l, (m) => logs.push(`${l} ${m}`)]));
+  const { data } = await step({ logger, configVars }, stepResults);
+  return { data, logs };
+};
 
 test('getAccountInput reads the invoke shape', async () => {
   const input = await run(getAccountInput, trigger(invokeBody()));
@@ -37,6 +47,24 @@ test('getAccountInput reads the direct shape', async () => {
   assert.equal(input.accountId, 'ACCT-0001');
   assert.equal(input.customerExternalId, 'TENANT-0001');
   assert.equal(input.idempotencyKey, 'dealhub:account:ACCT-0001');
+});
+
+// Only what Build Customer reads (the billing email and address): a direct caller may send whole contacts.
+test('getAccountInput keeps only the billing email and address', async () => {
+  const { dataPayload, customerExternalId } = fixture('invoice-posted');
+  const { account, invoice } = dataPayload;
+  const { billingContact, shippingContact } = invoice;
+  const input = await run(getAccountInput, trigger({ account, billingContact, shippingContact, customerExternalId }));
+  assert.deepEqual(input.billingContact, {
+    email: 'billing@example.com',
+    address: { streetAddressLine1: '100 Test Avenue', city: 'Testville', state: 'CA', zipcode: '90000', country: 'US' },
+  });
+  assert.equal('shippingContact' in input, false);
+});
+
+test('getAccountInput passes no billing contact on when there is none', async () => {
+  const { billingContact, ...body } = invokeBody();
+  assert.equal((await run(getAccountInput, trigger(body))).billingContact, null);
 });
 
 test('getAccountInput fails without an account id', async () => {
@@ -192,4 +220,39 @@ test('buildAccountResponse never writes out an error object whole', async () => 
   const result = await responseFrom({ found: false, customer: null }, { error });
   assert.equal(result.response.error, 'VALIDATION_ERROR: Rillet rejected the customer (HTTP 400).');
   assert.ok(!JSON.stringify(result).includes('billing@example.com'));
+});
+
+// Both account callbacks ignore errors (a DealHub hiccup must not fail the account or the invoice): a failed one is
+// logged at error level, where a "Log Level" alert monitor can catch it.
+test('checkAccountCallback logs nothing when the callback went through', async () => {
+  const { data, logs } = await runLogged(checkAccountCallback, {
+    getAccountInput: { results: { accountId: 'ACCT-0001' } },
+    sendAccountCallback: { results: {} },
+  });
+  assert.deepEqual(data, { sent: true });
+  assert.deepEqual(logs, []);
+});
+
+test('checkAccountCallback logs a failed callback at error level, from either flow', async () => {
+  const callerResults = [
+    { getAccountInput: { results: { accountId: 'ACCT-0001' } } },
+    { getInvoicePayload: { results: { accountId: 'ACCT-0001' } } },
+  ];
+  for (const caller of callerResults) {
+    const { data, logs } = await runLogged(checkAccountCallback, {
+      ...caller,
+      sendAccountCallback: { results: { error: 'Request failed with status code 500' } },
+    });
+    assert.deepEqual(data, { sent: false });
+    assert.deepEqual(logs, ['error DealHub ACCOUNT callback failed for account ACCT-0001: Request failed with status code 500']);
+  }
+});
+
+test('checkAccountCallback logs only the message of an error object', async () => {
+  const error = { message: 'Request failed with status code 400', config: { data: 'billing@example.com' } };
+  const { logs } = await runLogged(checkAccountCallback, {
+    getAccountInput: { results: { accountId: 'ACCT-0001' } },
+    sendAccountCallback: { results: { error } },
+  });
+  assert.deepEqual(logs, ['error DealHub ACCOUNT callback failed for account ACCT-0001: Request failed with status code 400']);
 });
