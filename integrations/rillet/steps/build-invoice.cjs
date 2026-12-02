@@ -11,7 +11,7 @@ module.exports = async ({ logger, configVars }, stepResults) => {
 
   const customerId = stepResults.getCustomerId.results.customerId;
   assert(customerId, `CUSTOMER_NOT_FOUND_IN_ERP: no Rillet customer came back for invoice ${number}.`);
-  const subsidiaryId = configVar(configVars, "Rillet Subsidiary Id");
+  const subsidiaryId = stepResults.getSubsidiary.results.subsidiaryId;
 
   const lines = invoice.invoiceItems || [];
   assert(lines.length > 0, `MAPPING_INCOMPLETE: invoice ${number} has no lines.`);
@@ -46,12 +46,6 @@ module.exports = async ({ logger, configVars }, stepResults) => {
   logger.info(`Mapped invoice ${number}: ${items.length} line(s), ${invoice.currency}`);
   return { data: body };
 };
-
-function configVar(configVars, name) {
-  const value = String(configVars[name] || "").trim();
-  assert(value, `MAPPING_INCOMPLETE: config var "${name}" is empty.`);
-  return value;
-}
 
 // Unix seconds at a local midnight → "YYYY-MM-DD": the nearest UTC midnight's date.
 function toDate(seconds) {

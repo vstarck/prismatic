@@ -101,6 +101,7 @@ const flow = (name, description, isSynchronous, steps, extra = {}) => ({
 const invoicePosted = flow('Invoice Posted', 'Subskribe Generic Router event: records a posted DealHub invoice in Rillet (revenue recognition only).', false, [
   webhookTrigger('Invoice Posted Trigger'),
   code('Get Invoice Payload', 'get-invoice-payload.cjs'),
+  code('Get Subsidiary', 'get-subsidiary.cjs'),
   step(C.rillet, 'findCustomerByExternalReference', 'Find Customer', {
     connection: cv('Rillet Connection'),
     externalReferenceId: ref('getInvoicePayload.results.accountId'),
@@ -223,6 +224,22 @@ const accountSync = flow('Account Sync', 'Re-reads one Rillet customer and, when
   respond('Return Sync Response', 'syncAccountName.results'),
 ], FIFO);
 
+// A wizard table (jsonForm) whose form a code data source builds when the wizard shows the page; shape as NetSuite
+// Subskribe's "Subsidiary Field Mapping". Its inputs are org-only and hidden; `connection` is what the code may call.
+const HIDDEN = { orgOnly: true, visibleToCustomerDeployer: false, visibleToOrgDeployer: false };
+const jsonForm = (key, file, connectionVar) => ({
+  dataSource: { component: C.code, key: 'runCodeJsonForm' },
+  dataType: 'jsonForm',
+  defaultValue: '',
+  inputs: {
+    code: { meta: HIDDEN, ...value(readFileSync(new URL(`./steps/${file}`, import.meta.url), 'utf8')) },
+    connection: { meta: HIDDEN, ...cv(connectionVar) },
+    contextValue: { meta: HIDDEN, ...value('') },
+  },
+  key,
+  orgOnly: false,
+});
+
 const connectionInput = (v) => ({ meta: { orgOnly: false, visibleToCustomerDeployer: true, visibleToOrgDeployer: true }, ...value(v) });
 
 const requiredConfigVars = [
@@ -233,13 +250,6 @@ const requiredConfigVars = [
     key: 'Rillet Connection',
     meta: { visibleToCustomerDeployer: true, visibleToOrgDeployer: true },
     onPremiseConnectionConfig: 'disallowed',
-    orgOnly: false,
-  },
-  {
-    dataType: 'string',
-    defaultValue: '',
-    description: 'Rillet subsidiary id (UUID). Every invoice is recorded in this subsidiary.',
-    key: 'Rillet Subsidiary Id',
     orgOnly: false,
   },
   {
@@ -280,6 +290,8 @@ const requiredConfigVars = [
     meta: { visibleToCustomerDeployer: false, visibleToOrgDeployer: false },
     useScopedConfigVar: BILLY_SCOPED_VAR,
   },
+  // PRD Story 1: DealHub entity → Rillet subsidiary, filled by the admin, no default (design 2026-12-02).
+  jsonForm('Entity Subsidiary Mapping', 'subsidiary-form.cjs', 'Rillet Connection'),
 ];
 
 export function integration() {
@@ -287,8 +299,15 @@ export function integration() {
     category: 'Accounting & Finance',
     configPages: [
       {
-        elements: ['Rillet Connection', 'Rillet Subsidiary Id', 'Rillet Product Id', 'DealHub Bank Account Id', 'External Reference Type', 'Payment Sync'].map((v) => ({ type: 'configVar', value: v })),
+        elements: ['Rillet Connection', 'Rillet Product Id', 'DealHub Bank Account Id', 'External Reference Type', 'Payment Sync'].map((v) => ({ type: 'configVar', value: v })),
         name: 'Configuration',
+        tagline: '',
+        userLevelConfigured: false,
+      },
+      // After the connection's page: the form's code reads Rillet's subsidiaries with the connection entered there.
+      {
+        elements: [{ type: 'configVar', value: 'Entity Subsidiary Mapping' }],
+        name: 'Subsidiaries',
         tagline: '',
         userLevelConfigured: false,
       },

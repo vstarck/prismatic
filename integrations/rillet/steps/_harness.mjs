@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 export const CONFIG_VARS = {
   'External Reference Type': 'dealhub',
-  'Rillet Subsidiary Id': 'SUB-1',
+  'Entity Subsidiary Mapping': [{ 'DealHub Entity': 'ENT-0001', 'Rillet Subsidiary': 'SUB-1' }],
   'Rillet Product Id': 'PROD-1',
 };
 

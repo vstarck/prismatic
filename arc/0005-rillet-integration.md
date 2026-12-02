@@ -122,4 +122,8 @@ Bills, vendors, journal entries, reports (unless the target doc changes).
   NetSuite does two things we don't (tasks added): the ACCOUNT callback for an existing customer, and the erpInternalId
   lookup. NetSuite never updates a customer (no `updateRecord`/upsert; its `updateAccount` is a DealHub callback), so
   Account Sync (arc 0008) has no NetSuite precedent. TARGET: Q23 credit memos, Q24 callback message field, stale P0s fixed.
+- 2026-12-02: Entity → subsidiary mapping built (design `docs/superpowers/specs/2026-12-02-rillet-subsidiary-mapping-design.md`):
+  jsonForm config var with a code data source on the Rillet Connection (NetSuite's shape; QuickBooks precedent for an
+  ERP-fed dropdown), Get Subsidiary in Invoice Posted, guard on subsidiary mismatch. Probes first: Rillet accepts the
+  same external number in two subsidiaries, converts currency itself, has ELIMINATION subsidiaries. Not released yet.
 

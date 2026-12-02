@@ -31,7 +31,7 @@ written: they set the step ids the code reads (`Get Account Input` → `getAccou
 |---|---|---|---|---|
 | Rillet Connection | connection, `rillet` → "Rillet API Key" (`rilletApiKey`) | customer | — | environment + API key; Webhook Token (optional, rillet v11): the token of this instance's Rillet webhook, needed by "Rillet Webhook" |
 | External Reference Type | string | org | `dealhub` | customers only; must exist in the customer's Rillet org |
-| Rillet Subsidiary Id | string | customer | — | every invoice goes to this subsidiary |
+| Entity Subsidiary Mapping | jsonForm (page "Subsidiaries") | customer | — (no default, PRD) | rows DealHub entity (typed: entity id `ENT-…` or display id `ENT-1`) → Rillet subsidiary (a dropdown of the connection's `LEGAL_ENTITY` subsidiaries, from `steps/subsidiary-form.cjs` at configuration time); every invoice goes to its entity's subsidiary |
 | Rillet Product Id | string | customer | — | every line uses this product |
 | DealHub Bank Account Id | string | customer | empty | DealHub bank account (`BANK-…`) of every payment from Rillet; empty: `payment_bank_account_id` not sent (as Xero). Interim, TARGET Q22 |
 | Payment Sync | picklist (`As DealHub`, `Inbound only (Rillet -> DealHub)`, `Outbound only (DealHub -> Rillet)`, `Off`; arrows in the labels since v11) | org | `As DealHub` | instance lever (2026-11-27): switches a payment direction off here, never on. `As DealHub` (and empty) gates nothing: DealHub's direction routes. Off for Rillet → DealHub: Update Invoice Payments logs and stops at Return Switched Off. An unknown value fails the run |
@@ -64,7 +64,8 @@ and ignores the status code. No stop step name may contain "account" (the router
 | # | Step name | Component → action | Inputs |
 |---|---|---|---|
 | 1 | Invoice Posted Trigger | webhook-triggers → Universal Webhook | defaults |
-| 2 | Get Invoice Payload | code | `steps/get-invoice-payload.cjs` |
+| 2 | Get Invoice Payload | code | `steps/get-invoice-payload.cjs` (also the invoice's `entity`: `{ entityId, displayId, name }`) |
+| 2b | Get Subsidiary | code | `steps/get-subsidiary.cjs`: the entity's row in Entity Subsidiary Mapping; none → `SUBSIDIARY_NOT_MAPPED` (PRD text), two subsidiaries → `MAPPING_INCOMPLETE`. Before any Rillet write |
 | 3 | Find Customer | rillet → Find Customer by External Reference | `connection` = cv Rillet Connection · `externalReferenceType` = cv External Reference Type · `externalReferenceId` = ref `getInvoicePayload.results.accountId` |
 | 4 | Customer Exists | branch → If Condition is Met | branch "Yes": `isTrue(ref findCustomer.results.found)`; else branch "Else" |
 | 4.Else.1 | Sync Account | cross-flow → Invoke Flow | `flowName` = `Create Account Rillet` · `data` = ref `getInvoicePayload.results.accountFlowInput` |
@@ -73,7 +74,7 @@ and ignores the status code. No stop step name may contain "account" (the router
 | 6.Else.1 | Return Customer Error | stop-execution → Stop Execution | `statusCode` `404` · `jsonBody` = ref `getCustomerId.results.response` (`{ error: "CUSTOMER_NOT_FOUND_IN_ERP: …" }`) |
 | 7 | Find Invoice | rillet → Find Invoice by External Reference | `connection` = cv Rillet Connection · `externalReferenceType` = `CUSTOMER_CUSTOM` · `externalReferenceId` = ref `getInvoicePayload.results.invoiceId` |
 | 8 | Invoice Exists | branch → If Condition is Met | branch "Yes": `isTrue(ref findInvoice.results.found)`; else branch "Else" |
-| 8.Yes.1 | Build Existing Invoice Response | code | `steps/build-invoice-response.cjs` |
+| 8.Yes.1 | Build Existing Invoice Response | code | `steps/build-invoice-response.cjs`; an invoice found by number in another subsidiary fails (`INVOICE_CREATE_FAILED`) instead of being linked (DealHub numbers per entity) |
 | 8.Yes.2 | Return Existing Invoice | stop-execution → Stop Execution | `statusCode` `200` · `jsonBody` = ref `buildExistingInvoiceResponse.results.response` (`{ id, tranId }`) |
 | 8.Else.1 | Loop Over Items | loop → Loop Over Items (Repeat for Each) | `items` = ref `getInvoicePayload.results.invoice.invoiceItems`. DealHub's shape (Xero, ns-billy), without their saved state (design 2026-11-19). The loop's results = Build Line's result per line, in order, not wrapped (verified, mocked run 3, 2026-11-19) |
 | 8.Else.1.1 | Validate Line | code | `steps/validate-line.cjs` (reads `loopOverItems.currentItem` / `.index`) |
@@ -170,7 +171,7 @@ read and update an account: the run logs the update it would send.
 | 7 | Return Sync Response | stop-execution | `jsonBody` = ref `syncAccountName.results` |
 ## Mocked runs (designer test config)
 
-Test config: Rillet sandbox connection, `Rillet Subsidiary Id` `01a10f22-87ae-77a6-b339-e91fe501ab05`, `Rillet Product Id`
+Test config: Rillet sandbox connection, Entity Subsidiary Mapping `ENT-WNKGYB2` → `01a10f22-87ae-77a6-b339-e91fe501ab05` (US), `Rillet Product Id`
 `01a10f29-39f9-72e8-92b1-75b34d7338fc`. The Billy connection may stay empty: the callback steps fail and are ignored.
 
 Payloads: `npm run rillet:mocked -- <run> --tag <N>` prints a run's trigger body (from `fixtures/invoice-posted.json`,
@@ -214,7 +215,7 @@ five since v1, so an update needs no reconfiguration; adding or renaming a confi
 - **Only the Rillet instance live on the test customer.** The router sends each event to every live instance of the customer
   whose `externalId` = `CustomerExternalId`, and each instance's callback overwrites DealHub's sync status.
 - The scoped **"Dealhub Billy Connection"** set for that customer (or every callback fails, silently: the steps ignore errors).
-- The **Rillet connection** (environment + key), **Rillet Subsidiary Id** and **Rillet Product Id** filled in; **DealHub Bank Account Id**
+- The **Rillet connection** (environment + key), **Entity Subsidiary Mapping** (every DealHub entity that invoices) and **Rillet Product Id** filled in; **DealHub Bank Account Id**
   too while DealHub requires a bank account on payments (TARGET Q22).
 - The **`dealhub`** external reference type created in their Rillet org (Settings; slug `dealhub`). `CUSTOMER_CUSTOM` needs nothing.
 - Success = the invoice in Rillet, and DealHub shows SUCCESS with ERP ids on the invoice and on the account.

@@ -5,8 +5,6 @@ configPages:
       - type: configVar
         value: Rillet Connection
       - type: configVar
-        value: Rillet Subsidiary Id
-      - type: configVar
         value: Rillet Product Id
       - type: configVar
         value: DealHub Bank Account Id
@@ -15,6 +13,12 @@ configPages:
       - type: configVar
         value: Payment Sync
     name: Configuration
+    tagline: ""
+    userLevelConfigured: false
+  - elements:
+      - type: configVar
+        value: Entity Subsidiary Mapping
+    name: Subsidiaries
     tagline: ""
     userLevelConfigured: false
 defaultInstanceProfile: Default Instance Profile
@@ -90,6 +94,7 @@ flows:
                     accountId: account.id,
                     customerExternalId: data.customerExternalId || null,
                     invoice,
+                    entity: dataPayload.entity ? pick(dataPayload.entity, ["entityId", "displayId", "name"]) : null,
                     charges,
                     accountFlowInput: {
                       id: account.id,
@@ -103,11 +108,59 @@ flows:
                 };
               };
 
+              function pick(object, keys) {
+                return Object.fromEntries(keys.map((key) => [key, object[key] ?? null]));
+              }
+
               // Throws with `message` when `condition` is falsy. The message becomes the HTTP 400 body of a synchronous flow.
               function assert(condition, message) {
                 if (!condition) throw new Error(message);
               }
         name: Get Invoice Payload
+      - action:
+          component: *a1
+          key: runCode
+        description: ""
+        inputs:
+          code:
+            type: value
+            value: |
+              // The Rillet subsidiary of the invoice's DealHub entity, from the wizard's "Entity Subsidiary Mapping" (PRD Story 1: no
+              // default; Story 8: SUBSIDIARY_NOT_MAPPED). A row names the entity by its id (ENT-…) or display id (ENT-1).
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                const { invoice, entity } = stepResults.getInvoicePayload.results;
+                assert(entity, `MAPPING_INCOMPLETE: invoice ${invoice.invoiceNumber} has no entity.`);
+                const label = entity.name || entity.displayId || entity.entityId;
+
+                const keys = [entity.entityId, entity.displayId].filter(Boolean).map((k) => k.toLowerCase());
+                const matches = rows(configVars["Entity Subsidiary Mapping"])
+                  .filter((row) => keys.includes(String(row["DealHub Entity"] ?? "").trim().toLowerCase()))
+                  .map((row) => row["Rillet Subsidiary"])
+                  .filter(Boolean);
+                const subsidiaries = [...new Set(matches)];
+
+                assert(
+                  subsidiaries.length > 0,
+                  `SUBSIDIARY_NOT_MAPPED: Entity ${label} has no Rillet subsidiary. Map it in the Prismatic wizard, then resync.`,
+                );
+                assert(
+                  subsidiaries.length === 1,
+                  `MAPPING_INCOMPLETE: entity ${label} is mapped to ${subsidiaries.length} Rillet subsidiaries in the wizard.`,
+                );
+                return { data: { subsidiaryId: subsidiaries[0] } };
+              };
+
+              // The saved table: an array of rows (as DealHub's other integrations read it), or the same as JSON text.
+              function rows(mapping) {
+                const value = typeof mapping === "string" && mapping.trim() ? JSON.parse(mapping) : mapping;
+                return Array.isArray(value) ? value : [];
+              }
+
+              // Throws with `message` when `condition` is falsy. The message becomes the HTTP 400 body of a synchronous flow.
+              function assert(condition, message) {
+                if (!condition) throw new Error(message);
+              }
+        name: Get Subsidiary
       - action:
           component: &a3
             isPublic: false
@@ -273,6 +326,11 @@ flows:
                         if (!wasFound && created?.held) {
                           const error = `INVOICE_PENDING_APPROVAL_IN_ERP: invoice ${number} waits for approval in Rillet.`;
                           return { data: { held: true, response: { error } } };
+                        }
+                        // DealHub numbers invoices per entity: an invoice found by number in another subsidiary is not this one.
+                        if (wasFound) {
+                          const otherSubsidiary = lookup.invoice?.subsidiary_id !== stepResults.getSubsidiary.results.subsidiaryId;
+                          assert(!otherSubsidiary, `INVOICE_CREATE_FAILED: invoice ${number} exists in Rillet under another subsidiary.`);
                         }
                         const id = (wasFound ? lookup.invoice : created?.invoice)?.id;
                         assert(id, `INVOICE_CREATE_FAILED: no Rillet invoice for invoice ${number}.`);
@@ -484,7 +542,7 @@ flows:
 
                         const customerId = stepResults.getCustomerId.results.customerId;
                         assert(customerId, `CUSTOMER_NOT_FOUND_IN_ERP: no Rillet customer came back for invoice ${number}.`);
-                        const subsidiaryId = configVar(configVars, "Rillet Subsidiary Id");
+                        const subsidiaryId = stepResults.getSubsidiary.results.subsidiaryId;
 
                         const lines = invoice.invoiceItems || [];
                         assert(lines.length > 0, `MAPPING_INCOMPLETE: invoice ${number} has no lines.`);
@@ -519,12 +577,6 @@ flows:
                         logger.info(`Mapped invoice ${number}: ${items.length} line(s), ${invoice.currency}`);
                         return { data: body };
                       };
-
-                      function configVar(configVars, name) {
-                        const value = String(configVars[name] || "").trim();
-                        assert(value, `MAPPING_INCOMPLETE: config var "${name}" is empty.`);
-                        return value;
-                      }
 
                       // Unix seconds at a local midnight → "YYYY-MM-DD": the nearest UTC midnight's date.
                       function toDate(seconds) {
@@ -586,6 +638,11 @@ flows:
                 if (!wasFound && created?.held) {
                   const error = `INVOICE_PENDING_APPROVAL_IN_ERP: invoice ${number} waits for approval in Rillet.`;
                   return { data: { held: true, response: { error } } };
+                }
+                // DealHub numbers invoices per entity: an invoice found by number in another subsidiary is not this one.
+                if (wasFound) {
+                  const otherSubsidiary = lookup.invoice?.subsidiary_id !== stepResults.getSubsidiary.results.subsidiaryId;
+                  assert(!otherSubsidiary, `INVOICE_CREATE_FAILED: invoice ${number} exists in Rillet under another subsidiary.`);
                 }
                 const id = (wasFound ? lookup.invoice : created?.invoice)?.id;
                 assert(id, `INVOICE_CREATE_FAILED: no Rillet invoice for invoice ${number}.`);
@@ -1870,11 +1927,6 @@ requiredConfigVars:
     orgOnly: false
   - dataType: string
     defaultValue: ""
-    description: Rillet subsidiary id (UUID). Every invoice is recorded in this subsidiary.
-    key: Rillet Subsidiary Id
-    orgOnly: false
-  - dataType: string
-    defaultValue: ""
     description: Rillet product id (UUID). Every invoice line uses this product.
     key: Rillet Product Id
     orgOnly: false
@@ -1910,3 +1962,78 @@ requiredConfigVars:
       visibleToCustomerDeployer: false
       visibleToOrgDeployer: false
     useScopedConfigVar: e3513873-8287-4edc-9ce3-11a0d769ee8c
+  - dataSource:
+      component: *a1
+      key: runCodeJsonForm
+    dataType: jsonForm
+    defaultValue: ""
+    inputs:
+      code:
+        meta: &a11
+          orgOnly: true
+          visibleToCustomerDeployer: false
+          visibleToOrgDeployer: false
+        type: value
+        value: |
+          // Wizard form of "Entity Subsidiary Mapping" (a jsonForm data source, run when the wizard shows the page): rows of
+          // DealHub entity (typed: DealHub has no entity list) → Rillet subsidiary, from the connection's legal entities.
+          const HOSTS = { sandbox: "https://sandbox.api.rillet.com", production: "https://api.rillet.com" };
+
+          module.exports = async (context, { connection }) => {
+            const { subsidiaries, problem } = await listLegalEntities(connection?.fields ?? {});
+            const subsidiary = subsidiaries.length
+              ? {
+                  type: "string",
+                  title: "Rillet Subsidiary",
+                  oneOf: subsidiaries.map((s) => ({ title: `${s.legal_name || s.trade_name} (${s.currency})`, const: s.id })),
+                }
+              : { type: "string", title: "Rillet Subsidiary", description: `Rillet subsidiary id. ${problem}` };
+
+            const schema = {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  "DealHub Entity": { type: "string", description: "The DealHub entity id (ENT-…) or display id (ENT-1)." },
+                  "Rillet Subsidiary": subsidiary,
+                },
+                required: ["DealHub Entity", "Rillet Subsidiary"],
+              },
+            };
+            const uiSchema = { type: "VerticalLayout", elements: [{ type: "Control", scope: "#" }] };
+            return { schema, uiSchema, data: [] };
+          };
+
+          // Legal entities only: an ELIMINATION subsidiary consolidates and is never invoiced. `problem` never holds the key.
+          async function listLegalEntities({ environment, apiKey }) {
+            const host = HOSTS[String(environment || "").toLowerCase()];
+            if (!host || !apiKey) {
+              return { subsidiaries: [], problem: "Fill in the Rillet Connection first to pick from a list." };
+            }
+
+            let response;
+            try {
+              response = await fetch(`${host}/subsidiaries?limit=100`, {
+                headers: { Accept: "application/json", Authorization: `Bearer ${apiKey}`, "X-Rillet-API-Version": "4" },
+              });
+            } catch {
+              return { subsidiaries: [], problem: "Couldn't list Rillet subsidiaries (network error)." };
+            }
+            if (!response.ok) {
+              return { subsidiaries: [], problem: `Couldn't list Rillet subsidiaries (HTTP ${response.status}).` };
+            }
+
+            const { subsidiaries } = await response.json().catch(() => ({}));
+            const legal = (subsidiaries ?? []).filter((s) => s?.type === "LEGAL_ENTITY" && s.id);
+            return { subsidiaries: legal, problem: legal.length ? "" : "Rillet has no legal entity subsidiary to pick from." };
+          }
+      connection:
+        meta: *a11
+        type: configVar
+        value: Rillet Connection
+      contextValue:
+        meta: *a11
+        type: value
+        value: ""
+    key: Entity Subsidiary Mapping
+    orgOnly: false

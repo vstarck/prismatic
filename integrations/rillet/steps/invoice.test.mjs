@@ -8,6 +8,7 @@ const validateLine = loadStep('validate-line.cjs');
 const buildLine = loadStep('build-line.cjs');
 const getCustomerId = loadStep('get-customer-id.cjs');
 const buildInvoiceResponse = loadStep('build-invoice-response.cjs');
+const getSubsidiary = loadStep('get-subsidiary.cjs');
 
 const trigger = (data) => ({ invoicePostedTrigger: { results: { body: { data } } } });
 const payload = async (change = (b) => b) =>
@@ -53,6 +54,7 @@ const buildViaLoop = async ({ p, change, customerId = 'CUS-1', configVars = CONF
   });
   return run(buildInvoice, {
     getInvoicePayload: { results },
+    getSubsidiary: { results: { subsidiaryId: 'SUB-1' } },
     getCustomerId: { results: { found: true, customerId } },
     loopOverItems: { results: items },
   }, configVars);
@@ -172,21 +174,12 @@ test('buildInvoice fails without a customer id', async () => {
   await assert.rejects(buildViaLoop({ customerId: null }), /^Error: CUSTOMER_NOT_FOUND_IN_ERP:/);
 });
 
-test('buildInvoice fails on an empty config var', async () => {
-  await assert.rejects(
-    run(
-      buildInvoice,
-      { getInvoicePayload: { results: await payload() }, getCustomerId: { results: { found: true, customerId: 'CUS-1' } } },
-      { 'Rillet Subsidiary Id': ' ', 'Rillet Product Id': 'PROD-1' },
-    ),
-    /^Error: MAPPING_INCOMPLETE:.*Rillet Subsidiary Id/,
-  );
-});
 
 // Build Invoice with the given loop results, as if "Loop Over Items" returned them.
 const invoiceWith = async (results, change) =>
   run(buildInvoice, {
     getInvoicePayload: { results: await payload(change) },
+    getSubsidiary: { results: { subsidiaryId: 'SUB-1' } },
     getCustomerId: { results: { found: true, customerId: 'CUS-1' } },
     loopOverItems: { results },
   });
@@ -222,12 +215,13 @@ test('buildInvoice fails on an invoice without lines', async () => {
 const respond = async (found, created) =>
   run(buildInvoiceResponse, {
     getInvoicePayload: { results: await payload() },
+    getSubsidiary: { results: { subsidiaryId: 'SUB-1' } },
     findInvoice: { results: found },
     ...(created ? { createInvoice: { results: created } } : {}),
   });
 
 test('buildInvoiceResponse uses the found invoice', async () => {
-  const result = await respond({ found: true, invoice: { id: 'RIN-1' } });
+  const result = await respond({ found: true, invoice: { id: 'RIN-1', subsidiary_id: 'SUB-1' } });
   assert.deepEqual(result, { held: false, response: { id: 'RIN-1', tranId: 'INV-1001' } });
 });
 
@@ -244,6 +238,17 @@ test('buildInvoiceResponse returns an early-return error for a held invoice', as
   );
   assert.equal(result.held, true);
   assert.match(result.response.error, /^INVOICE_PENDING_APPROVAL_IN_ERP: .*INV-1001/);
+});
+
+// DealHub numbers invoices per entity ("no duplicates", 2026-12-02): an invoice found by number in another subsidiary is
+// someone else's, so it fails loudly instead of being linked.
+test('buildInvoiceResponse fails when the invoice found by number is in another subsidiary', async () => {
+  const found = { found: true, invoice: { id: 'RIN-1', subsidiary_id: 'SUB-2' } };
+  await assert.rejects(respond(found), {
+    message: 'INVOICE_CREATE_FAILED: invoice INV-1001 exists in Rillet under another subsidiary.',
+  });
+  const same = await respond({ found: true, invoice: { id: 'RIN-1', subsidiary_id: 'SUB-1' } });
+  assert.deepEqual(same.response, { id: 'RIN-1', tranId: 'INV-1001' });
 });
 
 test('buildInvoiceResponse fails when there is no invoice id', async () => {
@@ -300,3 +305,48 @@ test('the real DEV payload with a one-time charge keeps its service period and l
   // We send `quantity`; the totals don't depend on it (Rillet takes the line total).
   assert.deepEqual(invoice.items.map((i) => i.quantity), [1, 1]);
 });
+
+// --- Get Subsidiary (PRD Story 1: "DealHub entity → Rillet subsidiary", no default; Story 8: SUBSIDIARY_NOT_MAPPED) ---
+
+const subsidiaryFor = async (rows, change) =>
+  run(getSubsidiary, { getInvoicePayload: { results: await payload(change) } }, { 'Entity Subsidiary Mapping': rows });
+
+test('getInvoicePayload passes the invoice entity on', async () => {
+  assert.deepEqual((await payload()).entity, { entityId: 'ENT-0001', displayId: 'ENT-1', name: 'Test Selling Entity' });
+});
+
+test('getSubsidiary finds the row by entity id or display id, trimmed and ignoring case', async () => {
+  for (const key of ['ENT-0001', ' ent-0001 ', 'ENT-1', 'ent-1']) {
+    const rows = [{ 'DealHub Entity': 'ENT-9', 'Rillet Subsidiary': 'SUB-9' }, { 'DealHub Entity': key, 'Rillet Subsidiary': 'SUB-1' }];
+    assert.deepEqual(await subsidiaryFor(rows), { subsidiaryId: 'SUB-1' }, key);
+  }
+});
+
+test('getSubsidiary fails with SUBSIDIARY_NOT_MAPPED when no row names the entity', async () => {
+  const message = 'SUBSIDIARY_NOT_MAPPED: Entity Test Selling Entity has no Rillet subsidiary. Map it in the Prismatic wizard, then resync.';
+  for (const rows of [[{ 'DealHub Entity': 'ENT-9', 'Rillet Subsidiary': 'SUB-9' }], [], undefined]) {
+    await assert.rejects(subsidiaryFor(rows), { message }, JSON.stringify(rows));
+  }
+});
+
+// How Prismatic hands a jsonForm value to a code step isn't confirmed (DealHub's code reads an array): accept JSON text too.
+test('getSubsidiary accepts the mapping as JSON text', async () => {
+  const rows = JSON.stringify([{ 'DealHub Entity': 'ENT-1', 'Rillet Subsidiary': 'SUB-1' }]);
+  assert.deepEqual(await subsidiaryFor(rows), { subsidiaryId: 'SUB-1' });
+});
+
+test('getSubsidiary fails when the entity is mapped to two subsidiaries', async () => {
+  const rows = [{ 'DealHub Entity': 'ENT-0001', 'Rillet Subsidiary': 'SUB-1' }, { 'DealHub Entity': 'ENT-1', 'Rillet Subsidiary': 'SUB-2' }];
+  await assert.rejects(subsidiaryFor(rows), {
+    message: 'MAPPING_INCOMPLETE: entity Test Selling Entity is mapped to 2 Rillet subsidiaries in the wizard.',
+  });
+  const twice = [{ 'DealHub Entity': 'ENT-0001', 'Rillet Subsidiary': 'SUB-1' }, { 'DealHub Entity': 'ENT-1', 'Rillet Subsidiary': 'SUB-1' }];
+  assert.deepEqual(await subsidiaryFor(twice), { subsidiaryId: 'SUB-1' });
+});
+
+test('getSubsidiary fails when the event has no entity', async () => {
+  await assert.rejects(subsidiaryFor([], (b) => { delete b.dataPayload.entity; return b; }), {
+    message: 'MAPPING_INCOMPLETE: invoice INV-1001 has no entity.',
+  });
+});
+

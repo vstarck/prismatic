@@ -26,6 +26,7 @@ module.exports = async ({ logger, configVars }, stepResults) => {
       accountId: account.id,
       customerExternalId: data.customerExternalId || null,
       invoice,
+      entity: dataPayload.entity ? pick(dataPayload.entity, ["entityId", "displayId", "name"]) : null,
       charges,
       accountFlowInput: {
         id: account.id,
@@ -38,6 +39,10 @@ module.exports = async ({ logger, configVars }, stepResults) => {
     },
   };
 };
+
+function pick(object, keys) {
+  return Object.fromEntries(keys.map((key) => [key, object[key] ?? null]));
+}
 
 // Throws with `message` when `condition` is falsy. The message becomes the HTTP 400 body of a synchronous flow.
 function assert(condition, message) {

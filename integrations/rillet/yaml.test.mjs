@@ -29,6 +29,7 @@ const CODES = [
   ['Create Account Rillet', 'Build Customer', 'build-customer.cjs'],
   ['Create Account Rillet', 'Build Account Response', 'build-account-response.cjs'],
   ['Invoice Posted', 'Get Invoice Payload', 'get-invoice-payload.cjs'],
+  ['Invoice Posted', 'Get Subsidiary', 'get-subsidiary.cjs'],
   ['Invoice Posted', 'Get Customer Id', 'get-customer-id.cjs'],
   ['Invoice Posted', 'Validate Line', 'validate-line.cjs'],
   ['Invoice Posted', 'Build Line', 'build-line.cjs'],
@@ -104,6 +105,7 @@ test('Invoice Posted finds the customer itself and invokes the account flow only
   assert.deepEqual(flow('Invoice Posted').map((s) => s.name), [
     'Invoice Posted Trigger',
     'Get Invoice Payload',
+    'Get Subsidiary',
     'Find Customer',
     'Customer Exists',
     'Get Customer Id',
@@ -319,7 +321,6 @@ test('DealHub Bank Account Id: empty string config var on the Configuration page
   assert.deepEqual([cv.dataType, cv.defaultValue, cv.orgOnly], ['string', '', false]);
   assert.deepEqual(doc.configPages[0].elements.map((e) => e.value), [
     'Rillet Connection',
-    'Rillet Subsidiary Id',
     'Rillet Product Id',
     'DealHub Bank Account Id',
     'External Reference Type',
@@ -347,3 +348,20 @@ test('Rillet Connection lists every rilletApiKey input, Webhook Token included, 
     webhookToken: { meta: visible, type: 'value', value: '' },
   });
 });
+
+// PRD Story 1: "Mapping tables the admin fills. DealHub entity → Rillet subsidiary", no default. Shape copied from NetSuite
+// Subskribe's "Subsidiary Field Mapping" (jsonForm, code data source); on its own page after the connection's.
+test('Entity Subsidiary Mapping: a jsonForm fed by the Rillet Connection, on the Subsidiaries page; no default', () => {
+  const cv = doc.requiredConfigVars.find((v) => v.key === 'Entity Subsidiary Mapping');
+  const hidden = { orgOnly: true, visibleToCustomerDeployer: false, visibleToOrgDeployer: false };
+  assert.deepEqual([cv.dataType, cv.defaultValue, cv.orgOnly], ['jsonForm', '', false]);
+  assert.deepEqual(cv.dataSource, { component: { isPublic: true, key: 'code', version: 11 }, key: 'runCodeJsonForm' });
+  assert.deepEqual(cv.inputs.connection, { meta: hidden, type: 'configVar', value: 'Rillet Connection' });
+  assert.deepEqual(cv.inputs.contextValue, { meta: hidden, type: 'value', value: '' });
+  assert.deepEqual(cv.inputs.code.meta, hidden);
+  assert.equal(cv.inputs.code.value, stepFile('subsidiary-form.cjs'));
+  assert.equal(doc.requiredConfigVars.some((v) => v.key === 'Rillet Subsidiary Id'), false);
+  assert.deepEqual(doc.configPages.map((p) => p.name), ['Configuration', 'Subsidiaries']);
+  assert.deepEqual(doc.configPages[1].elements, [{ type: 'configVar', value: 'Entity Subsidiary Mapping' }]);
+});
+
