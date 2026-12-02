@@ -27,7 +27,7 @@ const RUNS = [
   { run: 4, flow: 'Invoice Posted', title: 'same invoice re-sent',
     check: '200 from "Return Existing Invoice"; still one invoice and one customer in Rillet' },
   { run: 5, flow: 'Dealhub Callback', title: "router callback for run 3's invoice",
-    check: 'Parse Callback output right; the Billy step fails and is ignored (no connection in the test config)' },
+    check: 'Parse Callback output right; the Billy step fails and so does the run (no connection in the test config)' },
   { run: 6, flow: 'Invoice Posted', title: "bad line (line 1 has no amount), run 3's account",
     check: '400 { error: "MAPPING_INCOMPLETE: line 1 of invoice INV-TEST-<tag>-bad has no amount." }; "Return Line Error" ended last (after Loop Over Items); no invoice in Rillet' },
   { run: 7, flow: 'Update Invoice Payments', title: 'a Rillet invoice of ours (--rillet-id)',

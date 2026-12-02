@@ -28,10 +28,12 @@ const CODES = [
   ['Create Account Rillet', 'Get Account Input', 'get-account-input.cjs'],
   ['Create Account Rillet', 'Build Customer', 'build-customer.cjs'],
   ['Create Account Rillet', 'Build Account Response', 'build-account-response.cjs'],
+  ['Create Account Rillet', 'Check Account Callback', 'check-account-callback.cjs'],
   ['Invoice Posted', 'Get Invoice Payload', 'get-invoice-payload.cjs'],
   ['Invoice Posted', 'Get Subsidiary', 'get-subsidiary.cjs'],
   ['Invoice Posted', 'Check Total', 'check-total.cjs'],
   ['Invoice Posted', 'Get Customer Id', 'get-customer-id.cjs'],
+  ['Invoice Posted', 'Check Account Callback', 'check-account-callback.cjs'],
   ['Invoice Posted', 'Validate Line', 'validate-line.cjs'],
   ['Invoice Posted', 'Build Line', 'build-line.cjs'],
   ['Invoice Posted', 'Build Invoice', 'build-invoice.cjs'],
@@ -95,7 +97,7 @@ test('branch names stay strings under YAML 1.1', () => {
     ...(s.branches ?? []).map((b) => b.name),
     ...(s.inputs.conditions?.value ?? []).map((c) => c.name),
   ]));
-  assert.equal(names.length, 44);
+  assert.equal(names.length, 47);
   assert.ok(names.every((n) => ['Yes', 'Else', 'Payments', 'Account'].includes(n)), names.join());
   // The same trap for picklist values: an unquoted Off would reach Prismatic as false.
   const lever = parse(render(), { version: '1.1' }).requiredConfigVars.find((v) => v.key === 'Payment Sync');
@@ -113,8 +115,8 @@ test('Invoice Posted finds the customer itself and invokes the account flow only
     'Get Subsidiary',
     'Has ERP Id',
     'Get Customer Id',
+    'Has Account Callback',
     'Has Customer',
-    'Account Ids Missing',
     'Find Invoice',
     'Invoice Exists',
     'Build Invoice Response',
@@ -137,13 +139,42 @@ test('Invoice Posted finds the customer itself and invokes the account flow only
   assert.deepEqual(branch('Invoice Posted', 'Has ERP Id', 'Else'), ['Find Customer', 'Customer Exists']);
   assert.deepEqual(branch('Invoice Posted', 'Customer Exists', 'Yes'), []);
   assert.deepEqual(branch('Invoice Posted', 'Customer Exists', 'Else'), ['Sync Account']);
-  assert.deepEqual(branch('Invoice Posted', 'Account Ids Missing', 'Yes'), ['Send Account Callback']);
+  assert.deepEqual(branch('Invoice Posted', 'Has Account Callback', 'Yes'), ['Send Account Callback', 'Check Account Callback']);
   const accountCallback = find('Invoice Posted', 'Send Account Callback');
   assert.deepEqual(accountCallback.inputs.entity, { type: 'value', value: 'ACCOUNT' });
   assert.deepEqual(accountCallback.inputs.entityData, { type: 'reference', value: 'getCustomerId.results.callback' });
   assert.equal(accountCallback.errorConfig.errorHandlerType, 'ignore');
   assert.deepEqual(branch('Invoice Posted', 'Invoice Exists', 'Yes'), ['Build Existing Invoice Response', 'Return Existing Invoice']);
   assert.deepEqual(branch('Invoice Posted', 'Invoice Exists', 'Else'), ['Loop Over Items', 'Build Invoice', 'Create Invoice']);
+});
+
+// PRD Story 2: account errors show on the account. Rillet errors are ignored by their steps and reported in the
+// callback, which goes out before the flow returns; a failed search never leads to a create.
+test('Create Account Rillet sends its callback, SUCCESS or FAILURE, before it returns', () => {
+  assert.deepEqual(flow('Create Account Rillet').map((s) => s.name), [
+    'Create Account Rillet Trigger',
+    'Get Account Input',
+    'Find Customer',
+    'Find Failed',
+    'Build Account Response',
+    'Send Account Callback',
+    'Check Account Callback',
+    'Has Customer',
+    'Return Account Response',
+  ]);
+  const findFailed = find('Create Account Rillet', 'Find Failed').inputs.conditions.value[0].value;
+  assert.deepEqual(findFailed, ['and', ['exists', { name: '', type: 'reference', value: 'findCustomer.results.error' }]]);
+  assert.deepEqual(branch('Create Account Rillet', 'Find Failed', 'Yes'), []);
+  assert.deepEqual(branch('Create Account Rillet', 'Find Failed', 'Else'), ['Customer Exists']);
+  assert.deepEqual(branch('Create Account Rillet', 'Customer Exists', 'Else'), ['Build Customer', 'Create Customer']);
+  for (const name of ['Find Customer', 'Create Customer', 'Send Account Callback']) {
+    assert.equal(find('Create Account Rillet', name).errorConfig?.errorHandlerType, 'ignore', name);
+  }
+});
+
+// A failed router callback fails the Dealhub Callback run (the router ignores that run's result): visible, alertable.
+test('Dealhub Callback no longer ignores a failed callback', () => {
+  assert.equal(find('Dealhub Callback', 'Dealhub Callback').errorConfig, undefined);
 });
 
 // DealHub's shape (Xero, ns-billy): a loop over the invoice lines, a per-line check that stops on a bad line.

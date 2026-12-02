@@ -40,6 +40,7 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 - [ ] Use `accountSyncData.erpInternalId` to skip Find Customer · 0005
 - [ ] Delete the old "DEV Rillet" integration (`SW5…YTNhMjc5`) in DEV · 0005 · @maintainer
 - [ ] Report Error steps (rillet-dev) still use step-id constants · 0005
+- [ ] `rillet` Find Customer / Create Customer return the whole Rillet customer, but the flows read only `id` (personal data only where used, 2026-12-02): return less, or a slimmer action · 0005 · @us
 
 ## Done
 - [x] 2026-12-01: Create Customer Idempotency Key: rillet v17 and integration v14 published (sandbox: honoured sequentially and concurrently; another body → 409; failed creates not stored) · 0005

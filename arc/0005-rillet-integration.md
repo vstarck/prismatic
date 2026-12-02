@@ -56,9 +56,9 @@ Bills, vendors, journal entries, reports (unless the target doc changes).
       (NetSuite: erpInternalId, then the validation field): respects links DealHub already holds; part of Q6
 - [ ] PRD review fixes (2026-12-01), ours to do: zero-total invoices not synced (PRD Story 8; today created); quantity
       ≤ 0 and a half period (start or end only) refused locally with a typed reason (today a bare Rillet 400 / revenue
-      on the invoice date); account failures reported on the account (FAILURE ACCOUNT callback; today only the success
-      callback runs); a failed DealHub callback made visible (both callback steps ignore errors); less personal data in
-      step results (Get Invoice Payload and Get Account Input return whole contacts). Known, not fixed: dates in
+      on the invoice date); account failures reported on the account (FAILURE ACCOUNT callback) ✓ 2026-12-02; a failed
+      DealHub callback made visible ✓ 2026-12-02; less personal data in step results ✓ 2026-12-02 (design
+      `docs/superpowers/specs/2026-12-02-rillet-account-failures-callbacks-pii-design.md`). Known, not fixed: dates in
       UTC+13/+14 shift a day (nearest-UTC-midnight rule)
 - [ ] (P1) Rillet webhook router with HMAC verification + dedup
 - [ ] `iview check` rule ideas: flows calling Rillet without an idempotency key (heuristic), and synchronous agentic flows
@@ -129,4 +129,4 @@ Bills, vendors, journal entries, reports (unless the target doc changes).
 - 2026-12-02: Subsidiary mapping released (integration v17) and verified: wizard table renders (Rillet's legal entities in the dropdown), INV-000008 recorded under the mapped US subsidiary. Cosmetic fix pending: the entity column's title.
 - 2026-12-02: The Entity Subsidiary Mapping form moved into the rillet component (data source `subsidiaryMapping`, v20); integration v18 verified (INV-000009 created under the mapped subsidiary; INV-000008 re-sent and linked, guard passed).
 - 2026-12-02: Invoice Posted per PRD released (integration v19): customer by ERP id first (verified, INV-000010), ACCOUNT callback when found by reference, zero total = success, negative = NEGATIVE_INVOICE_TOTAL, quantity ≥ 0 (Rillet spec), whole periods; Get Subsidiary simplified.
-
+- 2026-12-02: Last PRD review fixes built (branch `feat/rillet-account-failures`): Create Account Rillet ignores Rillet errors on Find/Create Customer and sends a typed FAILURE ACCOUNT callback (a failed search never creates); Invoice Posted sends FAILURE ACCOUNT when the linked customer is gone; a failed account callback is logged at error level (new step Check Account Callback); Dealhub Callback no longer ignores errors; Get Invoice Payload and Get Account Input keep only the fields used. The entity column title was already fixed in rillet v20. Not released yet.

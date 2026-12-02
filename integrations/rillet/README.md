@@ -44,16 +44,18 @@ Webhook trigger, **Response type: Synchronous** (Invoice Posted reads its result
 | # | Step name | Component → action | Inputs |
 |---|---|---|---|
 | 1 | Create Account Rillet Trigger | webhook-triggers → Universal Webhook | defaults |
-| 2 | Get Account Input | code | `steps/get-account-input.cjs` |
-| 3 | Find Customer | rillet → Find Customer by External Reference | `connection` = cv Rillet Connection · `externalReferenceType` = cv External Reference Type · `externalReferenceId` = ref `getAccountInput.results.accountId` |
-| 4 | Customer Exists | branch → If Condition is Met | branch "Yes": `isTrue(ref findCustomer.results.found)`; else branch "Else" |
-| 4.Else.1 | Build Customer | code | `steps/build-customer.cjs` |
-| 4.Else.2 | Create Customer | rillet → Create Customer | `connection` = cv Rillet Connection · `customer` = ref `buildCustomer.results` · `idempotencyKey` = ref `getAccountInput.results.idempotencyKey` (`dealhub:account:<accountId>`; rillet v17): two Invoice Posted runs for a new account at once get one customer (Rillet answers the second 409; the client's retry gets the first customer when the bodies match, otherwise that run fails and a resync links it) |
-| 5 | Build Account Response | code | `steps/build-account-response.cjs` |
-| 6 | Has Customer | branch → If Condition is Met | branch "Yes": `isTrue(ref buildAccountResponse.results.found)`; else branch "Else" |
-| 6.Else.1 | Return Customer Error | stop-execution → Stop Execution | `statusCode` `404` · `jsonBody` = ref `buildAccountResponse.results.response` (`{ error }`): early return |
-| 7 | Send Account Callback | dealhub-billy → Dealhub Callback | `connectionInput` = cv Dealhub Billy Connection · `customerExternalId` = ref `getAccountInput.results.customerExternalId` · `entity` = `ACCOUNT` · `entityId` = ref `getAccountInput.results.accountId` · `entityData` = ref `buildAccountResponse.results.callback` · `debugInput` = `false`. **Step error handling: ignore** |
-| 8 | Return Account Response | stop-execution → Stop Execution | `statusCode` `200` · `contentType` `application/json` · `jsonBody` = ref `buildAccountResponse.results.response` |
+| 2 | Get Account Input | code | `steps/get-account-input.cjs` (of the contacts, only the billing email and address) |
+| 3 | Find Customer | rillet → Find Customer by External Reference | `connection` = cv Rillet Connection · `externalReferenceType` = cv External Reference Type · `externalReferenceId` = ref `getAccountInput.results.accountId`. **Step error handling: ignore** (reported on the account by step 5) |
+| 4 | Find Failed | branch → If Condition is Met | branch "Yes": `exists(ref findCustomer.results.error)`, no steps (a failed search never creates); else → 4.Else.1 |
+| 4.Else.1 | Customer Exists | branch → If Condition is Met | branch "Yes": `isTrue(ref findCustomer.results.found)`; else branch "Else" |
+| 4.Else.1.Else.1 | Build Customer | code | `steps/build-customer.cjs` |
+| 4.Else.1.Else.2 | Create Customer | rillet → Create Customer | `connection` = cv Rillet Connection · `customer` = ref `buildCustomer.results` · `idempotencyKey` = ref `getAccountInput.results.idempotencyKey` (`dealhub:account:<accountId>`; rillet v17): two Invoice Posted runs for a new account at once get one customer (Rillet answers the second 409; the client's retry gets the first customer when the bodies match, otherwise that run fails and a resync links it). **Step error handling: ignore** |
+| 5 | Build Account Response | code | `steps/build-account-response.cjs`: the customer found or created → SUCCESS callback; a Rillet error (PRD Story 2) → `found: false` and a FAILURE callback with the typed reason from the HTTP status (`AUTH_FAILED` 401/403, `VALIDATION_ERROR` other 4xx, `CUSTOMER_CREATE_FAILED` … "did not answer" 429/5xx/no answer, else the error text) |
+| 6 | Send Account Callback | dealhub-billy → Dealhub Callback | `connectionInput` = cv Dealhub Billy Connection · `customerExternalId` = ref `getAccountInput.results.customerExternalId` · `entity` = `ACCOUNT` · `entityId` = ref `getAccountInput.results.accountId` · `entityData` = ref `buildAccountResponse.results.callback` · `debugInput` = `false`. **Step error handling: ignore** (a DealHub failure must not fail the account) |
+| 7 | Check Account Callback | code | `steps/check-account-callback.cjs`: a failed callback is logged at error level (for a "Log Level" alert monitor), no payload |
+| 8 | Has Customer | branch → If Condition is Met | branch "Yes": `isTrue(ref buildAccountResponse.results.found)`; else branch "Else" |
+| 8.Else.1 | Return Customer Error | stop-execution → Stop Execution | `statusCode` `404` · `jsonBody` = ref `buildAccountResponse.results.response` (`{ error }`): early return |
+| 9 | Return Account Response | stop-execution → Stop Execution | `statusCode` `200` · `contentType` `application/json` · `jsonBody` = ref `buildAccountResponse.results.response` |
 
 ## Flow "Invoice Posted"
 
@@ -64,7 +66,7 @@ and ignores the status code. No stop step name may contain "account" (the router
 | # | Step name | Component → action | Inputs |
 |---|---|---|---|
 | 1 | Invoice Posted Trigger | webhook-triggers → Universal Webhook | defaults |
-| 2 | Get Invoice Payload | code | `steps/get-invoice-payload.cjs` (also the invoice's `entity`: `{ entityId, displayId, name }`) |
+| 2 | Get Invoice Payload | code | `steps/get-invoice-payload.cjs` (also the invoice's `entity`: `{ entityId, displayId, name }`); keeps only the invoice fields later steps read, and for the account flow the account's id and name and the billing email and address |
 | 2b | Check Total | code | `steps/check-total.cjs` (PRD Story 8): total > 0 → go on; 0 → `{ tranId }` (success, nothing recorded, logged); < 0 → `{ error: NEGATIVE_INVOICE_TOTAL … }` |
 | 2c | Has Total | branch → If Condition is Met | branch "Yes": `isTrue(ref checkTotal.results.hasTotal)`, no steps; else → 2c.Else.1 |
 | 2c.Else.1 | Return Not Synced | stop-execution → Stop Execution | `statusCode` `200` · `jsonBody` = ref `checkTotal.results.response` |
@@ -74,11 +76,12 @@ and ignores the status code. No stop step name may contain "account" (the router
 | 3.Else.1 | Find Customer | rillet → Find Customer by External Reference | `connection` = cv Rillet Connection · `externalReferenceType` = cv External Reference Type · `externalReferenceId` = ref `getInvoicePayload.results.accountId` |
 | 3.Else.2 | Customer Exists | branch → If Condition is Met | branch "Yes": `isTrue(ref findCustomer.results.found)`; else → 3.Else.2.Else.1 |
 | 3.Else.2.Else.1 | Sync Account | cross-flow → Invoke Flow | `flowName` = `Create Account Rillet` · `data` = ref `getInvoicePayload.results.accountFlowInput` |
-| 4 | Get Customer Id | code | `steps/get-customer-id.cjs`: ERP id found → it; gone from Rillet → `CUSTOMER_NOT_FOUND_IN_ERP`, no new customer; found by reference → it, plus the ACCOUNT callback; else the one Sync Account created |
-| 5 | Has Customer | branch → If Condition is Met | branch "Yes": `isTrue(ref getCustomerId.results.found)`; else → 5.Else.1 |
-| 5.Else.1 | Return Customer Error | stop-execution → Stop Execution | `statusCode` `404` · `jsonBody` = ref `getCustomerId.results.response` |
-| 6 | Account Ids Missing | branch → If Condition is Met | branch "Yes": `isTrue(ref getCustomerId.results.sendAccountCallback)` → 6.Yes.1; else nothing |
-| 6.Yes.1 | Send Account Callback | dealhub-billy → Dealhub Callback | as Create Account Rillet's step 7, `entityData` = ref `getCustomerId.results.callback`, `entityId` = ref `getInvoicePayload.results.accountId`. **Step error handling: ignore** |
+| 4 | Get Customer Id | code | `steps/get-customer-id.cjs`: ERP id found → it; gone from Rillet → `CUSTOMER_NOT_FOUND_IN_ERP`, no new customer, plus a FAILURE ACCOUNT callback (PRD Story 14); found by reference → it, plus the ACCOUNT callback with the ids; else the one Sync Account created (the account flow sent its own callback) |
+| 5 | Has Account Callback | branch → If Condition is Met | branch "Yes": `isTrue(ref getCustomerId.results.sendAccountCallback)` → 5.Yes.1, 5.Yes.2; else nothing. Before Has Customer, so "Return Customer Error" still ends the run |
+| 5.Yes.1 | Send Account Callback | dealhub-billy → Dealhub Callback | as Create Account Rillet's step 6, `entityData` = ref `getCustomerId.results.callback`, `entityId` = ref `getInvoicePayload.results.accountId`. **Step error handling: ignore** |
+| 5.Yes.2 | Check Account Callback | code | `steps/check-account-callback.cjs` (as Create Account Rillet's step 7) |
+| 6 | Has Customer | branch → If Condition is Met | branch "Yes": `isTrue(ref getCustomerId.results.found)`; else → 6.Else.1 |
+| 6.Else.1 | Return Customer Error | stop-execution → Stop Execution | `statusCode` `404` · `jsonBody` = ref `getCustomerId.results.response` |
 | 7 | Find Invoice | rillet → Find Invoice by External Reference | `connection` = cv Rillet Connection · `externalReferenceType` = `CUSTOMER_CUSTOM` · `externalReferenceId` = ref `getInvoicePayload.results.invoiceId` |
 | 8 | Invoice Exists | branch → If Condition is Met | branch "Yes": `isTrue(ref findInvoice.results.found)`; else branch "Else" |
 | 8.Yes.1 | Build Existing Invoice Response | code | `steps/build-invoice-response.cjs`; an invoice found by number in another subsidiary fails (`INVOICE_CREATE_FAILED`) instead of being linked (DealHub numbers per entity) |
@@ -106,7 +109,7 @@ Cross-flow trigger. The router posts to this flow's webhook URL after every rout
 |---|---|---|---|
 | 1 | Dealhub Callback Trigger | cross-flow → Cross Flow Trigger | defaults |
 | 2 | Parse Callback | code | `steps/parse-callback.cjs`: `erpSyncMessage` = the sync message (success: the router's text; failure: `"<flow> execution FAILED, message: <error>"`, with `message` = the error alone, as NetSuite) |
-| 3 | Dealhub Callback | dealhub-billy → Dealhub Callback | `connectionInput` = cv Dealhub Billy Connection · `customerExternalId` = ref `parseCallback.results.customerExternalId` · `entity` = ref `parseCallback.results.entity` · `entityId` = ref `parseCallback.results.id` · `entityData` = ref `parseCallback.results.payload` · `debugInput` = `false`. **Step error handling: ignore** |
+| 3 | Dealhub Callback | dealhub-billy → Dealhub Callback | `connectionInput` = cv Dealhub Billy Connection · `customerExternalId` = ref `parseCallback.results.customerExternalId` · `entity` = ref `parseCallback.results.entity` · `entityId` = ref `parseCallback.results.id` · `entityData` = ref `parseCallback.results.payload` · `debugInput` = `false`. Errors not ignored (2026-12-02): a failed callback fails the run, visible and alertable ("Execution Failed"); the router ignores this flow's result |
 | 4 | Return Callback Response | stop-execution → Stop Execution | `statusCode` `200` · `contentType` `application/json` · `jsonBody` = ref `parseCallback.results.id` |
 
 ## Flow "Rillet Webhook"
@@ -179,7 +182,7 @@ read and update an account: the run logs the update it would send.
 ## Mocked runs (designer test config)
 
 Test config: Rillet sandbox connection, Entity Subsidiary Mapping `ENT-WNKGYB2` → `01a10f22-87ae-77a6-b339-e91fe501ab05` (US), `Rillet Product Id`
-`01a10f29-39f9-72e8-92b1-75b34d7338fc`. The Billy connection may stay empty: the callback steps fail and are ignored.
+`01a10f29-39f9-72e8-92b1-75b34d7338fc`. The Billy connection may stay empty: the account callbacks fail, are ignored and logged at error level; a Dealhub Callback run fails.
 
 Payloads: `npm run rillet:mocked -- <run> --tag <N>` prints a run's trigger body (from `fixtures/invoice-posted.json`,
 invented data) on stdout and what to check on stderr; `--list` shows the runs. A new tag means fresh records in Rillet
@@ -221,7 +224,7 @@ five since v1, so an update needs no reconfiguration; adding or renaming a confi
   versions, scoped Billy connection id) and the `dealhub` type created in that Rillet org first.
 - **Only the Rillet instance live on the test customer.** The router sends each event to every live instance of the customer
   whose `externalId` = `CustomerExternalId`, and each instance's callback overwrites DealHub's sync status.
-- The scoped **"Dealhub Billy Connection"** set for that customer (or every callback fails, silently: the steps ignore errors).
+- The scoped **"Dealhub Billy Connection"** set for that customer (or every callback fails: account callbacks are logged at error level, Dealhub Callback runs fail).
 - The **Rillet connection** (environment + key), **Entity Subsidiary Mapping** (every DealHub entity that invoices) and **Rillet Product Id** filled in; **DealHub Bank Account Id**
   too while DealHub requires a bank account on payments (TARGET Q22).
 - The **`dealhub`** external reference type created in their Rillet org (Settings; slug `dealhub`). `CUSTOMER_CUSTOM` needs nothing.

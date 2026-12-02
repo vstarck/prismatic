@@ -99,8 +99,8 @@ const loopOver = (name, itemsRef, steps) => ({ ...step(C.loop, 'loopOverItems', 
 // Keys as in the scratch integration's export (rillet-webhook-capture-export.yml, 2026-11-23).
 const rilletWebhookTrigger = (name) =>
   step(C.rillet, 'rilletWebhook', name, { connection: cv('Rillet Connection') }, { isTrigger: true });
-const callback = (name, inputs) =>
-  step(C.billy, 'dealhubCallback', name, { connectionInput: cv('Dealhub Billy Connection'), debugInput: value('false'), ...inputs }, IGNORE_ERRORS);
+const callback = (name, inputs, extra = {}) =>
+  step(C.billy, 'dealhubCallback', name, { connectionInput: cv('Dealhub Billy Connection'), debugInput: value('false'), ...inputs }, extra);
 const flow = (name, description, isSynchronous, steps, extra = {}) => ({
   description, endpointSecurityType: 'customer_optional', isAgentFlow: false, isSynchronous, name, steps, ...extra,
 });
@@ -129,16 +129,18 @@ const invoicePosted = flow('Invoice Posted', 'Subskribe Generic Router event: re
     ]),
   ]),
   code('Get Customer Id', 'get-customer-id.cjs'),
-  ifTrue('Has Customer', 'getCustomerId.results.found', [], [respond('Return Customer Error', 'getCustomerId.results.response', '404')]),
-  // A customer found by our reference: DealHub never got its ids (NetSuite's "Account Needs Update?").
-  ifTrue('Account Ids Missing', 'getCustomerId.results.sendAccountCallback', [
+  // A customer found by our reference: DealHub never got its ids (NetSuite's "Account Needs Update?"). The linked
+  // customer gone from Rillet: FAILURE on the account. Before Has Customer, so its stop step still ends the run.
+  ifTrue('Has Account Callback', 'getCustomerId.results.sendAccountCallback', [
     callback('Send Account Callback', {
       customerExternalId: ref('getInvoicePayload.results.customerExternalId'),
       entity: value('ACCOUNT'),
       entityData: ref('getCustomerId.results.callback'),
       entityId: ref('getInvoicePayload.results.accountId'),
-    }),
+    }, IGNORE_ERRORS),
+    code('Check Account Callback', 'check-account-callback.cjs'),
   ], []),
+  ifTrue('Has Customer', 'getCustomerId.results.found', [], [respond('Return Customer Error', 'getCustomerId.results.response', '404')]),
   step(C.rillet, 'findInvoiceByExternalReference', 'Find Invoice', {
     connection: cv('Rillet Connection'),
     externalReferenceId: ref('getInvoicePayload.results.invoiceId'),
@@ -169,30 +171,36 @@ const invoicePosted = flow('Invoice Posted', 'Subskribe Generic Router event: re
 const createAccount = flow('Create Account Rillet', 'Finds or creates the Rillet customer for a DealHub account. Invoked by Invoice Posted.', true, [
   webhookTrigger('Create Account Rillet Trigger'),
   code('Get Account Input', 'get-account-input.cjs'),
+  // PRD Story 2: Rillet errors are ignored here and reported on the account by Build Account Response (FAILURE).
   step(C.rillet, 'findCustomerByExternalReference', 'Find Customer', {
     connection: cv('Rillet Connection'),
     externalReferenceId: ref('getAccountInput.results.accountId'),
     externalReferenceType: cv('External Reference Type'),
-  }),
-  ifTrue('Customer Exists', 'findCustomer.results.found', [], [
-    code('Build Customer', 'build-customer.cjs'),
-    step(C.rillet, 'createCustomer', 'Create Customer', {
-      connection: cv('Rillet Connection'),
-      customer: ref('buildCustomer.results'),
-      idempotencyKey: ref('getAccountInput.results.idempotencyKey'), // one customer for concurrent creates
-    }),
+  }, IGNORE_ERRORS),
+  // A failed search is not "not found": no create then.
+  ifExists('Find Failed', 'findCustomer.results.error', [], [
+    ifTrue('Customer Exists', 'findCustomer.results.found', [], [
+      code('Build Customer', 'build-customer.cjs'),
+      step(C.rillet, 'createCustomer', 'Create Customer', {
+        connection: cv('Rillet Connection'),
+        customer: ref('buildCustomer.results'),
+        idempotencyKey: ref('getAccountInput.results.idempotencyKey'), // one customer for concurrent creates
+      }, IGNORE_ERRORS),
+    ]),
   ]),
   code('Build Account Response', 'build-account-response.cjs'),
-  ifTrue('Has Customer', 'buildAccountResponse.results.found', [], [respond('Return Customer Error', 'buildAccountResponse.results.response', '404')]),
   callback('Send Account Callback', {
     customerExternalId: ref('getAccountInput.results.customerExternalId'),
     entity: value('ACCOUNT'),
     entityData: ref('buildAccountResponse.results.callback'),
     entityId: ref('getAccountInput.results.accountId'),
-  }),
+  }, IGNORE_ERRORS),
+  code('Check Account Callback', 'check-account-callback.cjs'),
+  ifTrue('Has Customer', 'buildAccountResponse.results.found', [], [respond('Return Customer Error', 'buildAccountResponse.results.response', '404')]),
   respond('Return Account Response', 'buildAccountResponse.results.response'),
 ]);
 
+// The router ignores this flow's result, so a failed callback fails the run here: visible, and alertable.
 const dealhubCallback = flow('Dealhub Callback', 'Called by the Subskribe Generic Router after every routed flow: reports the result to DealHub.', false, [
   step(C.crossFlow, 'crossFlow', 'Dealhub Callback Trigger', {}, { isTrigger: true }),
   code('Parse Callback', 'parse-callback.cjs'),
