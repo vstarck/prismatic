@@ -141,6 +141,15 @@ hex HMAC-SHA256(`secretKey`, `timestamp.tenantId.body`), headers `X-Prismatic-Ti
 | `POST /prismatic/syncPayment` | `invoiceInternalId`, `externalId`, `internalId` (both = ERP payment id), `amount`, `invoice_balance`, `currency`, `payment_date` (ISO), `payment_type` (`EXTERNAL`), `note` | text; NetSuite stores it on the ERP payment (likely the DealHub payment id, UNVERIFIED) | Xero, NetSuite |
 | `PATCH /prismatic/callback/PAYMENT/{id}` | `{ customerExternalId, status, externalId, internalId, message }` | — | Xero Payment Sync, switched off (`performSync = false`) |
 
+**DealHub endpoints used across DealHub's integrations (inventory, 2026-12-02, from the exports at `external/prismatic`):**
+Billy: `POST /prismatic/getPaymentsByInvoiceInternalId` and `POST /prismatic/syncPayment` (signed; Xero, NetSuite
+Subskribe, Rillet), `PATCH /prismatic/callback/PAYMENT/{id}` (signed; Xero, NetSuite Subskribe, switched off),
+`dealhub-billy/dealhubCallback` (Xero, NetSuite, NetSuite Subskribe, Rillet), `GET /prismatic/schema?object=INVOICE|
+ACCOUNT|CREDIT_MEMO&tenantId=…` (**unsigned**, only `tenantId`; field names for the wizard mapping forms; Xero, NetSuite
+×3, Sage, QuickBooks native, HubSpot native; older form `?entity=INVOICE`), `/prismatic/test/…` (old NetSuite).
+Old platform (`dealhub-billing`): `GET /account?extId=…` (`getAccount`), `POST /createPaymentErp` (`createPayment`),
+`dealhubCallback`. No integration calls an entities endpoint yet.
+
 **`getPaymentsByInvoiceInternalId`, a real item (2026-12-02, INV-000005, signed call from a throwaway DEV code step):**
 `{ id: <uuid>, entityId: "ENT-WNKGYB2", customerAccountId, invoiceNumber: "INV-000005", paymentId: "PAY-NFHEGMG0",
 creditMemoNumber: null, applicationType: "PAYMENT", amount: 1.00, note, appliedOn, exchangeRateId, exchangeRate,
