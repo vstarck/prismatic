@@ -117,6 +117,15 @@ Consequence: **renaming a step breaks every reference to it** unless the referen
 - `jsonForm` vars: `dataSource: { component: { isPublic, key: code, version }, key: runCodeJsonForm }`
   (component `code`, action `runCodeJsonForm`) with `inputs.code` (JS), `inputs.connection` (configVar)
   and `inputs.contextValue`.
+  - The code runs at configuration time (`async (context, { connection, contextValue })`) and returns
+    `{ schema, uiSchema, data }`: a JSON Schema form the wizard renders (rows: `type: array` of objects). A dropdown with
+    labels is `oneOf: [{ title, const }]`. The `inputs.*` carry `meta: { orgOnly: true, visibleTo*: false }`.
+  - The connection can be the ERP's: QuickBooks' "Invoice Dynamic Mapper" (`quick-books-export.yml`) calls the
+    QuickBooks API with `connection.token` at configuration time and offers the results as `oneOf`. Most DealHub
+    mappings instead read field names from DealHub's `/prismatic/schema` (Billy connection). 77 `jsonForm` vars in
+    DealHub's exports (2026-12-02).
+  - Code steps read the saved rows as an array: `configVars["Subsidiary Field Mapping"] || []` (Xero, NetSuite;
+    inferred from their code, not seen in a run).
 - **Scoped connections** (customer, organization or user connections managed outside the integration) appear as
   a `connection` var with **no inputs**, `meta.visibleTo*: false` and `useScopedConfigVar: <uuid>`. They
   are on no config page by design, so the secret stays out of the YAML. Integration-scoped connections (with
