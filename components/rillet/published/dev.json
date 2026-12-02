@@ -1,9 +1,9 @@
 {
-  "version": 19,
-  "signature": "e60451927721209ec15b374dcb17a9f3dd0abc8f",
-  "date": "2026-12-02T13:05:00.305Z",
-  "componentCommit": "31cf28c949a3d4e30b0e9485b884853fbd8a82f4",
-  "repoCommit": "f4151a61f3c1964bd51ddc32c89b37c1f852cb0d",
+  "version": 20,
+  "signature": "aa4558aaa46fc3e2f4a9a799e7c2ffe4e48ddfad",
+  "date": "2026-12-02T14:22:30.366Z",
+  "componentCommit": "a56746d19c429125d56930cc2331c616c1a5f925",
+  "repoCommit": "1bc1416f3272b471c797fe54f2c02ec0373db26c",
   "surface": {
     "actions": {
       "createCustomer": {
@@ -171,7 +171,16 @@
         }
       }
     },
-    "dataSources": {},
+    "dataSources": {
+      "subsidiaryMapping": {
+        "inputs": {
+          "connection": {
+            "type": "connection",
+            "required": true
+          }
+        }
+      }
+    },
     "triggers": {
       "rilletWebhook": {
         "inputs": {
