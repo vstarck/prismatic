@@ -1302,7 +1302,7 @@ flows:
                     value: buildAccountResponse.results.response
                   statusCode:
                     type: value
-                    value: "404"
+                    value: "200"
                 name: Return Customer Error
         description: ""
         inputs:

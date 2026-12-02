@@ -54,7 +54,7 @@ Webhook trigger, **Response type: Synchronous** (Invoice Posted reads its result
 | 6 | Send Account Callback | dealhub-billy → Dealhub Callback | `connectionInput` = cv Dealhub Billy Connection · `customerExternalId` = ref `getAccountInput.results.customerExternalId` · `entity` = `ACCOUNT` · `entityId` = ref `getAccountInput.results.accountId` · `entityData` = ref `buildAccountResponse.results.callback` · `debugInput` = `false`. **Step error handling: ignore** (a DealHub failure must not fail the account) |
 | 7 | Check Account Callback | code | `steps/check-account-callback.cjs`: a failed callback is logged at error level (for a "Log Level" alert monitor), no payload |
 | 8 | Has Customer | branch → If Condition is Met | branch "Yes": `isTrue(ref buildAccountResponse.results.found)`; else branch "Else" |
-| 8.Else.1 | Return Customer Error | stop-execution → Stop Execution | `statusCode` `404` · `jsonBody` = ref `buildAccountResponse.results.response` (`{ error }`): early return |
+| 8.Else.1 | Return Customer Error | stop-execution → Stop Execution | `statusCode` `200` · `jsonBody` = ref `buildAccountResponse.results.response` (`{ error }`): early return. 200, not 404: Invoke Flow (Spectral's `invokeFlow`, a plain `axios.post`) throws on a non-2xx answer, so Invoice Posted would lose the reason; callers read `error` from the body, as the router does |
 | 9 | Return Account Response | stop-execution → Stop Execution | `statusCode` `200` · `contentType` `application/json` · `jsonBody` = ref `buildAccountResponse.results.response` |
 
 ## Flow "Invoice Posted"

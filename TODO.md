@@ -30,7 +30,7 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 - [ ] A bad invoice line through the real router: DealHub shows FAILURE (designer run 6 ends at "Return Line Error"; the router reads the last-ended step) · 0005
 - [ ] A failure end to end (e.g. wrong Product Id): what DealHub shows · 0005
 - [ ] Dealhub Callback: real trigger payload (SUCCESS and FAILURE) to replace the invented test body · 0005
-- [ ] Invoke Flow when the account flow fails: throws, or returns `{error}`? (mocked run R6) · 0005
+- [ ] Invoke Flow when the account flow fails: throws, or returns `{error}`? Spectral's `invokeFlow` is a plain `axios.post` (throws on non-2xx), so the account flow answers 200 `{ error }` since 2026-12-02; a thrown account flow (MAPPING_INCOMPLETE) still fails Invoice Posted at "Sync Account" (mocked run R6) · 0005
 - [ ] Held for approval (202) path: needs a Rillet org with approvals on · 0005
 - [ ] Same idempotency key after a rejected proposal; two copies of one event at once with approvals off · 0005
 

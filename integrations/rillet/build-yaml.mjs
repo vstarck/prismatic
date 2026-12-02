@@ -196,7 +196,8 @@ const createAccount = flow('Create Account Rillet', 'Finds or creates the Rillet
     entityId: ref('getAccountInput.results.accountId'),
   }, IGNORE_ERRORS),
   code('Check Account Callback', 'check-account-callback.cjs'),
-  ifTrue('Has Customer', 'buildAccountResponse.results.found', [], [respond('Return Customer Error', 'buildAccountResponse.results.response', '404')]),
+  // 200 with { error }: Invoke Flow throws on a non-2xx answer, and Invoice Posted needs the reason from the body.
+  ifTrue('Has Customer', 'buildAccountResponse.results.found', [], [respond('Return Customer Error', 'buildAccountResponse.results.response')]),
   respond('Return Account Response', 'buildAccountResponse.results.response'),
 ]);
 

@@ -60,3 +60,9 @@ review; release (backup, import, publish) and DEV checks:
 - one invoice for a new account: success path unchanged, step results trimmed;
 - one account failure showing FAILURE on the DealHub account, and the Ignore `error` shape seen in a real run. The way
   to cause it is proposed in the plan and approved by the maintainer (it touches the DEV instance or Rillet sandbox).
+
+## Decisions after review (2026-12-02)
+- Create Account Rillet's "Return Customer Error" answers **200** with `{ error }`, not 404: Invoke Flow is Spectral's
+  `invokeFlow`, a plain `axios.post` (`@prismatic-io/spectral` `dist/serverTypes/context.js`), which throws on a
+  non-2xx answer. With 404 Invoice Posted would end at "Sync Account" with axios' generic message instead of the typed
+  reason. The router reads `error` from a 200 body (TARGET §6), so nothing else changes. To confirm in DEV check 3.

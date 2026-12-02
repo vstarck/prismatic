@@ -208,7 +208,9 @@ test('early returns stop with a status per case', () => {
   assert.deepEqual(stop('Invoice Posted', 'Return Approval Pending'), ['202', 'buildInvoiceResponse.results.response']);
   assert.deepEqual(stop('Invoice Posted', 'Return Invoice Response'), ['200', 'buildInvoiceResponse.results.response']);
   assert.deepEqual(branch('Create Account Rillet', 'Has Customer', 'Else'), ['Return Customer Error']);
-  assert.deepEqual(stop('Create Account Rillet', 'Return Customer Error'), ['404', 'buildAccountResponse.results.response']);
+  // 200: Invoke Flow (Spectral's invokeFlow, a plain axios.post) throws on a non-2xx answer, which would hide the typed
+  // reason from Invoice Posted's Get Customer Id. Callers read `error` from the body, as the router does.
+  assert.deepEqual(stop('Create Account Rillet', 'Return Customer Error'), ['200', 'buildAccountResponse.results.response']);
 });
 
 // The router labels the event "account" when the last step's name contains "account" (Subskribe Generic Router).
