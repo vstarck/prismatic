@@ -78,11 +78,19 @@ FX (cross-currency) payments.
 - [ ] PRD Story 12: raise `PAYMENT_REMOVED_IN_ERP` / `PAYMENT_CHANGED_IN_ERP` visibly (today a log warning); needs a
       DealHub endpoint or the error email. Deprioritized (client, 2026-11-30): deleting payments in Rillet is not supported
       and should not happen; the log warning stays
+- [ ] Balance and settlement types (2026-12-02): `getPaymentsByInvoiceInternalId` lists settlements with
+      `applicationType` PAYMENT|VOID_PAYMENT|CREDIT|UNAPPLY_CREDIT (DealHub schema). Sync Payment subtracts every
+      listed amount; if VOID_PAYMENT/UNAPPLY_CREDIT amounts are positive the balance comes out too low and every later
+      payment gets 409. Check the sign on DEV (a void or an unapplied credit), then count by type if needed
 - [ ] PRD Story 12: retry a refused payment only when DealHub's balance changed (today: every webhook for that invoice)
 - [ ] PRD review (2026-12-01): refuse a negative Rillet payment amount (Get Missing Payments' pattern allows `-`); an
       alert when Rillet disables the webhook after repeated failed deliveries (today payments just stop)
 
 ### Phase 2: DealHub → Rillet
+- [ ] Payload from DealHub's schema (`GET /prismatic/schema?object=PAYMENT`, 2026-12-02; `docs/apps/dealhub-billy.md`):
+      Payment (state enum: send only successful states), SettlementApplication (the amount applied to this invoice,
+      `entityId` → subsidiary mapping), InvoiceSyncData.erpInternalId (the Rillet invoice), AccountSyncData. No bank
+      account or provider field: the cash account comes from our mapping. Envelope and triggering states still unknown
 - [ ] Design inputs from the PRD review (2026-12-01): the Idempotency Key needs a version or attempt part (a resync
       after a manual deletion would otherwise replay the deleted payment within 24 h); round to the currency's
       decimals; DealHub timestamp → date in the tenant's timezone (a closed accounting period untested); cash account by

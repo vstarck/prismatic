@@ -169,6 +169,21 @@ required to access this resource." So not (yet) a `/prismatic/` endpoint there; 
 object (`com.subskribe.billy.prismatic.model.*`, e.g. `Account` with `id`, `name`, `legalName`, `currency`, `erpId`,
 `externalId`, `entityIds`, `address`, `customFields`, …). Accepted `object` values: `ACCOUNT`, `INVOICE`,
 `ACCOUNT_CONTACT`, `PAYMENT`, `CREDIT_MEMO`, `CREDIT_MEMO_APPLICATION` (400 otherwise); no entity object.
+- `object=PAYMENT` → four objects (the "Payment Sync" payload's parts, as Xero/NetSuite read `dataPayload.payment` and
+  `dataPayload.invoiceSyncData.erpInternalId`): `Payment` (`id`, `paymentId` PAY-…, `accountId`, `paymentMethodId`,
+  `currencyCode`, `state` CREATED|CONFIRMED|CAPTURED|PROCESSING|CARD_DECLINED|ACH_TRANSFER_FAILED|RECONCILED|INITIATED|
+  FAILED|SUCCEED|VOIDED, `status`, `amount`, `paymentDate`, exchange-rate and functional amounts), `SettlementApplication`
+  (`id`, `status` ATTEMPTING_PAYMENT_COLLECTION|APPLIED_PAYMENT|FAILED, `note`, `amount`, `createdOn`, `entityId`,
+  `invoiceNumber`, `creditMemoNumber`, `customerAccountId`, `paymentId`, exchange-rate fields, `applicationType`
+  PAYMENT|VOID_PAYMENT|CREDIT|UNAPPLY_CREDIT, `appliedOn`, `negatedSettlementId`), `InvoiceSyncData` and
+  `AccountSyncData` (`objectType`, `objectId`, `erpSyncStatus` SUCCESS|FAILURE, `erpSyncMessage`, `erpLastSyncDate`,
+  `erpInternalId`, `erpExternalId`). No bank account or payment provider field.
+- `object=CREDIT_MEMO_APPLICATION` → `SettlementApplication` (as above, without `negatedSettlementId`),
+  `CreditMemoSyncData`, `InvoiceSyncData`.
+- **Risk for our balance:** `getPaymentsByInvoiceInternalId` lists settlements of every `applicationType`. Sync Payment
+  subtracts every listed amount from the Rillet total; right for PAYMENT and CREDIT, wrong if VOID_PAYMENT or
+  UNAPPLY_CREDIT entries carry positive amounts (they should add back). Sign unknown: a void or an unapplied credit on a
+  DEV invoice would show it.
 
 Unknown (DealHub's backend is not in the repo): whether `syncPayment` rejects an `internalId` it already has. Both
 callers check for duplicates themselves first.

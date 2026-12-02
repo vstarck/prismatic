@@ -44,7 +44,8 @@ Additive changes only: existing callers (Xero, NetSuite) must not break.
 2. **`getPaymentsByInvoiceInternalId`:** a real item (2026-12-02) has `applicationType` ("PAYMENT"), `creditMemoNumber`,
    `negatedSettlementId` and `status` (null). Which `applicationType` values exist (credit memo applications?), is a
    voided payment shown as a negating entry (`negatedSettlementId`, negative amount?), and when is `status` set? Are
-   voided or failed payments listed otherwise? We count every listed payment in the balance. A per-payment `source` (`ERP` or `DEALHUB`) would help too.
+   voided or failed payments listed otherwise? **Most important: are VOID_PAYMENT and UNAPPLY_CREDIT
+   settlement amounts negative?** (schema shows those types; we subtract every listed amount from the invoice total.) We count every listed payment in the balance. A per-payment `source` (`ERP` or `DEALHUB`) would help too.
 3. **`syncPayment`:**
    - idempotent on the ERP payment id (`internalId`): return the existing payment instead of creating a second;
    - a JSON response `{ id, internalId, created, status, invoiceBalance }` (today's success body is undocumented);
