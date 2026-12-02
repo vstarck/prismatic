@@ -127,6 +127,7 @@ Source: llms-full #102 Listing Resources with Prism CLI; <https://prismatic.io/d
 | `prism integrations import --integration-id <id> --replace [--path …]` | 🔴 | "allows replacing an existing integration regardless of code-native status. Requires integrationId." **Export and commit first.** |
 | `prism integrations open <id>` | 🟢 | Opens the designer in a browser. |
 | `prism integrations publish <id> --comment "…" [--commit-hash … --commit-url … --repo-url … --pull-request-url …]` | 🟡 | Publishes a new version and returns an **integration version ID**. Waits by default; `--no-wait` / `--wait-timeout`. |
+| `--yes` (prism 11) | — | **Observed 2026-12-02:** `integrations import` and `integrations publish` stop with `CONFIRMATION_REQUIRED` ("This command can modify state. Approve with --yes") unless `--yes` is passed. `graphql query` takes `--format json` for JSON; `--output json` still printed TOON. |
 | `prism integrations available <versionId> --available` | 🟡 | Marks a version available or unavailable. |
 | `prism integrations marketplace <versionId> --available [--[no-]deployable] [--allow-multiple-instances] [--overview "…"]` | 🟡 | Lists the version in the embedded marketplace. Customer-visible. |
 | `prism integrations update <id> [--name] [--description] [--customer] [--test-config-vars '<json>']` | 🟡 | `--test-config-vars` sets the test instance's config vars (JSON). |
