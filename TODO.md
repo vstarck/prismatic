@@ -36,7 +36,6 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 
 ## Later
 - [ ] Entity dropdown in the Subsidiaries wizard page: get `GET /entities` details from DealHub (developer, 2026-12-02: "just like the other endpoints", so likely under `/prismatic/`, `?tenantId`, HMAC headers; probed 2026-12-02 from "DEV – Rillet" (throwaway flow "Entities Probe", Billy connection, HMAC as getPaymentsByInvoiceInternalId) on service-eu3-billy: `GET /prismatic/entities`, `GET /prismatic/entities/{id}`, `POST /prismatic/getEntities` → 404; `GET /entities` → 401 "Credentials are required to access this resource." So it exists at the root behind other credentials, or the /prismatic/ version isn't deployed on eu3. Asked: path, credentials, deployment, sample response. Delete the probe flow after), then decide how the form gets both lists (TARGET Q11) · 0005 · @maintainer
-- [ ] Simplify `get-subsidiary.cjs` (maintainer, 2026-12-02: "feels convoluted"): settle what Prismatic passes a code step for a jsonForm config var (array or JSON text; log `typeof` once on DEV) and keep one branch; split the filter/normalise/dedupe chain into named steps with a `normalize()` helper; compute the error label where it's used. Ship with the next integration release · 0005 · @us
 - [ ] `Payment Sync` lever left off: make it visible beyond the logs (Rillet → DealHub has no DealHub-side trace) · 0007 · @us
 - [ ] Use `accountSyncData.erpInternalId` to skip Find Customer · 0005
 - [ ] Delete the old "DEV Rillet" integration (`SW5…YTNhMjc5`) in DEV · 0005 · @maintainer

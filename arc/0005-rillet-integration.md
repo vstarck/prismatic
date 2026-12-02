@@ -49,10 +49,10 @@ Bills, vendors, journal entries, reports (unless the target doc changes).
 - [ ] Grow the surface (order in the log's "Next (component)"; `pii-in-console` fix before any action with a debug input ships)
 - [ ] Router: replace the fixed 40 s sleep with a bounded poll-until-complete loop; single callback path (router only)
 - [ ] Customer, Invoice Created, Invoice Cancelled flows
-- [ ] ACCOUNT callback when Find Customer finds the customer but DealHub has no ERP ids (NetSuite's "Account Needs
+- [x] ACCOUNT callback when Find Customer finds the customer but DealHub has no ERP ids (v19, 2026-12-02) (NetSuite's "Account Needs
       Update?" → `updateAccount` callback in Invoice Posted): today a pre-existing customer, or a lost first callback,
       leaves DealHub without the account's Rillet ids
-- [ ] Look the customer up by `accountSyncData.erpInternalId` first (Get Customer, rillet v18), then by our reference
+- [x] Look the customer up by `accountSyncData.erpInternalId` first (v19, verified with INV-000010) (Get Customer, rillet v18), then by our reference
       (NetSuite: erpInternalId, then the validation field): respects links DealHub already holds; part of Q6
 - [ ] PRD review fixes (2026-12-01), ours to do: zero-total invoices not synced (PRD Story 8; today created); quantity
       ≤ 0 and a half period (start or end only) refused locally with a typed reason (today a bare Rillet 400 / revenue
@@ -128,4 +128,5 @@ Bills, vendors, journal entries, reports (unless the target doc changes).
   same external number in two subsidiaries, converts currency itself, has ELIMINATION subsidiaries. Not released yet.
 - 2026-12-02: Subsidiary mapping released (integration v17) and verified: wizard table renders (Rillet's legal entities in the dropdown), INV-000008 recorded under the mapped US subsidiary. Cosmetic fix pending: the entity column's title.
 - 2026-12-02: The Entity Subsidiary Mapping form moved into the rillet component (data source `subsidiaryMapping`, v20); integration v18 verified (INV-000009 created under the mapped subsidiary; INV-000008 re-sent and linked, guard passed).
+- 2026-12-02: Invoice Posted per PRD released (integration v19): customer by ERP id first (verified, INV-000010), ACCOUNT callback when found by reference, zero total = success, negative = NEGATIVE_INVOICE_TOTAL, quantity ≥ 0 (Rillet spec), whole periods; Get Subsidiary simplified.
 
