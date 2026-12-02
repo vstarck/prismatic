@@ -54,6 +54,12 @@ Bills, vendors, journal entries, reports (unless the target doc changes).
       leaves DealHub without the account's Rillet ids
 - [ ] Look the customer up by `accountSyncData.erpInternalId` first (Get Customer, rillet v18), then by our reference
       (NetSuite: erpInternalId, then the validation field): respects links DealHub already holds; part of Q6
+- [ ] PRD review fixes (2026-12-01), ours to do: zero-total invoices not synced (PRD Story 8; today created); quantity
+      ≤ 0 and a half period (start or end only) refused locally with a typed reason (today a bare Rillet 400 / revenue
+      on the invoice date); account failures reported on the account (FAILURE ACCOUNT callback; today only the success
+      callback runs); a failed DealHub callback made visible (both callback steps ignore errors); less personal data in
+      step results (Get Invoice Payload and Get Account Input return whole contacts). Known, not fixed: dates in
+      UTC+13/+14 shift a day (nearest-UTC-midnight rule)
 - [ ] (P1) Rillet webhook router with HMAC verification + dedup
 - [ ] `iview check` rule ideas: flows calling Rillet without an idempotency key (heuristic), and synchronous agentic flows
 

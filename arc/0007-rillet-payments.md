@@ -79,8 +79,15 @@ FX (cross-currency) payments.
       DealHub endpoint or the error email. Deprioritized (client, 2026-11-30): deleting payments in Rillet is not supported
       and should not happen; the log warning stays
 - [ ] PRD Story 12: retry a refused payment only when DealHub's balance changed (today: every webhook for that invoice)
+- [ ] PRD review (2026-12-01): refuse a negative Rillet payment amount (Get Missing Payments' pattern allows `-`); an
+      alert when Rillet disables the webhook after repeated failed deliveries (today payments just stop)
 
 ### Phase 2: DealHub → Rillet
+- [ ] Design inputs from the PRD review (2026-12-01): the Idempotency Key needs a version or attempt part (a resync
+      after a manual deletion would otherwise replay the deleted payment within 24 h); round to the currency's
+      decimals; DealHub timestamp → date in the tenant's timezone (a closed accounting period untested); cash account by
+      currency and subsidiary (Rillet accepts a wrong one); Rillet's typed refusals → PRD reasons, never retried; a
+      Delete Invoice Payment action for voids (Rillet's error on a cleared payment untested); the 1¢ rule (TARGET Q28)
 - [x] Component: Create Invoice Payment (`POST /invoices/{id}/payments`). Built 2026-11-26 (DealHub `b9e043c`, live test
       `ba9c53c`; design `docs/superpowers/specs/2026-11-26-rillet-create-invoice-payment-design.md`). Published as `rillet` v14 to DEV
       (v13 shipped without it: missing from the builder surface); live-tested 2026-11-27
