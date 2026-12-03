@@ -33,7 +33,7 @@
 - **DealHub's way first:** the client asked us to build things their way (their patterns: Xero, NetSuite Subskribe). Secure the implementation as much as possible *within* those patterns (hardening inside steps), rather than introducing different structures; flag where their pattern and a simpler design diverge and let the maintainer decide. _(source: maintainer, 2026-11-19)_
 - Reporting to DealHub: only behavior bugs and security issues in their integrations. Don't report their repo hygiene (branches, `master`, stale tests, folder naming); the maintainer considers it a known mess. _(source: maintainer, 2026-11-12)_
 
-- Component cards: `docs/prismatic/components/<key>.md`. Only ✅/⚠️ input keys are safe to write. Regenerate with `npm run cards`. _(source: session, 2026-10-30)_
+- Component cards: `docs/prismatic/components/<key>.md`. Only ✅/⚠️ input keys are safe to write. Regenerate with `npm run cards`. _(source: session, 2026-10-30)_ `npm run verify` **skips** the cards check when the docs dump is missing, so run `npm run docs:fetch` on every machine (23 cards went stale unnoticed, 2026-12-03).
 
 - Template inputs: `{{$<stepId>.results.<path>}}` (verified in an export). Branch operator ids seen: and, or, exists, isNotEmpty, isTrue, greaterThan, equal. _(source: generic-router export, 2026-10-30)_
 - Rillet: our notes are `docs/apps/rillet.md`; the OpenAPI spec is `docs/apps/rillet/openapi.json` (~120k tokens, query with `jq`, never read whole). Its guides and spec disagree in places; trust neither blindly. _(source: session, 2026-11-02)_
