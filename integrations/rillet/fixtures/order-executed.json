@@ -1,0 +1,73 @@
+{
+  "dataPayload": {
+    "account": {
+      "id": "ACCT-OE-1",
+      "name": "Order Test Ltd",
+      "currency": "USD",
+      "isReseller": false,
+      "hasAutomaticPayment": false,
+      "excludeFromBatchOperations": false,
+      "excludeFromDunning": false,
+      "supportedPaymentTypes": [
+        "CHECK",
+        "WIRE",
+        "CARD",
+        "ACH"
+      ],
+      "updatedOn": 1796300000000,
+      "entityIds": [
+        "ENT-0002"
+      ],
+      "acceptedPaymentTypes": "ACH, Check, Credit Card, Wire",
+      "automatedPaymentRetries": "Included"
+    },
+    "billingAddress": {
+      "streetAddressLine1": "2 Order Street"
+    },
+    "shippingAddress": {
+      "streetAddressLine1": "2 Order Street"
+    },
+    "entity": {
+      "entityId": "ENT-0002",
+      "displayId": "DHUK",
+      "name": "Test Entity UK",
+      "prorationScheme": "CALENDAR_DAYS",
+      "prorationMode": "NORMALIZED",
+      "invoiceConfigId": "ICFG-1",
+      "functionalCurrency": "GBP",
+      "companyContact": {
+        "firstName": "Test",
+        "email": "entity@example.com",
+        "address": {
+          "streetAddressLine1": "1 Test Street"
+        }
+      },
+      "erpId": "SUB-UK"
+    }
+  },
+  "account": {
+    "id": "ACCT-OE-1",
+    "name": "Order Test Ltd",
+    "currency": "USD",
+    "isReseller": false,
+    "hasAutomaticPayment": false,
+    "excludeFromBatchOperations": false,
+    "excludeFromDunning": false,
+    "supportedPaymentTypes": [
+      "CHECK",
+      "WIRE",
+      "CARD",
+      "ACH"
+    ],
+    "updatedOn": 1796300000000,
+    "entityIds": [
+      "ENT-0002"
+    ],
+    "acceptedPaymentTypes": "ACH, Check, Credit Card, Wire",
+    "automatedPaymentRetries": "Included"
+  },
+  "entityId": "ACCT-OE-1",
+  "entity": "ACCOUNT",
+  "customerExternalId": "TENANT-0001",
+  "syncSourceId": "ORD-0001"
+}

@@ -1,7 +1,7 @@
 // Flow "Rillet Account Sync" (arc 0008, scaffolding): Rillet customer edits; the DealHub side is a stub for now.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { loadStep } from './_harness.mjs';
+import { fixture, loadStep } from './_harness.mjs';
 
 const getCustomerInput = loadStep('get-customer-input.cjs');
 const checkCustomer = loadStep('check-customer.cjs');
@@ -100,4 +100,67 @@ test('sync-account-name: a customer without a name is logged, nothing to set', a
     assert.deepEqual(data, { id: 'acc-1', tranId: 'cus-1', sent: false, reason: 'no_name' });
     assert.deepEqual(logs, ['warn Rillet customer cus-1 has no name: nothing to set on DealHub account acc-1']);
   }
+});
+
+// --- Account Sync (DealHub → Rillet, design 2026-12-03): Get Account Input ---
+
+const accountSyncInput = loadStep('account-sync-input.cjs');
+const accountSyncTrigger = (data) => ({ accountSyncTrigger: { results: { body: { data } } } });
+
+// What Invoice Posted sends (get-invoice-payload.cjs → accountSyncRequest), NetSuite's shape.
+const invoiceRequest = () => ({
+  calledFromInvoicePosted: true,
+  eventType: 'Invoice Posted',
+  entityId: 'ACCT-0001',
+  customerExternalId: 'TENANT-0001',
+  syncSourceId: 'INV-1001',
+  dataPayload: {
+    account: { id: 'ACCT-0001', name: 'Acme Test Inc.', updatedOn: 1796300000000 },
+    accountSyncData: { objectType: 'ACCOUNT', erpInternalId: 'CUS-9', erpSyncStatus: 'SUCCESS' },
+    billingAddress: { streetAddressLine1: '100 Test Avenue', city: 'Testville', state: 'CA', zipcode: '90000', country: 'US' },
+    billingEmail: 'billing@example.com',
+  },
+});
+
+test('account-sync-input: reads the router event (Order Executed)', async () => {
+  const { data } = await runLogged(accountSyncInput, accountSyncTrigger(fixture('order-executed')));
+  assert.deepEqual(data, {
+    accountId: 'ACCT-OE-1',
+    customerExternalId: 'TENANT-0001',
+    erpId: null,
+    name: 'Order Test Ltd',
+    billingContact: { email: null, address: { streetAddressLine1: '2 Order Street' } },
+    syncSourceId: 'ORD-0001',
+    objectUpdatedOn: 1796300000000,
+    calledFromInvoicePosted: false,
+    idempotencyKey: 'dealhub:account:ACCT-OE-1',
+  });
+});
+
+test('account-sync-input: reads Invoice Posted\'s request, ERP id and email included', async () => {
+  const { data } = await runLogged(accountSyncInput, accountSyncTrigger(invoiceRequest()));
+  assert.equal(data.calledFromInvoicePosted, true);
+  assert.equal(data.erpId, 'CUS-9');
+  assert.equal(data.billingContact.email, 'billing@example.com');
+  assert.equal(data.syncSourceId, 'INV-1001');
+});
+
+test('account-sync-input: an ERP id of another object type is not the customer', async () => {
+  const body = invoiceRequest();
+  body.dataPayload.accountSyncData.objectType = 'INVOICE';
+  assert.equal((await runLogged(accountSyncInput, accountSyncTrigger(body))).data.erpId, null);
+});
+
+test('account-sync-input: no address and no email → no billing contact', async () => {
+  const body = invoiceRequest();
+  delete body.dataPayload.billingAddress;
+  delete body.dataPayload.billingEmail;
+  assert.equal((await runLogged(accountSyncInput, accountSyncTrigger(body))).data.billingContact, null);
+});
+
+test('account-sync-input: fails without an account id', async () => {
+  const body = invoiceRequest();
+  delete body.entityId;
+  delete body.dataPayload.account.id;
+  await assert.rejects(runLogged(accountSyncInput, accountSyncTrigger(body)), /^Error: MAPPING_INCOMPLETE: the event has no account id\.$/);
 });
