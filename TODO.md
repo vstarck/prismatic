@@ -6,12 +6,9 @@ One list across all arcs: what's open, who it waits on, and where the details li
 Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision or a UI action) · **@DealHub** (client).
 
 ## Now
-- [x] ~~Re-import `rillet.yml` (rillet v7)~~ published as integration v4 · 0005
-- [ ] Export "Rillet" after the line-loop import (to commit), then publish it as integration v5 · 0005 · @maintainer
-- [ ] Update the customer instance to integration v5 (line loop; supersedes v4; instance-level version update, no marketplace, same config vars), then post one invoice end to end · 0005 · @DealHub
 - [ ] Find a real "Payment Sync" body: a non-invoice run in the deployed instance's first flow (unmatched events go there; that's Account Sync by API order since 2026-12-03, not Invoice Posted), or a DealHub sandbox payment (DealHub write: approval). Blocked in the UI (2026-11-27): the sandbox tenant has "Payments are managed in the ERP for this tenant" (payment button disabled) · 0007 · @maintainer
-- [ ] v22: a Rillet customer edit still reaches Rillet Account Sync (instance on v22; the Order Executed check passed 2026-12-03) · 0008 · @maintainer
-- [ ] v23 (Account Sync, DealHub → Rillet): release; then an invoice for an existing account ("up to date", invoice created), an executed order for a new account (customer created, DealHub account SUCCESS with the Rillet id) then its invoice (found by ERP id), a DealHub account rename → next invoice renames the Rillet customer (Rillet Account Sync logs the echo) · 0008 · @maintainer
+- [ ] A Rillet customer edit still reaches Rillet Account Sync (unchanged since v22; instance now on v23) · 0008 · @maintainer
+- [ ] **Next: v23 instance checks** (published and on the instance 2026-12-03; designer runs 1/2/9 passed): (1) an invoice for an existing account → Account Sync "up to date" or "updated these fields", invoice created, account stays SUCCESS; (2) an executed order for a new account → customer created, DealHub account SUCCESS with the Rillet id (first real router callback on the new answer), then its invoice found by ERP id; (3) rename that account in DealHub, new invoice → Rillet name changes, Rillet Account Sync logs the echo · 0008 · @maintainer
 - [ ] Re-export the DEV Subskribe Generic Router into `examples/dealhub-dev/` (sanitized): ours is from 2026-11-17 and lacks the `Order Executed` → Account Sync mapping and the async check · @us
 - [ ] Send DealHub the consolidated questions `docs/outbox/2026-12-02-dealhub-questions.md` (A decisions, B endpoints and API, C router and sync status, D PRD corrections); replaces the earlier ask-DealHub items (R1–R8, account sync, router, credit memos) · 0005/0007/0008 · @maintainer
 - [ ] Report to DealHub (security): a Prismatic connection API key committed in `xero-webhooks-export.yml` (rotate), and the Xero verifier token logged by `verifySignature`; the Stripe "ACH Webhook" acting on unsigned events (fake payments possible), the Subskribe router's HMAC secret committed; plus the Xero delete-on-failure behavior (`docs/apps/dealhub-billy.md`, ERP payments) · @maintainer
@@ -30,7 +27,7 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 
 ## Not yet verified (Rillet MVP)
 - [ ] After the demo: empty "DealHub API Key" on the DEV instance, and ask DealHub to revoke or rotate the key (never expires, full tenant access?), or for a read-only one. Until then org users who open the instance wizard can read it · 0005 · @maintainer
-- [ ] v20 (account failures, 2026-12-02): instance update (maintainer); designer mocked run 1 (trimmed results, failed account callback logged at error level, the Ignore `error` shape) and run 5 (Dealhub Callback run fails); account failure end to end (External Reference Type set to an unknown slug on the instance, a new DealHub account's invoice → account FAILURE, invoice CUSTOMER_NOT_FOUND_IN_ERP; restore, resync → SUCCESS; needs approval) · 0005 · @maintainer
+- [ ] v20 leftovers: designer run 5 (does the Dealhub Callback run show as failed? its step showed `{ error }`); the account-failure test now goes through Account Sync (v23): External Reference Type set to an unknown slug on the instance, an invoice for a new DealHub account → account FAILURE `VALIDATION_ERROR`, invoice FAILURE `CUSTOMER_NOT_FOUND_IN_ERP: invoice <n>: the account did not sync…`; restore, resync (needs approval) · 0005 · @maintainer
 - [ ] A bad invoice line through the real router: DealHub shows FAILURE (designer run 6 ends at "Return Line Error"; the router reads the last-ended step) · 0005
 - [ ] A failure end to end (e.g. wrong Product Id): what DealHub shows · 0005
 - [ ] Dealhub Callback: real trigger payload (SUCCESS and FAILURE) to replace the invented test body · 0005
@@ -49,6 +46,8 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 - [ ] `rillet` Find Customer / Create Customer return the whole Rillet customer, but the flows read only `id` (personal data only where used, 2026-12-02): return less, or a slimmer action · 0005 · @us
 
 ## Done
+- [x] 2026-12-03: v23 published and on the instance (Account Sync DealHub → Rillet, NetSuite's way; Invoice Posted calls it); pushed to GitHub · 0008
+- [x] 2026-12-03: MVP-era items pruned (line-loop export/v5): superseded by v6–v23 · 0005
 - [x] 2026-12-03: v22 on the instance; an executed order ("UK Based Company 2") → placeholder Account Sync skipped it, the router logged "ignore callback" and sent DealHub nothing; its invoice `DH-UK0000000002` (2 lines, USD) created in Rillet with the customer, callback SUCCESS · 0008
 - [x] 2026-12-03: v21 on the instance; Subsidiaries page lists the 3 DealHub entities with DealHub API Key set (a string config var reaches the form as `contextValue`); saved `ENT-WNKGYB2` row still selected (maintainer screenshot) · 0005
 - [x] 2026-12-03: Old plan workspaces deleted (`.superpowers/sdd/` rillet-mvp, list-invoice-payments, payments-webhook) and the merged branch `feat/rillet-list-invoice-payments`; `feat/rillet-mvp` was already merged and gone · 0005

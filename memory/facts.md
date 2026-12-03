@@ -63,3 +63,9 @@
 ## Environment
 - Repo lives at `~/code/dacodes/prismatic` on the maintainer's machine. _(source: session, 2026-10-29)_
 - Docs style: keep docs dry and simple: short lists and tables, no narrative, no repetition. _(source: maintainer, 2026-11-12)_
+
+## DealHub router and APIs (2026-12-03)
+- DealHub's router remaps `Order Executed` → flow "Account Sync" for every integration: a temporary hack (DealHub's developer, Slack); a sales-order flow comes later and the remap goes. "Account Sync" is DealHub's name for DealHub → ERP account sync; ours for Rillet → DealHub is "Rillet Account Sync". _(source: Slack + router logs, 2026-12-03)_
+- A routed flow whose last-ended step's body has `ignoreCallback` gets **no** callback from the router; a synchronous callee must answer **200** (Invoke Flow is `axios.post`: throws on non-2xx). So a failure body for the router never carries `ignoreCallback`. _(source: v22 run + Spectral source + v23 review, 2026-12-03)_
+- DealHub's public API for a tenant: `https://service-eu3-billy.dealhub.io/<path>` with `X-API-Key` (`.env` `DEALHUB_API_TOKEN`, DEV tenant 1526, never expires, demo/dev only); `api.app.subskribe.com` rejects EU tenants' keys. `GET /entities` works. _(source: probes, 2026-12-03)_
+- DealHub's reference for account sync: NetSuite's "Account Sync" on DealHub branch `DEV-52862` (not merged), summarised in docs/apps/dealhub-billy.md. Vasyl Bodak publishes the router (no comments, not committed to their repo). _(source: their repo + Prismatic versions, 2026-12-03)_
