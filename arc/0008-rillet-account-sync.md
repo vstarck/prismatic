@@ -117,3 +117,6 @@ contacts beyond the billing contact already mapped by Build Customer.
   stable id `c14056ef-…` and its test URL; "Account Sync" is new (`f467279e-…`); the other 5 test URLs unchanged (hash).
   Instance still on v21. Next: instance update, an executed order → placeholder, no DealHub callback; a Rillet customer
   edit → Rillet Account Sync.
+- 2026-12-03: v22 on the instance, checked: an executed order's `Order Executed` reached the placeholder, which skipped it;
+  the router honoured `ignoreCallback` (no account callback). The order's invoice synced as before (callback SUCCESS).
+  Open: a Rillet customer edit → Rillet Account Sync.
