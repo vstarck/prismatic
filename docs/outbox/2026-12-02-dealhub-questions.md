@@ -79,6 +79,12 @@ Additive changes only: existing callers (Xero, NetSuite) must not break.
 2. **`callFlow` ignores errors,** so an event Prismatic refuses (rate limit, concurrency limit) is dropped silently.
 3. **The "prismatic invoice sync" job** shows Successful as soon as the event is handed to Prismatic, even when the ERP
    sync fails (seen 2026-12-01): only the invoice's ERP Sync Status shows the outcome.
+4. **`Order Executed` (added 2026-12-03).** Executing an order sends an `ACCOUNT` event with `EventType: Order Executed`.
+   No ERP integration we have has a flow with that name (NetSuite V1 doesn't either), so the router posts it to the
+   instance's "first" flow, which is whatever Prismatic's API returns first, not a chosen flow. On Rillet DEV that was
+   Account Sync, which failed, and DealHub got a FAILURE for the account. What should an ERP do with `Order Executed`:
+   create or update the customer, or nothing? And could the router skip events no flow is named for, instead of
+   falling back to the first flow?
 
 ## D. PRD corrections (from building against Rillet)
 

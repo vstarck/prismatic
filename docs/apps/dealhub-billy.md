@@ -69,6 +69,12 @@ Subskribe ──POST (HMAC)──▶ Subskribe Generic Router
         EventType missing: POST the raw body to the instance's FIRST flow  (⚠ any flow)
 ```
 
+⚠ **"FIRST flow" is `flowConfigs.nodes.0` from an unfiltered GraphQL query, not the YAML's first flow.** On the DEV
+Rillet instance (v21) the API returns Account Sync, Rillet Webhook, Update Invoice Payments, Invoice Posted,
+Create Account Rillet, Dealhub Callback, so unmatched events land in **Account Sync**. What the order is based on is
+UNVERIFIED. The router then posts that run's FAILURE to Dealhub Callback, so DealHub records an error on the entity.
+_(source: `prism graphql query` on the instance's `flowConfigs` + router `Get Webhook URL v3` step, 2026-12-03)_
+
 ⚠ **DEV differs:** the router exported from DealHub DEV (`examples/dealhub-dev/subskribe-generic-router-export.yml`) uses a plain `webhook-triggers` trigger, not the HMAC one, so the repo and DEV are out of sync on auth.
 
 **Raw event** (`body.data`): `EventType` (= target **flow name**), `Payload` (object, must contain `account`),
@@ -101,7 +107,9 @@ middle flow (the router calls entity flows directly), a 100 s sleep instead of 4
      `entity`, `encodedId`, `id`.
   2. From Invoice Posted via Invoke Flow, when the account isn't in NetSuite yet. Body:
      `{ id, encodedId, account, customerExternalId }` (no contacts, no entity).
-  UNVERIFIED: whether Subskribe ever sends an account event through the router.
+  Subskribe does send account events through the router: `EventType: Order Executed`, `Object: ACCOUNT`, `Id` =
+  the account id, `Payload` = `{ account, billingAddress, shippingAddress, entity }` (the selling entity, with
+  `erpId`), sent when an order is executed. _(source: DEV Generic Router execution, 2026-12-03, "UK Based Company")_
 - Maps `account` fields with the "Account Field Mapping" JSON form. `customFields.<Name>` resolves against
   `account.customFields`, an object of `{name, value}`. `subsidiary` takes its value from `entity`.
 - It calls `dealhubCallback` itself (`entity: "ACCOUNT"`, `entityId: encodedId`,
