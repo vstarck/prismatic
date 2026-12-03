@@ -9,7 +9,7 @@ module.exports = async ({ logger, configVars }, stepResults) => {
   const number = invoice.invoiceNumber;
   assert(number, "MAPPING_INCOMPLETE: the invoice has no invoiceNumber.");
 
-  const customerId = stepResults.getCustomerId.results.customerId;
+  const customerId = stepResults.syncAccount.results.id;
   assert(customerId, `CUSTOMER_NOT_FOUND_IN_ERP: no Rillet customer came back for invoice ${number}.`);
   const subsidiaryId = stepResults.getSubsidiary.results.subsidiaryId;
 

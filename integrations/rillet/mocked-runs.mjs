@@ -18,10 +18,10 @@ const getInvoicePayload = require('./steps/get-invoice-payload.cjs');
 const FIXTURE = new URL('./fixtures/invoice-posted.json', import.meta.url);
 
 const RUNS = [
-  { run: 1, flow: 'Create Account Rillet', title: 'new account',
-    check: '{ id, tranId: "ACCT-<tag>" }; customer created in Rillet' },
-  { run: 2, flow: 'Create Account Rillet', title: 'same account again',
-    check: 'same { id, tranId }; customer found, not created again' },
+  { run: 1, flow: 'Account Sync', title: 'new account (as Invoice Posted calls it)',
+    check: '{ id, tranId: "ACCT-<tag>", accountSynced: true, ignoreCallback: true }; customer created in Rillet' },
+  { run: 2, flow: 'Account Sync', title: 'same account again',
+    check: 'same { id, tranId }; customer found, "up to date", not created again' },
   { run: 3, flow: 'Invoice Posted', title: 'new invoice',
     check: '200 { id, tranId: "INV-TEST-<tag>" }; Loop Over Items results = 2 Rillet items in line order (LINE-1-<tag> first)' },
   { run: 4, flow: 'Invoice Posted', title: 'same invoice re-sent',
@@ -51,10 +51,10 @@ export const body = async (run, { tag, rilletId } = {}) => {
   if (run === 6) return withoutFirstAmount(invoicePosted(tag, `${tag}-bad`));
   if (run === 5) return callback(tag, rilletId);
   if (run === 3 || run === 4) return invoicePosted(tag, tag);
-  // Runs 1 and 2: what Invoice Posted sends through Invoke Flow ("Sync Account").
+  // Runs 1 and 2: what Invoice Posted sends to "Account Sync" through Invoke Flow ("Sync Account").
   const trigger = { invoicePostedTrigger: { results: { body: { data: invoicePosted(tag, tag) } } } };
   const silent = { info() {}, warn() {}, error() {}, debug() {} }; // stdout carries only the body
-  return (await getInvoicePayload({ logger: silent, configVars: {} }, trigger)).data.accountFlowInput;
+  return (await getInvoicePayload({ logger: silent, configVars: {} }, trigger)).data.accountSyncRequest;
 };
 
 // The body the router posts to Invoice Posted: account ACCT-<account>, invoice INV-ID-<invoice> / INV-TEST-<invoice>.

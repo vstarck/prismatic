@@ -7,7 +7,7 @@ import { body, runs } from './mocked-runs.mjs';
 
 const CLI = fileURLToPath(new URL('./mocked-runs.mjs', import.meta.url));
 const getInvoicePayload = loadStep('get-invoice-payload.cjs');
-const getAccountInput = loadStep('get-account-input.cjs');
+const getAccountInput = loadStep('account-sync-input.cjs');
 const validateLine = loadStep('validate-line.cjs');
 const parseCallback = loadStep('parse-callback.cjs');
 
@@ -20,8 +20,8 @@ const validate = async (b) => {
 
 test('runs lists runs 1 to 8, each with its flow and what to check', () => {
   assert.deepEqual(runs().map((r) => [r.run, r.flow]), [
-    [1, 'Create Account Rillet'],
-    [2, 'Create Account Rillet'],
+    [1, 'Account Sync'],
+    [2, 'Account Sync'],
     [3, 'Invoice Posted'],
     [4, 'Invoice Posted'],
     [5, 'Dealhub Callback'],
@@ -60,10 +60,10 @@ test('run 6 reuses run 3\'s account and stops on line 1 without an amount', asyn
 
 test('runs 1 and 2 send what Invoice Posted sends through Invoke Flow', async () => {
   const b = await body(1, { tag: '7' });
-  assert.deepEqual(b, (await invoicePayload(await body(3, { tag: '7' }))).accountFlowInput);
+  assert.deepEqual(b, (await invoicePayload(await body(3, { tag: '7' }))).accountSyncRequest);
   assert.deepEqual(await body(2, { tag: '7' }), b);
-  const input = await run(getAccountInput, { createAccountRilletTrigger: { results: { body: { data: b } } } });
-  assert.equal(input.accountId, 'ACCT-7');
+  const input = await run(getAccountInput, { accountSyncTrigger: { results: { body: { data: b } } } });
+  assert.deepEqual([input.accountId, input.calledFromInvoicePosted], ['ACCT-7', true]);
 });
 
 test('run 5 is the router callback for run 3\'s invoice', async () => {
@@ -99,7 +99,7 @@ test('the command lists the runs, and exits 2 on bad usage', () => {
 test('run 1 prints clean JSON on stdout (no step logging)', () => {
   const r = spawnSync(process.execPath, [CLI, '1', '--tag', '7'], { encoding: 'utf8' });
   assert.equal(r.status, 0);
-  assert.equal(JSON.parse(r.stdout).id, 'ACCT-7');
+  assert.equal(JSON.parse(r.stdout).entityId, 'ACCT-7');
 });
 
 test('run 7 names a Rillet invoice for Update Invoice Payments; run 8 an unknown one', async () => {

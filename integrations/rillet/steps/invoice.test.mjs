@@ -6,7 +6,6 @@ const getInvoicePayload = loadStep('get-invoice-payload.cjs');
 const buildInvoice = loadStep('build-invoice.cjs');
 const validateLine = loadStep('validate-line.cjs');
 const buildLine = loadStep('build-line.cjs');
-const getCustomerId = loadStep('get-customer-id.cjs');
 const buildInvoiceResponse = loadStep('build-invoice-response.cjs');
 const getSubsidiary = loadStep('get-subsidiary.cjs');
 const checkTotal = loadStep('check-total.cjs');
@@ -15,24 +14,34 @@ const trigger = (data) => ({ invoicePostedTrigger: { results: { body: { data } }
 const payload = async (change = (b) => b) =>
   run(getInvoicePayload, trigger(change(fixture('invoice-posted'))));
 
-test('getInvoicePayload builds the account flow input', async () => {
-  const p = await payload();
+// NetSuite's shape (its Invoice Posted → Account Sync): the account, its ERP link, the invoice's billing address and
+// email, the invoice number as the sync source. Nothing else from the contacts.
+test('getInvoicePayload builds the Account Sync request', async () => {
+  const p = await payload((b) => {
+    b.dataPayload.accountSyncData = { objectType: 'ACCOUNT', erpInternalId: 'CUS-9', erpSyncStatus: 'SUCCESS', erpSyncMessage: 'x' };
+    return b;
+  });
   assert.equal(p.invoiceId, 'INV-ID-0001');
   assert.equal(p.accountId, 'ACCT-0001');
   assert.equal(p.customerExternalId, 'TENANT-0001');
   assert.equal(p.invoice.invoiceNumber, 'INV-1001');
   assert.equal(p.charges['CHRG-1'], 'Enterprise Plan');
-  assert.deepEqual(p.accountFlowInput, {
-    id: 'ACCT-0001',
-    encodedId: 'ACCT-0001',
-    account: { id: 'ACCT-0001', name: 'Acme Test Inc.' },
-    billingContact: {
-      email: 'billing@example.com',
-      address: { streetAddressLine1: '100 Test Avenue', city: 'Testville', state: 'CA', zipcode: '90000', country: 'US' },
-    },
+  assert.deepEqual(p.accountSyncRequest, {
+    calledFromInvoicePosted: true,
+    eventType: 'Invoice Posted',
+    entityId: 'ACCT-0001',
     customerExternalId: 'TENANT-0001',
+    syncSourceId: 'INV-1001',
+    dataPayload: {
+      account: { id: 'ACCT-0001', name: 'Acme Test Inc.', updatedOn: 1793952000 },
+      accountSyncData: { objectType: 'ACCOUNT', erpInternalId: 'CUS-9' },
+      billingAddress: { streetAddressLine1: '100 Test Avenue', city: 'Testville', state: 'CA', zipcode: '90000', country: 'US' },
+      billingEmail: 'billing@example.com',
+    },
   });
+  assert.equal('accountFlowInput' in p, false);
 });
+
 
 // Personal data only where it is used (maintainer, 2026-12-02): the later steps read these invoice fields alone.
 test('getInvoicePayload keeps only the invoice fields the flow reads', async () => {
@@ -45,7 +54,7 @@ test('getInvoicePayload passes no billing contact on when the invoice has none',
     delete b.dataPayload.invoice.billingContact;
     return b;
   });
-  assert.equal(p.accountFlowInput.billingContact, null);
+  assert.deepEqual([p.accountSyncRequest.dataPayload.billingAddress, p.accountSyncRequest.dataPayload.billingEmail], [null, null]);
 });
 
 // A self-describing key: Create Invoice (rillet v7) sends it as its UUID v8 (SHA-256), no magic namespace.
@@ -75,7 +84,7 @@ const buildViaLoop = async ({ p, change, customerId = 'CUS-1', configVars = CONF
   return run(buildInvoice, {
     getInvoicePayload: { results },
     getSubsidiary: { results: { subsidiaryId: 'SUB-1' } },
-    getCustomerId: { results: { found: true, customerId } },
+    syncAccount: { results: { id: customerId, accountSynced: true } },
     loopOverItems: { results: items },
   }, configVars);
 };
@@ -159,82 +168,6 @@ test('buildInvoice rounds float noise in USD', async () => {
   assert.equal(body.items[1].total_amount.amount, '0.30');
 });
 
-const customerFrom = async (findCustomer, syncAccount) =>
-  run(getCustomerId, {
-    getInvoicePayload: { results: await payload() },
-    findCustomer: { results: findCustomer },
-    ...(syncAccount === undefined ? {} : { syncAccount: { results: syncAccount } }),
-  });
-
-// PRD Story 2: "With no ERP id, the flow searches by the identifier. Found: the flow writes the Rillet ids to the
-// account" (NetSuite's "Account Needs Update?"): the ACCOUNT callback DealHub never got for this customer.
-test('getCustomerId uses the customer found by reference, and asks for the ACCOUNT callback', async () => {
-  const result = await customerFrom({ found: true, customer: { id: 'CUS-1' } });
-  assert.deepEqual(result, {
-    found: true,
-    customerId: 'CUS-1',
-    sendAccountCallback: true,
-    callback: {
-      customerExternalId: 'TENANT-0001',
-      status: 'SUCCESS',
-      internalId: 'CUS-1',
-      externalId: 'ACCT-0001',
-      message: 'Rillet customer found.',
-    },
-  });
-});
-
-// Invoke Flow returns the account flow's Stop Execution body as is (designer run 3, 2026-11-17). The account flow
-// sends its own ACCOUNT callback.
-test('getCustomerId uses the customer the account flow returned', async () => {
-  const result = await customerFrom({ found: false, customer: null }, { id: 'CUS-1', tranId: 'ACCT-0001' });
-  assert.deepEqual(result, { found: true, customerId: 'CUS-1', sendAccountCallback: false });
-});
-
-// PRD Story 2: "By the ERP internal id first. If Rillet no longer has that customer: CUSTOMER_NOT_FOUND_IN_ERP, no new
-// customer."
-const byErpId = async (getCustomer) =>
-  run(getCustomerId, {
-    getInvoicePayload: { results: { ...(await payload()), customerErpId: 'CUS-9' } },
-    getCustomer: { results: getCustomer },
-  });
-
-test('getCustomerId uses the customer DealHub already links (ERP id), without a callback', async () => {
-  const result = await byErpId({ found: true, customer: { id: 'CUS-9' } });
-  assert.deepEqual(result, { found: true, customerId: 'CUS-9', sendAccountCallback: false });
-});
-
-// PRD Story 14: CUSTOMER_NOT_FOUND_IN_ERP shows on the account too ("The customer is not in Rillet. Resync the account
-// first.").
-test('getCustomerId fails when Rillet no longer has the linked customer, creates none, and tells the account', async () => {
-  const result = await byErpId({ found: false, customer: null });
-  assert.deepEqual(result, {
-    found: false,
-    response: { error: 'CUSTOMER_NOT_FOUND_IN_ERP: invoice INV-1001: Rillet no longer has the account\'s customer CUS-9.' },
-    sendAccountCallback: true,
-    callback: {
-      customerExternalId: 'TENANT-0001',
-      status: 'FAILURE',
-      externalId: 'ACCT-0001',
-      message: 'CUSTOMER_NOT_FOUND_IN_ERP: Rillet no longer has customer CUS-9. Resync the account first.',
-    },
-  });
-});
-
-test('getInvoicePayload passes on the Rillet customer DealHub links to the account', async () => {
-  const withErp = await payload((b) => {
-    b.dataPayload.accountSyncData = { objectType: 'ACCOUNT', erpInternalId: 'CUS-9', erpSyncStatus: 'SUCCESS' };
-    return b;
-  });
-  assert.equal(withErp.customerErpId, 'CUS-9');
-  assert.equal((await payload()).customerErpId, null);
-  const other = await payload((b) => {
-    b.dataPayload.accountSyncData = { objectType: 'INVOICE', erpInternalId: 'X' };
-    return b;
-  });
-  assert.equal(other.customerErpId, null);
-});
-
 // --- Check Total (PRD Story 8: zero-total invoices don't sync; negative ones fail with NEGATIVE_INVOICE_TOTAL) ---
 
 const totalOf = async (total) => {
@@ -271,27 +204,6 @@ test('checkTotal fails without a numeric total', async () => {
   await assert.rejects(totalOf(undefined), { message: 'MAPPING_INCOMPLETE: invoice INV-1001 has no total.' });
 });
 
-test('getCustomerId returns an early-return error when there is no customer', async () => {
-  for (const sync of [undefined, null, {}]) {
-    const result = await customerFrom({ found: false, customer: null }, sync);
-    assert.deepEqual(result, {
-      found: false,
-      response: { error: 'CUSTOMER_NOT_FOUND_IN_ERP: no Rillet customer for invoice INV-1001.' },
-    });
-  }
-});
-
-test('getCustomerId keeps the account flow error in its message', async () => {
-  const result = await customerFrom({ found: false, customer: null }, { error: 'CUSTOMER_CREATE_FAILED: boom' });
-  assert.match(result.response.error, /CUSTOMER_CREATE_FAILED: boom/);
-});
-
-// The account flow already sent its own FAILURE ACCOUNT callback.
-test('getCustomerId sends no account callback when the account flow failed', async () => {
-  const result = await customerFrom({ found: false, customer: null }, { error: 'CUSTOMER_CREATE_FAILED: boom' });
-  assert.equal('sendAccountCallback' in result, false);
-});
-
 test('buildInvoice fails without a customer id', async () => {
   await assert.rejects(buildViaLoop({ customerId: null }), /^Error: CUSTOMER_NOT_FOUND_IN_ERP:/);
 });
@@ -302,7 +214,7 @@ const invoiceWith = async (results, change) =>
   run(buildInvoice, {
     getInvoicePayload: { results: await payload(change) },
     getSubsidiary: { results: { subsidiaryId: 'SUB-1' } },
-    getCustomerId: { results: { found: true, customerId: 'CUS-1' } },
+    syncAccount: { results: { id: 'CUS-1', accountSynced: true } },
     loopOverItems: { results },
   });
 

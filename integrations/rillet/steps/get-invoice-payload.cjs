@@ -1,6 +1,6 @@
 // invoiceId is the router's entityId (the DealHub invoice id). Never change the idempotencyKey format: a re-sent
-// invoice held for approval must get the same key (Create Invoice turns it into a UUID v8). accountFlowInput is the body
-// for Invoke Flow → "Create Account Rillet". Only the fields later steps read: personal data only where it is used.
+// invoice held for approval must get the same key (Create Invoice turns it into a UUID v8). accountSyncRequest is the
+// body for Invoke Flow → "Account Sync" (NetSuite's shape). Only the fields later steps read: personal data where used.
 module.exports = async ({ logger, configVars }, stepResults) => {
   const data = stepResults.invoicePostedTrigger.results.body.data;
   assert(data && typeof data === "object", "MAPPING_INCOMPLETE: the event has no body.");
@@ -24,26 +24,26 @@ module.exports = async ({ logger, configVars }, stepResults) => {
       invoiceId: data.entityId,
       idempotencyKey: `dealhub:invoice:${data.entityId}`,
       accountId: account.id,
-      customerErpId: accountErpId(dataPayload.accountSyncData),
       customerExternalId: data.customerExternalId || null,
       invoice: pick(invoice, ["invoiceNumber", "invoiceDate", "dueDate", "currency", "total", "invoiceItems"]),
       entity: dataPayload.entity ? pick(dataPayload.entity, ["entityId", "displayId", "name"]) : null,
       charges,
-      accountFlowInput: {
-        id: account.id,
-        encodedId: account.id,
-        account: pick(account, ["id", "name"]),
-        billingContact: invoice.billingContact ? pick(invoice.billingContact, ["email", "address"]) : null,
+      accountSyncRequest: {
+        calledFromInvoicePosted: true,
+        eventType: "Invoice Posted",
+        entityId: account.id,
         customerExternalId: data.customerExternalId || null,
+        syncSourceId: invoice.invoiceNumber,
+        dataPayload: {
+          account: pick(account, ["id", "name", "updatedOn"]),
+          accountSyncData: pick(dataPayload.accountSyncData || {}, ["objectType", "erpInternalId"]),
+          billingAddress: invoice.billingContact?.address ?? null,
+          billingEmail: invoice.billingContact?.email ?? null,
+        },
       },
     },
   };
 };
-
-// The Rillet customer DealHub links to the account, once the account synced (PRD Story 2: looked up first).
-function accountErpId(syncData) {
-  return syncData?.objectType === "ACCOUNT" && syncData.erpInternalId ? syncData.erpInternalId : null;
-}
 
 function pick(object, keys) {
   return Object.fromEntries(keys.map((key) => [key, object[key] ?? null]));
