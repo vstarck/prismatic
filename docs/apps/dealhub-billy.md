@@ -167,7 +167,7 @@ required to access this resource." So not (yet) a `/prismatic/` endpoint there; 
 
 **`GET /entities` works (2026-12-03):** on the tenant's own host (`https://service-eu3-billy.dealhub.io/entities` for
 DEV tenant 1526; `api.app.subskribe.com` answers 401 to an EU tenant's key) with header `X-API-Key: <key>`. The key is a
-Subskribe API key (JWT, claims `iss` Subskribe, `tid` = tenant, no `exp`), issued per tenant by DealHub, not the Billy
+Subskribe API key (JWT, claims `iss` Subskribe, `tid` = tenant, no `exp`; never expires, confirmed by DealHub's developer 2026-12-03), issued per tenant by DealHub, not the Billy
 connection's HMAC. Answer: a JSON array of entities `{ entityId, displayId, name, prorationScheme, prorationMode,
 invoiceConfigId, invoiceConfig, creditMemoConfig, timezone, functionalCurrency, wireInstruction, companyContact (personal
 data: name, email, address), accountReceivableContact, erpId, taxId }`. DEV has 3: `ENT-TE657BZ` (DHUS, USD), `ENT-34XEK8K`
