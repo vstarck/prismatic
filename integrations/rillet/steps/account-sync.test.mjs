@@ -256,3 +256,115 @@ test('decide-account-sync: an email fills a customer without one, never replaces
   const other = await decide({ findCustomer: { found: true, customer: rilletCustomer({ emails: [{ email: 'ap@example.com', type: 'MAIN_SENDER' }] }) } });
   assert.equal(other.action, 'none');
 });
+
+// --- Account Sync: Build Account Response (NetSuite's answers) ---
+
+const accountSyncResponse = loadStep('account-sync-response.cjs');
+const inputFor = (calledFromInvoicePosted = false) => ({
+  accountId: 'ACCT-0001',
+  customerExternalId: 'TENANT-0001',
+  syncSourceId: 'SRC-1',
+  objectUpdatedOn: 1796300000000,
+  calledFromInvoicePosted,
+});
+const respondTo = async ({ decision, created, refound, updated, invoice = false }) =>
+  (await runLogged(accountSyncResponse, {
+    getAccountInput: { results: inputFor(invoice) },
+    decideAccountSync: { results: { customerId: null, fields: {}, changed: [], error: null, ...decision } },
+    ...(created ? { createCustomer: { results: created } } : {}),
+    ...(refound ? { findCustomerAgain: { results: refound } } : {}),
+    ...(updated ? { updateCustomerFields: { results: updated } } : {}),
+  })).data;
+
+test('account-sync-response: created → the router gets NetSuite\'s success answer', async () => {
+  const result = await respondTo({ decision: { action: 'create' }, created: { id: 'CUS-1' } });
+  assert.equal(result.accountSynced, true);
+  assert.deepEqual(result.response, {
+    id: 'CUS-1',
+    tranId: 'ACCT-0001',
+    syncSourceId: 'SRC-1',
+    objectUpdatedOn: 1796300000000,
+    flowSyncMessage: 'Success. Rillet created the customer.',
+  });
+});
+
+test('account-sync-response: a 409 on create reuses the customer the other run created', async () => {
+  const result = await respondTo({
+    decision: { action: 'create' },
+    created: { error: { message: 'Rillet POST /customers failed: HTTP 409' } },
+    refound: { found: true, customer: { id: 'CUS-2' } },
+  });
+  assert.equal(result.response.id, 'CUS-2');
+  assert.equal(result.response.flowSyncMessage, 'Success. Rillet customer found.');
+});
+
+test('account-sync-response: a 409 with nothing found yet → resync', async () => {
+  const result = await respondTo({
+    decision: { action: 'create' },
+    created: { error: 'Rillet POST /customers failed: HTTP 409' },
+    refound: { found: false, customer: null },
+  });
+  assert.equal(result.accountSynced, false);
+  assert.deepEqual(result.response, {
+    error: 'CUSTOMER_CREATE_FAILED: Rillet is creating this customer in another run. Resync.',
+    status: 'FAILURE',
+    syncSourceId: 'SRC-1',
+  });
+});
+
+test('account-sync-response: another create error, nothing found → the typed create error', async () => {
+  const result = await respondTo({
+    decision: { action: 'create' },
+    created: { error: 'Rillet POST /customers failed: HTTP 400' },
+    refound: { found: false, customer: null },
+  });
+  assert.equal(result.response.error, 'VALIDATION_ERROR: Rillet rejected the customer (HTTP 400).');
+});
+
+test('account-sync-response: updated and up-to-date messages', async () => {
+  const updated = await respondTo({
+    decision: { action: 'update', customerId: 'CUS-1', changed: ['name', 'billing address'] },
+    updated: { found: true, updated: true, customer: { id: 'CUS-1' } },
+  });
+  assert.equal(updated.response.flowSyncMessage, 'Success. Rillet updated these fields: name, billing address.');
+  const none = await respondTo({ decision: { action: 'none', customerId: 'CUS-1' } });
+  assert.equal(none.response.flowSyncMessage, 'Success. Rillet customer up to date.');
+  assert.equal(none.response.id, 'CUS-1');
+});
+
+test('account-sync-response: an update that Rillet did not answer → CUSTOMER_UPDATE_FAILED', async () => {
+  const result = await respondTo({
+    decision: { action: 'update', customerId: 'CUS-1', changed: ['name'] },
+    updated: { error: 'Rillet PUT /customers/CUS-1 failed: HTTP 503' },
+  });
+  assert.equal(result.response.error, 'CUSTOMER_UPDATE_FAILED: Rillet did not answer. Resync.');
+});
+
+test('account-sync-response: a failed decision answers its error', async () => {
+  const error = 'CUSTOMER_NOT_FOUND_IN_ERP: Rillet no longer has customer CUS-9. Resync the account first.';
+  const result = await respondTo({ decision: { action: 'fail', error } });
+  assert.deepEqual(result.response, { error, status: 'FAILURE', syncSourceId: 'SRC-1' });
+});
+
+// NetSuite: called from Invoice Posted, Account Sync sends the ACCOUNT callback itself and the router sends none.
+test('account-sync-response: for Invoice Posted, ignoreCallback and the ACCOUNT callback', async () => {
+  const ok = await respondTo({ decision: { action: 'none', customerId: 'CUS-1' }, invoice: true });
+  assert.deepEqual(ok.response, { id: 'CUS-1', tranId: 'ACCT-0001', accountSynced: true, error: '', ignoreCallback: true });
+  assert.deepEqual(ok.callback, {
+    customerExternalId: 'TENANT-0001',
+    status: 'SUCCESS',
+    internalId: 'CUS-1',
+    externalId: 'ACCT-0001',
+    message: 'Success. Rillet customer up to date.',
+    syncSourceId: 'SRC-1',
+  });
+  const failed = await respondTo({ decision: { action: 'fail', error: 'MAPPING_INCOMPLETE: x' }, invoice: true });
+  assert.deepEqual(failed.response, { id: '', tranId: 'ACCT-0001', accountSynced: false, error: 'MAPPING_INCOMPLETE: x', ignoreCallback: true });
+  assert.deepEqual(failed.callback, {
+    customerExternalId: 'TENANT-0001',
+    status: 'FAILURE',
+    externalId: 'ACCT-0001',
+    message: 'MAPPING_INCOMPLETE: x',
+    syncSourceId: 'SRC-1',
+  });
+});
