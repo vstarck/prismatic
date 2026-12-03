@@ -165,6 +165,17 @@ the Billy connection's HMAC signing on service-eu3-billy: `GET /prismatic/entiti
 required to access this resource." So not (yet) a `/prismatic/` endpoint there; path and credentials asked. Second probe:
 `/prismatic/entities` and `/prismatic/entity` are 404 signed and unsigned (the path, not the auth).
 
+**`GET /entities` works (2026-12-03):** on the tenant's own host (`https://service-eu3-billy.dealhub.io/entities` for
+DEV tenant 1526; `api.app.subskribe.com` answers 401 to an EU tenant's key) with header `X-API-Key: <key>`. The key is a
+Subskribe API key (JWT, claims `iss` Subskribe, `tid` = tenant, no `exp`), issued per tenant by DealHub, not the Billy
+connection's HMAC. Answer: a JSON array of entities `{ entityId, displayId, name, prorationScheme, prorationMode,
+invoiceConfigId, invoiceConfig, creditMemoConfig, timezone, functionalCurrency, wireInstruction, companyContact (personal
+data: name, email, address), accountReceivableContact, erpId, taxId }`. DEV has 3: `ENT-TE657BZ` (DHUS, USD), `ENT-34XEK8K`
+(DHUK, GBP), `ENT-WNKGYB2` (ENT-1, USD). **`erpId` holds the Rillet subsidiary id** where set: DHUS → the Rillet US
+subsidiary (`01a10f22-87ae-…`, as our mapping), DHUK → `01a10f22-b7f6-…`; ENT-1 `null`. The invoice event's `entity` has
+no `erpId` (real DEV payloads, 2026-11-18/25: `entityId, displayId, name, prorationScheme, prorationMode,
+invoiceConfigId, functionalCurrency`).
+
 **`GET /prismatic/schema` (probed 2026-12-02):** unsigned works (only `tenantId`); it returns DealHub's JSON Schema of an
 object (`com.subskribe.billy.prismatic.model.*`, e.g. `Account` with `id`, `name`, `legalName`, `currency`, `erpId`,
 `externalId`, `entityIds`, `address`, `customFields`, …). Accepted `object` values: `ACCOUNT`, `INVOICE`,
