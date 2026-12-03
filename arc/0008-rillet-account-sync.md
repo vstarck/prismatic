@@ -109,3 +109,6 @@ contacts beyond the billing contact already mapped by Build Customer.
   FAILURE on the account. Renamed ours to **"Rillet Account Sync"** (steps "Rillet Account Sync Trigger", "Invoke Rillet
   Account Sync") with a `renameAttributes` block so the import keeps the flow and its webhook URL; "Account Sync" is
   left free for the DealHub → Rillet direction (Phase 2). Suite 386 pass, `validate-yaml` valid. Not imported yet.
+- 2026-12-03: Placeholder flow **"Account Sync"** (maintainer): trigger → "Skip Account" (logs, returns
+  `{ error, ignoreCallback: true }`, Xero's skip shape) → "Return Account Response". Same import as the rename. Suite 388
+  pass, `validate-yaml` valid. Not imported yet.

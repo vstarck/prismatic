@@ -261,6 +261,14 @@ const accountSync = flow('Rillet Account Sync', 'Re-reads one Rillet customer an
   respond('Return Sync Response', 'syncAccountName.results'),
 ], FIFO);
 
+// Placeholder for DealHub's Order Executed (ACCOUNT) events, which the router routes to this name (TARGET Q29). Async as
+// the other webhook flows; ends with an "account" step so a callback, if any, is typed as an account.
+const accountSyncPlaceholder = flow('Account Sync', 'Placeholder: DealHub\'s router sends Order Executed (account) events to this flow. DealHub → Rillet account sync is not built yet: the event is skipped, with no callback.', false, [
+  webhookTrigger('Account Sync Trigger'),
+  code('Skip Account', 'account-sync-placeholder.cjs'),
+  respond('Return Account Response', 'skipAccount.results'),
+]);
+
 // A wizard table (jsonForm) whose form a code step builds when the wizard shows the page (shape as Subskribe's "Subsidiary
 // Field Mapping"). Its inputs are org-only and hidden; `contextValue` from a config var as NetSuite's "Address Mapping".
 const HIDDEN = { orgOnly: true, visibleToCustomerDeployer: false, visibleToOrgDeployer: false };
@@ -363,7 +371,7 @@ export function integration() {
     description: 'DealHub (Subskribe) → Rillet: posted invoices and their customers. MVP: happy paths, fixed mapping.',
     documentation: '',
     endpointType: 'flow_specific',
-    flows: [invoicePosted, createAccount, dealhubCallback, rilletWebhook, updateInvoicePayments, accountSync],
+    flows: [invoicePosted, createAccount, dealhubCallback, rilletWebhook, updateInvoicePayments, accountSync, accountSyncPlaceholder],
     labels: ['revhub'], // DealHub's label on its integrations (Xero has it too)
     name: 'Rillet',
     // Keeps the flow (id, webhook URL, FIFO queue) on import instead of deleting and recreating it.

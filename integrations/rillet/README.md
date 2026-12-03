@@ -184,6 +184,19 @@ read and update an account: the run logs the update it would send.
 | 5.Else.1 | Return Skipped | stop-execution | `jsonBody` = ref `checkCustomer.results` |
 | 6 | Sync Account Name | code | `steps/sync-account-name.cjs` (stub): logs `DealHub account <id>: would set name to "<name>" (no DealHub endpoint yet)`, returns `{ id, tranId, sent: false, reason }` |
 | 7 | Return Sync Response | stop-execution | `jsonBody` = ref `syncAccountName.results` |
+## Flow "Account Sync" (placeholder)
+
+DealHub's router hard-codes `Order Executed` (an `ACCOUNT` event) → the flow named "Account Sync" (TARGET Q29). DealHub
+→ Rillet account sync isn't built yet, so this flow skips the event. Webhook trigger, asynchronous. Returns
+`{ error, ignoreCallback: true }`: the DEV router sends no callback (as Xero's skips); a router without `ignoreCallback`
+would record a FAILURE "not built yet" rather than a SUCCESS with no ERP id.
+
+| # | Step name | Component → action | Inputs |
+|---|---|---|---|
+| 1 | Account Sync Trigger | webhook-triggers → Universal Webhook | defaults |
+| 2 | Skip Account | code | `steps/account-sync-placeholder.cjs`: logs `Account Sync: not built yet, <entity> <entityId> skipped` (no account data) |
+| 3 | Return Account Response | stop-execution | `jsonBody` = ref `skipAccount.results` |
+
 ## Mocked runs (designer test config)
 
 Test config: Rillet sandbox connection, Entity Subsidiary Mapping `ENT-WNKGYB2` → `01a10f22-87ae-77a6-b339-e91fe501ab05` (US), `Rillet Product Id`

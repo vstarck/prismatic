@@ -2199,6 +2199,67 @@ flows:
             type: value
             value: "200"
         name: Return Sync Response
+  - description: "Placeholder: DealHub's router sends Order Executed (account) events to this flow. DealHub → Rillet account sync is not built yet: the event is skipped, with no callback."
+    endpointSecurityType: customer_optional
+    isAgentFlow: false
+    isSynchronous: false
+    name: Account Sync
+    steps:
+      - action:
+          component: *a5
+          key: webhook
+        description: ""
+        inputs:
+          body:
+            type: value
+            value: ""
+          contentType:
+            type: value
+            value: ""
+          headers:
+            type: complex
+            value: []
+          statusCode:
+            type: value
+            value: ""
+        isTrigger: true
+        name: Account Sync Trigger
+      - action:
+          component: *a1
+          key: runCode
+        description: ""
+        inputs:
+          code:
+            type: value
+            value: |
+              // Placeholder: DealHub's router hard-codes Order Executed (ACCOUNT) → a flow named "Account Sync". DealHub → Rillet
+              // account sync isn't built yet (TARGET Q29), so skip: `ignoreCallback` stops the router's callback, as Xero's skips.
+              module.exports = async ({ logger }, stepResults) => {
+                const data = stepResults.accountSyncTrigger.results.body.data;
+                const event = data && typeof data === "object" && data.entityId ? `${data.entity} ${data.entityId}` : "event";
+                logger.info(`Account Sync: not built yet, ${event} skipped`);
+
+                return { data: { error: "Account Sync (DealHub → Rillet) is not built yet", ignoreCallback: true } };
+              };
+        name: Skip Account
+      - action:
+          component: *a4
+          key: stopExecution
+        description: ""
+        inputs:
+          contentType:
+            type: value
+            value: application/json
+          headers:
+            type: complex
+            value: []
+          jsonBody:
+            type: reference
+            value: skipAccount.results
+          statusCode:
+            type: value
+            value: "200"
+        name: Return Account Response
 labels:
   - revhub
 name: Rillet

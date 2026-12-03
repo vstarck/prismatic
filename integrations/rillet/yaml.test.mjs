@@ -50,6 +50,7 @@ const CODES = [
   ['Rillet Account Sync', 'Get Input', 'get-customer-input.cjs'],
   ['Rillet Account Sync', 'Check Customer', 'check-customer.cjs'],
   ['Rillet Account Sync', 'Sync Account Name', 'sync-account-name.cjs'],
+  ['Account Sync', 'Skip Account', 'account-sync-placeholder.cjs'],
 ];
 
 // Maintainer, 2026-11-23: a DealHub developer will maintain these blocks, so they ship as written, comments included
@@ -244,6 +245,7 @@ test('flows match the router contract', () => {
     ['Rillet Webhook', false, 'customer_optional'],
     ['Update Invoice Payments', false, 'customer_optional'],
     ['Rillet Account Sync', false, 'customer_optional'],
+    ['Account Sync', false, 'customer_optional'],
   ]);
   assert.equal(doc.endpointType, 'flow_specific');
 });
@@ -253,9 +255,9 @@ test('the integration carries the revhub label', () => {
   assert.deepEqual(doc.labels, ['revhub']);
 });
 
-// Arc 0007 Phase 1 (design 2026-11-23): the router posts unknown events to an instance's first flow, so the new flows
-// come after the existing ones.
-test('flow order: the existing three first, then Rillet Webhook, Update Invoice Payments, Rillet Account Sync', () => {
+// Arc 0007 Phase 1 (design 2026-11-23): new flows come after the existing ones. The router's "first flow" for unknown
+// events is the API's order, not this one (Account Sync came first on DEV, 2026-12-03).
+test('flow order: the existing three first, then Rillet Webhook, Update Invoice Payments, Rillet Account Sync, Account Sync', () => {
   assert.deepEqual(doc.flows.map((f) => f.name), [
     'Invoice Posted',
     'Create Account Rillet',
@@ -263,6 +265,7 @@ test('flow order: the existing three first, then Rillet Webhook, Update Invoice 
     'Rillet Webhook',
     'Update Invoice Payments',
     'Rillet Account Sync',
+    'Account Sync',
   ]);
 });
 
@@ -432,8 +435,10 @@ test('DealHub API Key: an empty org-only string, hidden from the customer, on th
 });
 
 // DealHub's live router maps the Order Executed event to a flow named "Account Sync" (2026-12-03, TARGET Q29): that name
-// is DealHub's, for DealHub -> ERP account events. Ours (Rillet -> DealHub) was renamed in place, keeping its webhook URL.
-test('no flow is named "Account Sync"; the rename keeps the old flow on import', () => {
-  assert.ok(!doc.flows.some((f) => f.name === 'Account Sync'));
+// is DealHub's, for DealHub -> ERP account events. Ours (Rillet -> DealHub) was renamed in place, keeping the flow.
+test('Account Sync is a placeholder for Order Executed; the old flow is renamed in place', () => {
+  assert.deepEqual(flow('Account Sync').map((s) => s.name), ['Account Sync Trigger', 'Skip Account', 'Return Account Response']);
+  assert.equal(find('Account Sync', 'Return Account Response').inputs.jsonBody.value, 'skipAccount.results');
+  assert.equal(doc.flows.find((f) => f.name === 'Account Sync').isSynchronous, false);
   assert.deepEqual(doc.renameAttributes, { flows: [{ newName: 'Rillet Account Sync', oldName: 'Account Sync' }] });
 });
