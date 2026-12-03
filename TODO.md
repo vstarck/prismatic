@@ -6,7 +6,6 @@ One list across all arcs: what's open, who it waits on, and where the details li
 Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision or a UI action) · **@DealHub** (client).
 
 ## Now
-- [ ] Merge `feat/rillet-mvp` into main (local), delete the plan workspace `.superpowers/sdd/2026-11-17-rillet-mvp/` · 0005 · @maintainer
 - [x] ~~Re-import `rillet.yml` (rillet v7)~~ published as integration v4 · 0005
 - [ ] Export "Rillet" after the line-loop import (to commit), then publish it as integration v5 · 0005 · @maintainer
 - [ ] Update the customer instance to integration v5 (line loop; supersedes v4; instance-level version update, no marketplace, same config vars), then post one invoice end to end · 0005 · @DealHub
@@ -44,6 +43,7 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 - [ ] `rillet` Find Customer / Create Customer return the whole Rillet customer, but the flows read only `id` (personal data only where used, 2026-12-02): return less, or a slimmer action · 0005 · @us
 
 ## Done
+- [x] 2026-12-03: Old plan workspaces deleted (`.superpowers/sdd/` rillet-mvp, list-invoice-payments, payments-webhook) and the merged branch `feat/rillet-list-invoice-payments`; `feat/rillet-mvp` was already merged and gone · 0005
 - [x] 2026-12-01: Create Customer Idempotency Key: rillet v17 and integration v14 published (sandbox: honoured sequentially and concurrently; another body → 409; failed creates not stored) · 0005
 - [x] 2026-12-01: Readability cleanup released: integration v13 (verified end to end on INV-000005), `rillet` v16 · 0005/0007
 - [x] 2026-12-01: `rillet` v15 (Create Invoice Payment Idempotency Key) published to DEV, live write test passed, test payments deleted · 0007
