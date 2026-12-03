@@ -180,6 +180,25 @@ the Billy connection's HMAC signing on service-eu3-billy: `GET /prismatic/entiti
 required to access this resource." So not (yet) a `/prismatic/` endpoint there; path and credentials asked. Second probe:
 `/prismatic/entities` and `/prismatic/entity` are 404 signed and unsigned (the path, not the auth).
 
+**NetSuite "Account Sync" (DealHub's own, read 2026-12-03):** DealHub's repo, branch `DEV-52862` (`df8e1b7`,
+vbodak, 2026-11-30; also `DEV-51775` `a027bac`), `integrations/netsuite/net-suite-export.yml` flow #9; **not merged**
+into `DealHub`/`master`. Synchronous, 38 steps. What it does:
+- Envelope: `body.data.dataPayload` = `{ account, accountSyncData, billingAddress, shippingAddress, entity | entities }`,
+  plus `CustomerExternalId`, `EventType` (default "Account Sync"), `SyncSourceId`, `Id` (account id),
+  `calledFromInvoicePosted`, `syncReseller`; `account.updatedOn` → `objectUpdatedOn`.
+- Find: `accountSyncData.erpInternalId` first, else the configured validation field (SuiteQL).
+- Decide: **create** (not found); **update** only the mapped fields that changed (and the address-book lines);
+  **frozen** → FAILURE when the account is a reseller (unless `syncReseller`) or the customer's **subsidiary or currency**
+  differs ("Frozen field changed: subsidiary"); **fail** when the ERP id is given but the customer is gone ("NetSuite
+  customer <id> was not found."). `entity.erpId` = the NetSuite subsidiary id; extra entities → extra subsidiaries.
+- Answer to the router (200): success `{ id, tranId, syncSourceId, objectUpdatedOn, flowSyncMessage }` with
+  `flowSyncMessage` "Success. NetSuite created the customer." or "Success. NetSuite updated these fields: <list>."
+  (the PRD's wording); failure `{ error, status: "FAILURE", syncSourceId }`. Called from Invoice Posted
+  (`calledFromInvoicePosted`), it sends the ACCOUNT callback itself and returns `ignoreCallback: true`.
+- Its description says "Order Executed is not handled here", yet the live router maps `Order Executed` to "Account
+  Sync": the branch may predate the router change, or the text is stale. New fields `syncSourceId`, `objectUpdatedOn`,
+  `flowSyncMessage` suggest a newer router contract (PRD Story 5 sync table) than our flows answer.
+
 **`GET /entities` works (2026-12-03):** on the tenant's own host (`https://service-eu3-billy.dealhub.io/entities` for
 DEV tenant 1526; `api.app.subskribe.com` answers 401 to an EU tenant's key) with header `X-API-Key: <key>`. The key is a
 Subskribe API key (JWT, claims `iss` Subskribe, `tid` = tenant, no `exp`; never expires, confirmed by DealHub's developer 2026-12-03), issued per tenant by DealHub, not the Billy
