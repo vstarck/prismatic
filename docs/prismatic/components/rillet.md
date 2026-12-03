@@ -274,3 +274,6 @@
 ## Notes
 
 _Hand-written. Add behavior, gotchas and decisions here, with sources._
+- **Update Customer Fields from a reference (observed, DEV designer, integration "Rillet" v23 draft, 2026-12-03):** `fields`
+  = ref `decideAccountSync.results.fields` (an object, not JSON text) is accepted: `{ name, name_on_invoice }` renamed
+  sandbox customer `01a23d9e-…` (`dealhub:ACCT-23`) and kept its billing address, email and reference (GET afterwards).
