@@ -377,6 +377,7 @@ test('DealHub Bank Account Id: empty string config var on the Configuration page
     'Rillet Product Id',
     'DealHub Bank Account Id',
     'External Reference Type',
+    'DealHub API Key',
     'Payment Sync',
   ]);
 });
@@ -404,16 +405,28 @@ test('Rillet Connection lists every rilletApiKey input, Webhook Token included, 
 
 // PRD Story 1: "Mapping tables the admin fills. DealHub entity → Rillet subsidiary", no default. The form comes from the
 // rillet component's data source (shape as "NetSuite old"'s component-backed jsonForm); on its own page after the connection.
-test('Entity Subsidiary Mapping: a jsonForm from the rillet data source, on the Subsidiaries page; no default', () => {
+// Demo/dev (design 2026-12-03): the form is the integration's own code again ("Rillet should only know about Rillet"),
+// fed the Rillet Connection and the hidden DealHub API Key.
+test('Entity Subsidiary Mapping: a jsonForm from code, with the Rillet Connection and the DealHub API Key; no default', () => {
   const cv = doc.requiredConfigVars.find((v) => v.key === 'Entity Subsidiary Mapping');
   const hidden = { orgOnly: true, visibleToCustomerDeployer: false, visibleToOrgDeployer: false };
   assert.deepEqual([cv.dataType, cv.defaultValue, cv.orgOnly], ['jsonForm', '', false]);
-  assert.deepEqual(cv.dataSource, { component: { isPublic: false, key: 'rillet', version: 20 }, key: 'subsidiaryMapping' });
+  assert.deepEqual(cv.dataSource, { component: { isPublic: true, key: 'code', version: 11 }, key: 'runCodeJsonForm' });
   assert.deepEqual(cv.inputs, {
+    code: { meta: hidden, type: 'value', value: stepFile('subsidiary-form.cjs') },
     connection: { meta: hidden, type: 'configVar', value: 'Rillet Connection' },
-    contextValue: { meta: hidden, type: 'value', value: '' },
+    contextValue: { meta: hidden, type: 'configVar', value: 'DealHub API Key' },
   });
-  assert.equal(doc.requiredConfigVars.some((v) => v.key === 'Rillet Subsidiary Id'), false);
+  assert.equal(doc.requiredConfigVars.some((v) => v.dataSource?.key === 'subsidiaryMapping'), false);
   assert.deepEqual(doc.configPages.map((p) => p.name), ['Configuration', 'Subsidiaries']);
   assert.deepEqual(doc.configPages[1].elements, [{ type: 'configVar', value: 'Entity Subsidiary Mapping' }]);
+});
+
+test('DealHub API Key: an empty org-only string, hidden from the customer, on the Configuration page (demo/dev)', () => {
+  const key = doc.requiredConfigVars.find((v) => v.key === 'DealHub API Key');
+  assert.deepEqual([key.dataType, key.defaultValue, key.orgOnly], ['string', '', true]);
+  assert.deepEqual(key.meta, { visibleToCustomerDeployer: false, visibleToOrgDeployer: true });
+  assert.match(key.description, /demo/i);
+  const page = doc.configPages[0].elements.map((e) => e.value);
+  assert.equal(page.indexOf('DealHub API Key'), page.indexOf('External Reference Type') + 1);
 });

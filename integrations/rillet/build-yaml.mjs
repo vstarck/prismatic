@@ -260,16 +260,17 @@ const accountSync = flow('Account Sync', 'Re-reads one Rillet customer and, when
   respond('Return Sync Response', 'syncAccountName.results'),
 ], FIFO);
 
-// A wizard table (jsonForm) whose form the rillet component's data source builds when the wizard shows the page; shape as
-// "NetSuite old"'s component-backed jsonForm. Its inputs are org-only and hidden.
+// A wizard table (jsonForm) whose form a code step builds when the wizard shows the page (shape as Subskribe's "Subsidiary
+// Field Mapping"). Its inputs are org-only and hidden; `contextValue` from a config var as NetSuite's "Address Mapping".
 const HIDDEN = { orgOnly: true, visibleToCustomerDeployer: false, visibleToOrgDeployer: false };
-const rilletForm = (key, dataSourceKey) => ({
-  dataSource: { component: C.rillet, key: dataSourceKey },
+const jsonForm = (key, file, connectionVar, contextVar) => ({
+  dataSource: { component: C.code, key: 'runCodeJsonForm' },
   dataType: 'jsonForm',
   defaultValue: '',
   inputs: {
-    connection: { meta: HIDDEN, ...cv('Rillet Connection') },
-    contextValue: { meta: HIDDEN, ...value('') },
+    code: { meta: HIDDEN, ...value(readFileSync(new URL(`./steps/${file}`, import.meta.url), 'utf8')) },
+    connection: { meta: HIDDEN, ...cv(connectionVar) },
+    contextValue: { meta: HIDDEN, ...cv(contextVar) },
   },
   key,
   orgOnly: false,
@@ -309,6 +310,15 @@ const requiredConfigVars = [
     meta: { visibleToCustomerDeployer: false, visibleToOrgDeployer: true },
     orgOnly: true,
   },
+  // Demo/dev only (design 2026-12-03): lists the tenant's DealHub entities in the Subsidiaries form.
+  {
+    dataType: 'string',
+    defaultValue: '',
+    description: "Demo/dev only: the tenant's DealHub API key (X-API-Key). Set: the Subsidiaries page lists the DealHub entities. Empty: entities are typed.",
+    key: 'DealHub API Key',
+    meta: { visibleToCustomerDeployer: false, visibleToOrgDeployer: true },
+    orgOnly: true,
+  },
   // Instance lever (2026-11-27): switches a payment direction off for testing or support; the default gates nothing.
   {
     dataType: 'picklist',
@@ -326,7 +336,7 @@ const requiredConfigVars = [
     useScopedConfigVar: BILLY_SCOPED_VAR,
   },
   // PRD Story 1: DealHub entity → Rillet subsidiary, filled by the admin, no default (design 2026-12-02).
-  rilletForm('Entity Subsidiary Mapping', 'subsidiaryMapping'),
+  jsonForm('Entity Subsidiary Mapping', 'subsidiary-form.cjs', 'Rillet Connection', 'DealHub API Key'),
 ];
 
 export function integration() {
@@ -334,7 +344,7 @@ export function integration() {
     category: 'Accounting & Finance',
     configPages: [
       {
-        elements: ['Rillet Connection', 'Rillet Product Id', 'DealHub Bank Account Id', 'External Reference Type', 'Payment Sync'].map((v) => ({ type: 'configVar', value: v })),
+        elements: ['Rillet Connection', 'Rillet Product Id', 'DealHub Bank Account Id', 'External Reference Type', 'DealHub API Key', 'Payment Sync'].map((v) => ({ type: 'configVar', value: v })),
         name: 'Configuration',
         tagline: '',
         userLevelConfigured: false,

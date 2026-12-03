@@ -26,6 +26,7 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 - [ ] Payments, wished DealHub API (2026-11-30): an invoice balance endpoint (or the new balance in `syncPayment`'s answer), typed `syncPayment` errors (`AMOUNT_MISMATCH` instead of 400 `amount exceeds remaining balance`), `status` and balance in `getPaymentsByInvoiceInternalId`, the payment direction, a way to raise `PAYMENT_REMOVED_IN_ERP` in DealHub, a "Payment Void" event (Story 11), and List Bank Accounts (on DealHub's roadmap, 2026-11-30; asked as a `dealhub-billy` action) · 0007 · @DealHub
 
 ## Not yet verified (Rillet MVP)
+- [ ] v21 (entity dropdown, demo): the Subsidiaries page with DealHub API Key empty (typed) and set (3 entities; saved `ENT-WNKGYB2` row still selected); confirms a string config var reaches the form as `contextValue` · 0005 · @maintainer
 - [ ] v20 (account failures, 2026-12-02): instance update (maintainer); designer mocked run 1 (trimmed results, failed account callback logged at error level, the Ignore `error` shape) and run 5 (Dealhub Callback run fails); account failure end to end (External Reference Type set to an unknown slug on the instance, a new DealHub account's invoice → account FAILURE, invoice CUSTOMER_NOT_FOUND_IN_ERP; restore, resync → SUCCESS; needs approval) · 0005 · @maintainer
 - [ ] A bad invoice line through the real router: DealHub shows FAILURE (designer run 6 ends at "Return Line Error"; the router reads the last-ended step) · 0005
 - [ ] A failure end to end (e.g. wrong Product Id): what DealHub shows · 0005
