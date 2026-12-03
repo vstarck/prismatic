@@ -73,10 +73,10 @@ flows:
               Never change the idempotencyKey format: a re-sent
 
               // invoice held for approval must get the same key (Create Invoice
-              turns it into a UUID v8).
+              turns it into a UUID v8). accountFlowInput is the body
 
-              // accountFlowInput is the body for Invoke Flow → "Create Account
-              Rillet" (the shape Xero sends its account flow).
+              // for Invoke Flow → "Create Account Rillet". Only the fields
+              later steps read: personal data only where it is used.
 
               module.exports = async ({ logger, configVars }, stepResults) => {
                 const data = stepResults.invoicePostedTrigger.results.body.data;
@@ -103,15 +103,14 @@ flows:
                     accountId: account.id,
                     customerErpId: accountErpId(dataPayload.accountSyncData),
                     customerExternalId: data.customerExternalId || null,
-                    invoice,
+                    invoice: pick(invoice, ["invoiceNumber", "invoiceDate", "dueDate", "currency", "total", "invoiceItems"]),
                     entity: dataPayload.entity ? pick(dataPayload.entity, ["entityId", "displayId", "name"]) : null,
                     charges,
                     accountFlowInput: {
                       id: account.id,
                       encodedId: account.id,
-                      account,
-                      billingContact: invoice.billingContact || null,
-                      shippingContact: invoice.shippingContact || null,
+                      account: pick(account, ["id", "name"]),
+                      billingContact: invoice.billingContact ? pick(invoice.billingContact, ["email", "address"]) : null,
                       customerExternalId: data.customerExternalId || null,
                     },
                   },
@@ -399,11 +398,11 @@ flows:
               // PRD Story 2: by the ERP id DealHub holds first (gone from
               Rillet → CUSTOMER_NOT_FOUND_IN_ERP, no new customer); else
 
-              // by our reference (found → DealHub gets the ACCOUNT callback
-              with the ids), else the one Sync Account created.
+              // by our reference, else the one Sync Account created. The
+              ACCOUNT callback goes out when found by reference (the ids)
 
-              // found: false feeds "Return Customer Error" (the router reads
-              `error` as FAILURE).
+              // or gone from Rillet (FAILURE). found: false feeds "Return
+              Customer Error" (the router reads `error` as FAILURE).
 
               module.exports = async ({ logger, configVars }, stepResults) => {
                 const { invoice, customerErpId, accountId, customerExternalId } = stepResults.getInvoicePayload.results;
@@ -413,7 +412,14 @@ flows:
                 if (customerErpId) {
                   const linked = stepResults.getCustomer.results;
                   if (!linked?.found) {
-                    return notFound(`CUSTOMER_NOT_FOUND_IN_ERP: invoice ${number}: Rillet no longer has the account's customer ${customerErpId}.`);
+                    const error = `CUSTOMER_NOT_FOUND_IN_ERP: invoice ${number}: Rillet no longer has the account's customer ${customerErpId}.`;
+                    const callback = {
+                      customerExternalId,
+                      status: "FAILURE",
+                      externalId: accountId,
+                      message: `CUSTOMER_NOT_FOUND_IN_ERP: Rillet no longer has customer ${customerErpId}. Resync the account first.`,
+                    };
+                    return { data: { found: false, response: { error }, sendAccountCallback: true, callback } };
                   }
                   return { data: { found: true, customerId: linked.customer.id, sendAccountCallback: false } };
                 }
@@ -437,6 +443,104 @@ flows:
                 return notFound(`CUSTOMER_NOT_FOUND_IN_ERP: no Rillet customer for invoice ${number}.${reason}`);
               };
         name: Get Customer Id
+      - action:
+          component:
+            isPublic: true
+            key: branch
+            version: 7
+          key: branchOnExpression
+        branches:
+          - name: 'Yes'
+            steps:
+              - action:
+                  component:
+                    isPublic: false
+                    key: dealhub-billy
+                    version: 5
+                  key: dealhubCallback
+                description: ''
+                errorConfig:
+                  delaySeconds: null
+                  errorHandlerType: ignore
+                  ignoreFinalError: null
+                  maxAttempts: null
+                  usesExponentialBackoff: null
+                inputs:
+                  connectionInput:
+                    type: configVar
+                    value: Dealhub Billy Connection
+                  customerExternalId:
+                    type: reference
+                    value: getInvoicePayload.results.customerExternalId
+                  debugInput:
+                    type: value
+                    value: 'false'
+                  entity:
+                    type: value
+                    value: ACCOUNT
+                  entityData:
+                    type: reference
+                    value: getCustomerId.results.callback
+                  entityId:
+                    type: reference
+                    value: getInvoicePayload.results.accountId
+                name: Send Account Callback
+              - action:
+                  component:
+                    isPublic: true
+                    key: code
+                    version: 11
+                  key: runCode
+                description: ''
+                inputs:
+                  code:
+                    type: value
+                    value: >
+                      // Two callers: Create Account Rillet and Invoice Posted,
+                      after "Send Account Callback". That step ignores errors (a
+
+                      // DealHub hiccup must not fail the account or the
+                      invoice), so a failed callback is logged here at error
+                      level, where a
+
+                      // "Log Level" alert monitor can catch it. No payload in
+                      the log.
+
+                      module.exports = async ({ logger, configVars },
+                      stepResults) => {
+                        const error = stepResults.sendAccountCallback.results?.error;
+                        if (!error) return { data: { sent: true } };
+
+                        const { accountId } = (stepResults.getAccountInput || stepResults.getInvoicePayload).results;
+                        logger.error(`DealHub ACCOUNT callback failed for account ${accountId}: ${errorText(error)}`);
+                        return { data: { sent: false } };
+                      };
+
+
+                      // A step that ignores errors carries a string or an error
+                      object. Only its message: the object may hold the request.
+
+                      function errorText(error) {
+                        if (typeof error === "string") return error;
+                        return error?.message || "unknown error";
+                      }
+                name: Check Account Callback
+          - name: Else
+            steps: []
+        description: ''
+        inputs:
+          conditions:
+            type: complex
+            value:
+              - name: 'Yes'
+                type: complex
+                value:
+                  - and
+                  - - isTrue
+                    - name: ''
+                      type: reference
+                      value: getCustomerId.results.sendAccountCallback
+        name: Has Account Callback
       - action:
           component:
             isPublic: true
@@ -483,64 +587,6 @@ flows:
                       type: reference
                       value: getCustomerId.results.found
         name: Has Customer
-      - action:
-          component:
-            isPublic: true
-            key: branch
-            version: 7
-          key: branchOnExpression
-        branches:
-          - name: 'Yes'
-            steps:
-              - action:
-                  component:
-                    isPublic: false
-                    key: dealhub-billy
-                    version: 5
-                  key: dealhubCallback
-                description: ''
-                errorConfig:
-                  delaySeconds: null
-                  errorHandlerType: ignore
-                  ignoreFinalError: null
-                  maxAttempts: null
-                  usesExponentialBackoff: null
-                inputs:
-                  connectionInput:
-                    type: configVar
-                    value: Dealhub Billy Connection
-                  customerExternalId:
-                    type: reference
-                    value: getInvoicePayload.results.customerExternalId
-                  debugInput:
-                    type: value
-                    value: 'false'
-                  entity:
-                    type: value
-                    value: ACCOUNT
-                  entityData:
-                    type: reference
-                    value: getCustomerId.results.callback
-                  entityId:
-                    type: reference
-                    value: getInvoicePayload.results.accountId
-                name: Send Account Callback
-          - name: Else
-            steps: []
-        description: ''
-        inputs:
-          conditions:
-            type: complex
-            value:
-              - name: 'Yes'
-                type: complex
-                value:
-                  - and
-                  - - isTrue
-                    - name: ''
-                      type: reference
-                      value: getCustomerId.results.sendAccountCallback
-        name: Account Ids Missing
       - action:
           component:
             isPublic: false
@@ -1140,13 +1186,13 @@ flows:
             type: value
             value: >
               // Two callers: Invoice Posted through Invoke Flow ({ id,
-              encodedId, account, billingContact, shippingContact,
+              encodedId, account, billingContact, customerExternalId }), or
 
-              // customerExternalId }), or a direct call in NetSuite Subskribe's
-              account-flow shape (the same keys without id).
+              // a direct call in NetSuite Subskribe's account-flow shape (also
+              shippingContact, no id). Only the contact fields Build
 
-              // idempotencyKey: two runs creating the same account at once get
-              one Rillet customer.
+              // Customer reads are kept. idempotencyKey: two runs creating the
+              same account at once get one Rillet customer.
 
               module.exports = async ({ logger, configVars }, stepResults) => {
                 const data = stepResults.createAccountRilletTrigger.results.body.data;
@@ -1161,11 +1207,18 @@ flows:
                     idempotencyKey: `dealhub:account:${account.id}`,
                     name: String(account.name || "").trim(),
                     customerExternalId: data.customerExternalId || null,
-                    billingContact: data.billingContact || null,
-                    shippingContact: data.shippingContact || null,
+                    billingContact: billingContactOf(data.billingContact),
                   },
                 };
               };
+
+
+              // The customer's email and billing address; the contact's name,
+              phone and title are not used.
+
+              function billingContactOf(contact) {
+                return contact ? { email: contact.email ?? null, address: contact.address ?? null } : null;
+              }
 
 
               // Throws with `message` when `condition` is falsy. The message
@@ -1182,6 +1235,12 @@ flows:
             version: 20
           key: findCustomerByExternalReference
         description: ''
+        errorConfig:
+          delaySeconds: null
+          errorHandlerType: ignore
+          ignoreFinalError: null
+          maxAttempts: null
+          usesExponentialBackoff: null
         inputs:
           connection:
             type: configVar
@@ -1207,110 +1266,145 @@ flows:
               - action:
                   component:
                     isPublic: true
-                    key: code
-                    version: 11
-                  key: runCode
+                    key: branch
+                    version: 7
+                  key: branchOnExpression
+                branches:
+                  - name: 'Yes'
+                    steps: []
+                  - name: Else
+                    steps:
+                      - action:
+                          component:
+                            isPublic: true
+                            key: code
+                            version: 11
+                          key: runCode
+                        description: ''
+                        inputs:
+                          code:
+                            type: value
+                            value: >
+                              // Fixed mapping (MVP): name, the DealHub account
+                              id as external reference, the billing address and
+                              email.
+
+                              // Rillet's own invoice and reminder emails are
+                              switched off: DealHub owns invoicing.
+
+                              module.exports = async ({ logger, configVars },
+                              stepResults) => {
+                                const input = stepResults.getAccountInput.results;
+                                assert(input.name, `MAPPING_INCOMPLETE: account ${input.accountId} has no name. Rillet requires one.`);
+
+                                const referenceType = configVar(configVars, "External Reference Type");
+
+                                const body = {
+                                  name: input.name,
+                                  external_references: [{ type: referenceType, id: input.accountId }],
+                                  send_invoices_automatically: false,
+                                  send_payment_reminders: false,
+                                };
+
+                                const billing = toAddress(input.billingContact, "billing", logger);
+                                if (billing) body.billing_addresses = [billing];
+
+                                const email = clean(input.billingContact?.email);
+                                if (email) body.emails = [{ email, type: "MAIN_SENDER" }];
+
+                                return { data: body };
+                              };
+
+
+                              // Subskribe contact address → Rillet Address.
+                              Rillet requires line1, city, zip_code and a
+                              two-letter country
+
+                              // (US: also a state). An incomplete address is
+                              left out (logged), rather than failing the
+                              customer.
+
+                              function toAddress(contact, label, logger) {
+                                const a = contact?.address;
+                                if (!a) return null;
+                                const address = {
+                                  line1: clean(a.streetAddressLine1),
+                                  line2: clean(a.streetAddressLine2),
+                                  city: clean(a.city),
+                                  state: clean(a.state),
+                                  zip_code: clean(a.zipcode),
+                                  country: clean(a.country).toUpperCase(),
+                                };
+                                const missing = ["line1", "city", "zip_code", "country"].filter((k) => !address[k]);
+                                if (address.country === "US" && !address.state) missing.push("state");
+                                if (address.country && !/^[A-Z]{2}$/.test(address.country)) missing.push("country (2 letters)");
+                                if (missing.length) {
+                                  logger.warn(`The ${label} address is incomplete (${missing.join(", ")}); it is not sent.`);
+                                  return null;
+                                }
+                                for (const k of Object.keys(address)) if (!address[k]) delete address[k];
+                                return address;
+                              }
+
+
+                              function configVar(configVars, name) {
+                                const value = String(configVars[name] || "").trim();
+                                assert(value, `MAPPING_INCOMPLETE: config var "${name}" is empty.`);
+                                return value;
+                              }
+
+
+                              function clean(value) {
+                                return String(value || "").trim();
+                              }
+
+
+                              // Throws with `message` when `condition` is
+                              falsy. The message becomes the HTTP 400 body of a
+                              synchronous flow.
+
+                              function assert(condition, message) {
+                                if (!condition) throw new Error(message);
+                              }
+                        name: Build Customer
+                      - action:
+                          component:
+                            isPublic: false
+                            key: rillet
+                            version: 20
+                          key: createCustomer
+                        description: ''
+                        errorConfig:
+                          delaySeconds: null
+                          errorHandlerType: ignore
+                          ignoreFinalError: null
+                          maxAttempts: null
+                          usesExponentialBackoff: null
+                        inputs:
+                          connection:
+                            type: configVar
+                            value: Rillet Connection
+                          customer:
+                            type: reference
+                            value: buildCustomer.results
+                          idempotencyKey:
+                            type: reference
+                            value: getAccountInput.results.idempotencyKey
+                        name: Create Customer
                 description: ''
                 inputs:
-                  code:
-                    type: value
-                    value: >
-                      // Fixed mapping (MVP): name, the DealHub account id as
-                      external reference, the billing address and email.
-
-                      // Rillet's own invoice and reminder emails are switched
-                      off: DealHub owns invoicing.
-
-                      module.exports = async ({ logger, configVars },
-                      stepResults) => {
-                        const input = stepResults.getAccountInput.results;
-                        assert(input.name, `MAPPING_INCOMPLETE: account ${input.accountId} has no name. Rillet requires one.`);
-
-                        const referenceType = configVar(configVars, "External Reference Type");
-
-                        const body = {
-                          name: input.name,
-                          external_references: [{ type: referenceType, id: input.accountId }],
-                          send_invoices_automatically: false,
-                          send_payment_reminders: false,
-                        };
-
-                        const billing = toAddress(input.billingContact, "billing", logger);
-                        if (billing) body.billing_addresses = [billing];
-
-                        const email = clean(input.billingContact?.email);
-                        if (email) body.emails = [{ email, type: "MAIN_SENDER" }];
-
-                        return { data: body };
-                      };
-
-
-                      // Subskribe contact address → Rillet Address. Rillet
-                      requires line1, city, zip_code and a two-letter country
-
-                      // (US: also a state). An incomplete address is left out
-                      (logged), rather than failing the customer.
-
-                      function toAddress(contact, label, logger) {
-                        const a = contact?.address;
-                        if (!a) return null;
-                        const address = {
-                          line1: clean(a.streetAddressLine1),
-                          line2: clean(a.streetAddressLine2),
-                          city: clean(a.city),
-                          state: clean(a.state),
-                          zip_code: clean(a.zipcode),
-                          country: clean(a.country).toUpperCase(),
-                        };
-                        const missing = ["line1", "city", "zip_code", "country"].filter((k) => !address[k]);
-                        if (address.country === "US" && !address.state) missing.push("state");
-                        if (address.country && !/^[A-Z]{2}$/.test(address.country)) missing.push("country (2 letters)");
-                        if (missing.length) {
-                          logger.warn(`The ${label} address is incomplete (${missing.join(", ")}); it is not sent.`);
-                          return null;
-                        }
-                        for (const k of Object.keys(address)) if (!address[k]) delete address[k];
-                        return address;
-                      }
-
-
-                      function configVar(configVars, name) {
-                        const value = String(configVars[name] || "").trim();
-                        assert(value, `MAPPING_INCOMPLETE: config var "${name}" is empty.`);
-                        return value;
-                      }
-
-
-                      function clean(value) {
-                        return String(value || "").trim();
-                      }
-
-
-                      // Throws with `message` when `condition` is falsy. The
-                      message becomes the HTTP 400 body of a synchronous flow.
-
-                      function assert(condition, message) {
-                        if (!condition) throw new Error(message);
-                      }
-                name: Build Customer
-              - action:
-                  component:
-                    isPublic: false
-                    key: rillet
-                    version: 20
-                  key: createCustomer
-                description: ''
-                inputs:
-                  connection:
-                    type: configVar
-                    value: Rillet Connection
-                  customer:
-                    type: reference
-                    value: buildCustomer.results
-                  idempotencyKey:
-                    type: reference
-                    value: getAccountInput.results.idempotencyKey
-                name: Create Customer
+                  conditions:
+                    type: complex
+                    value:
+                      - name: 'Yes'
+                        type: complex
+                        value:
+                          - and
+                          - - isTrue
+                            - name: ''
+                              type: reference
+                              value: findCustomer.results.found
+                name: Customer Exists
         description: ''
         inputs:
           conditions:
@@ -1320,11 +1414,11 @@ flows:
                 type: complex
                 value:
                   - and
-                  - - isTrue
+                  - - exists
                     - name: ''
                       type: reference
-                      value: findCustomer.results.found
-        name: Customer Exists
+                      value: findCustomer.results.error
+        name: Find Failed
       - action:
           component:
             isPublic: true
@@ -1337,21 +1431,30 @@ flows:
             type: value
             value: >
               // Rillet customers have no number, so tranId is the DealHub
-              account id. Without a customer, found: false feeds
+              account id. callback is the ACCOUNT payload for "Send
 
-              // "Return Customer Error"; otherwise callback is the ACCOUNT
-              payload for "Send Account Callback".
+              // Account Callback": SUCCESS with the ids, or FAILURE with the
+              reason (PRD Story 2: errors show on the account). Find
+
+              // Customer and Create Customer ignore errors, so a Rillet failure
+              arrives here as their `error`.
 
               module.exports = async ({ logger, configVars }, stepResults) => {
                 const input = stepResults.getAccountInput.results;
                 const lookup = stepResults.findCustomer.results;
+                const created = stepResults.createCustomer?.results;
+                const failure = (error) => {
+                  logger.warn(`Account ${input.accountId}: ${error}`);
+                  const callback = { customerExternalId: input.customerExternalId, status: "FAILURE", externalId: input.accountId };
+                  return { data: { found: false, response: { error }, callback: { ...callback, message: error } } };
+                };
+
+                const rilletError = lookup?.error || created?.error;
+                if (rilletError) return failure(failureMessage(errorText(rilletError)));
+
                 const wasFound = lookup?.found === true;
-                const customer = wasFound ? lookup.customer : stepResults.createCustomer?.results;
-                const id = customer?.id;
-                if (!id) {
-                  const error = `CUSTOMER_CREATE_FAILED: no Rillet customer for account ${input.accountId}.`;
-                  return { data: { found: false, response: { error } } };
-                }
+                const id = wasFound ? lookup.customer?.id : created?.id;
+                if (!id) return failure(`CUSTOMER_CREATE_FAILED: no Rillet customer for account ${input.accountId}.`);
 
                 const message = wasFound ? "Rillet customer found." : "Rillet customer created.";
                 logger.info(`Account ${input.accountId}: ${message} (${id})`);
@@ -1370,53 +1473,35 @@ flows:
                   },
                 };
               };
+
+
+              // The PRD's typed reason from the component's message (`Rillet
+              <METHOD> <path> failed: HTTP <status>`, or the network
+
+              // error when Rillet did not answer). Rillet's body never reaches
+              the message: it can echo customer data.
+
+              function failureMessage(text) {
+                const status = Number(/failed: HTTP (\d{3})/.exec(text)?.[1]);
+                if (status === 401 || status === 403) {
+                  return "AUTH_FAILED: Rillet rejected the API key. Check the key and the environment in the integration settings.";
+                }
+                if (status === 429 || status >= 500 || (!status && /^Rillet \S+ \S+ failed: /.test(text))) {
+                  return "CUSTOMER_CREATE_FAILED: Rillet did not answer. Resync.";
+                }
+                if (status >= 400) return `VALIDATION_ERROR: Rillet rejected the customer (HTTP ${status}).`;
+                return `CUSTOMER_CREATE_FAILED: ${text}`;
+              }
+
+
+              // A step that ignores errors carries a string or an error object.
+              Only its message: the object may hold the request.
+
+              function errorText(error) {
+                if (typeof error === "string") return error;
+                return error?.message || "unknown error";
+              }
         name: Build Account Response
-      - action:
-          component:
-            isPublic: true
-            key: branch
-            version: 7
-          key: branchOnExpression
-        branches:
-          - name: 'Yes'
-            steps: []
-          - name: Else
-            steps:
-              - action:
-                  component:
-                    isPublic: true
-                    key: stop-execution
-                    version: 5
-                  key: stopExecution
-                description: ''
-                inputs:
-                  contentType:
-                    type: value
-                    value: application/json
-                  headers:
-                    type: complex
-                    value: []
-                  jsonBody:
-                    type: reference
-                    value: buildAccountResponse.results.response
-                  statusCode:
-                    type: value
-                    value: '404'
-                name: Return Customer Error
-        description: ''
-        inputs:
-          conditions:
-            type: complex
-            value:
-              - name: 'Yes'
-                type: complex
-                value:
-                  - and
-                  - - isTrue
-                    - name: ''
-                      type: reference
-                      value: buildAccountResponse.results.found
-        name: Has Customer
       - action:
           component:
             isPublic: false
@@ -1450,6 +1535,89 @@ flows:
             type: reference
             value: getAccountInput.results.accountId
         name: Send Account Callback
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 11
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: >
+              // Two callers: Create Account Rillet and Invoice Posted, after
+              "Send Account Callback". That step ignores errors (a
+
+              // DealHub hiccup must not fail the account or the invoice), so a
+              failed callback is logged here at error level, where a
+
+              // "Log Level" alert monitor can catch it. No payload in the log.
+
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                const error = stepResults.sendAccountCallback.results?.error;
+                if (!error) return { data: { sent: true } };
+
+                const { accountId } = (stepResults.getAccountInput || stepResults.getInvoicePayload).results;
+                logger.error(`DealHub ACCOUNT callback failed for account ${accountId}: ${errorText(error)}`);
+                return { data: { sent: false } };
+              };
+
+
+              // A step that ignores errors carries a string or an error object.
+              Only its message: the object may hold the request.
+
+              function errorText(error) {
+                if (typeof error === "string") return error;
+                return error?.message || "unknown error";
+              }
+        name: Check Account Callback
+      - action:
+          component:
+            isPublic: true
+            key: branch
+            version: 7
+          key: branchOnExpression
+        branches:
+          - name: 'Yes'
+            steps: []
+          - name: Else
+            steps:
+              - action:
+                  component:
+                    isPublic: true
+                    key: stop-execution
+                    version: 5
+                  key: stopExecution
+                description: ''
+                inputs:
+                  contentType:
+                    type: value
+                    value: application/json
+                  headers:
+                    type: complex
+                    value: []
+                  jsonBody:
+                    type: reference
+                    value: buildAccountResponse.results.response
+                  statusCode:
+                    type: value
+                    value: '200'
+                name: Return Customer Error
+        description: ''
+        inputs:
+          conditions:
+            type: complex
+            value:
+              - name: 'Yes'
+                type: complex
+                value:
+                  - and
+                  - - isTrue
+                    - name: ''
+                      type: reference
+                      value: buildAccountResponse.results.found
+        name: Has Customer
       - action:
           component:
             isPublic: true
@@ -1552,12 +1720,6 @@ flows:
             version: 5
           key: dealhubCallback
         description: ''
-        errorConfig:
-          delaySeconds: null
-          errorHandlerType: ignore
-          ignoreFinalError: null
-          maxAttempts: null
-          usesExponentialBackoff: null
         inputs:
           connectionInput:
             type: configVar
