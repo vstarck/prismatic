@@ -122,3 +122,4 @@ contacts beyond the billing contact already mapped by Build Customer.
   the router honoured `ignoreCallback` (no account callback). The order's invoice synced as before (callback SUCCESS).
   Open: a Rillet customer edit → Rillet Account Sync.
 - 2026-12-03: "Account Sync" (DealHub → Rillet) built as NetSuite's Account Sync, small (9 top-level steps, 4 code): one reader for the router and Invoice Posted, find by ERP id or reference, create (409 → re-find and reuse) or update changed fields, NetSuite's answers; Invoice Posted calls it. The router's `Order Executed` remap is temporary (DealHub's developer). Not released yet.
+- 2026-12-03: Released: backup `e4181b2` (== v22 source, renameAttributes aside), replace-import (re-export == rillet.yml, 7 test URLs unchanged), designer runs 1/2/9 passed (create, none, update; rename confirmed in Rillet), integration v23 published from `e4181b2`. Instance still on v22.
