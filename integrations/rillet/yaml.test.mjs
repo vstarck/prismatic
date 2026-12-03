@@ -190,7 +190,7 @@ const stop = (flowName, stepName) => {
 test('early returns stop with a status per case', () => {
   assert.deepEqual(branch('Invoice Posted', 'Line Valid', 'Else'), ['Return Line Error']);
   assert.deepEqual(stop('Invoice Posted', 'Return Line Error'), ['400', 'validateLine.results.response']);
-  assert.deepEqual(stop('Invoice Posted', 'Return Customer Error'), ['404', 'syncAccount.results']);
+  assert.deepEqual(stop('Invoice Posted', 'Return Customer Error'), ['200', 'syncAccount.results.failure']);
   assert.deepEqual(stop('Invoice Posted', 'Return Existing Invoice'), ['200', 'buildExistingInvoiceResponse.results.response']);
   assert.deepEqual(branch('Invoice Posted', 'Held For Approval', 'Yes'), ['Return Approval Pending']);
   assert.deepEqual(stop('Invoice Posted', 'Return Approval Pending'), ['202', 'buildInvoiceResponse.results.response']);

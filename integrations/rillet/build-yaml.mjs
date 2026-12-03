@@ -118,7 +118,7 @@ const invoicePosted = flow('Invoice Posted', 'Subskribe Generic Router event: re
   // NetSuite's way (design 2026-12-03): Account Sync finds, creates or updates the customer and calls DealHub back for
   // the account; a failure stops the invoice here (its body carries `error`).
   step(C.crossFlow, 'invokeFlow', 'Sync Account', { data: ref('getInvoicePayload.results.accountSyncRequest'), flowName: value('Account Sync') }),
-  ifTrue('Account Synced', 'syncAccount.results.accountSynced', [], [respond('Return Customer Error', 'syncAccount.results', '404')]),
+  ifTrue('Account Synced', 'syncAccount.results.accountSynced', [], [respond('Return Customer Error', 'syncAccount.results.failure')]),
   step(C.rillet, 'findInvoiceByExternalReference', 'Find Invoice', {
     connection: cv('Rillet Connection'),
     externalReferenceId: ref('getInvoicePayload.results.invoiceId'),

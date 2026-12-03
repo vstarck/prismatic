@@ -51,8 +51,13 @@ function routerAnswer(input, id, message, error) {
   return { id, tranId, syncSourceId, objectUpdatedOn, flowSyncMessage: message };
 }
 
+// `failure` is what Invoice Posted stops with: no ignoreCallback, so the router still reports the invoice's FAILURE.
 function invoiceAnswer(input, id, error) {
-  return { id: id || "", tranId: input.accountId, accountSynced: !error, error: error || "", ignoreCallback: true };
+  const answer = { id: id || "", tranId: input.accountId, accountSynced: !error, error: error || "" };
+  answer.ignoreCallback = true;
+  if (!error) return answer;
+  const invoiceError = `CUSTOMER_NOT_FOUND_IN_ERP: invoice ${input.syncSourceId}: the account did not sync. ${error}`;
+  return { ...answer, failure: { error: invoiceError } };
 }
 
 // The PRD's typed reason from the component's message (`Rillet <METHOD> <path> failed: HTTP <status>`, or the network

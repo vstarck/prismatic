@@ -359,7 +359,15 @@ test('account-sync-response: for Invoice Posted, ignoreCallback and the ACCOUNT 
     syncSourceId: 'SRC-1',
   });
   const failed = await respondTo({ decision: { action: 'fail', error: 'MAPPING_INCOMPLETE: x' }, invoice: true });
-  assert.deepEqual(failed.response, { id: '', tranId: 'ACCT-0001', accountSynced: false, error: 'MAPPING_INCOMPLETE: x', ignoreCallback: true });
+  assert.deepEqual(failed.response, {
+    id: '',
+    tranId: 'ACCT-0001',
+    accountSynced: false,
+    error: 'MAPPING_INCOMPLETE: x',
+    ignoreCallback: true,
+    // What Invoice Posted stops with: no ignoreCallback, so the router reports the invoice's FAILURE (review 2026-12-03).
+    failure: { error: 'CUSTOMER_NOT_FOUND_IN_ERP: invoice SRC-1: the account did not sync. MAPPING_INCOMPLETE: x' },
+  });
   assert.deepEqual(failed.callback, {
     customerExternalId: 'TENANT-0001',
     status: 'FAILURE',
