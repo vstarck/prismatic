@@ -219,12 +219,12 @@ const dealhubCallback = flow('Dealhub Callback', 'Called by the Subskribe Generi
 // Other events are logged and ignored.
 const invoke = (name, flowName) =>
   step(C.crossFlow, 'invokeFlow', name, { data: ref('getEvent.results.flowInput'), flowName: value(flowName) });
-const rilletWebhook = flow('Rillet Webhook', 'Rillet webhook for this instance: verified by the trigger; payment updates go to Update Invoice Payments, customer updates to Account Sync.', false, [
+const rilletWebhook = flow('Rillet Webhook', 'Rillet webhook for this instance: verified by the trigger; payment updates go to Update Invoice Payments, customer updates to Rillet Account Sync.', false, [
   rilletWebhookTrigger('Rillet Webhook Trigger'),
   code('Get Event', 'get-event.cjs'),
   branchOn('Route Event', 'getEvent.results.route', [
     ['Payments', 'payments', [invoke('Update Payments', 'Update Invoice Payments')]],
-    ['Account', 'account', [invoke('Invoke Account Sync', 'Account Sync')]],
+    ['Account', 'account', [invoke('Invoke Rillet Account Sync', 'Rillet Account Sync')]],
   ], []),
 ]);
 
@@ -250,8 +250,9 @@ const updateInvoicePayments = flow('Update Invoice Payments', 'Re-reads one Rill
 
 // Arc 0008 scaffolding (design 2026-12-01): from { customerId } (Rillet Webhook, or a manual call). DealHub's side is a
 // stub until DealHub has endpoints. Sequential (FIFO): two edits of one customer run one after the other.
-const accountSync = flow('Account Sync', 'Re-reads one Rillet customer and, when it carries a DealHub account id, syncs its name to that account (stub: logged, not sent). Invoked by Rillet Webhook.', false, [
-  webhookTrigger('Account Sync Trigger'),
+// Named "Rillet Account Sync" since v22: DealHub's router sends Order Executed to a flow named "Account Sync" (TARGET Q29).
+const accountSync = flow('Rillet Account Sync', 'Re-reads one Rillet customer and, when it carries a DealHub account id, syncs its name to that account (stub: logged, not sent). Invoked by Rillet Webhook.', false, [
+  webhookTrigger('Rillet Account Sync Trigger'),
   code('Get Input', 'get-customer-input.cjs'),
   step(C.rillet, 'getCustomer', 'Get Customer', { connection: cv('Rillet Connection'), customerId: ref('getInput.results.customerId') }),
   code('Check Customer', 'check-customer.cjs'),
@@ -365,6 +366,8 @@ export function integration() {
     flows: [invoicePosted, createAccount, dealhubCallback, rilletWebhook, updateInvoicePayments, accountSync],
     labels: ['revhub'], // DealHub's label on its integrations (Xero has it too)
     name: 'Rillet',
+    // Keeps the flow (id, webhook URL, FIFO queue) on import instead of deleting and recreating it.
+    renameAttributes: { flows: [{ newName: 'Rillet Account Sync', oldName: 'Account Sync' }] },
     requiredConfigVars,
   };
 }

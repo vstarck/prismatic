@@ -47,9 +47,9 @@ const CODES = [
   ['Update Invoice Payments', 'Get Missing Payments', 'get-missing-payments.cjs'],
   ['Update Invoice Payments', 'Sync Payment', 'sync-payment.cjs'],
   ['Update Invoice Payments', 'Build Response', 'build-payments-response.cjs'],
-  ['Account Sync', 'Get Input', 'get-customer-input.cjs'],
-  ['Account Sync', 'Check Customer', 'check-customer.cjs'],
-  ['Account Sync', 'Sync Account Name', 'sync-account-name.cjs'],
+  ['Rillet Account Sync', 'Get Input', 'get-customer-input.cjs'],
+  ['Rillet Account Sync', 'Check Customer', 'check-customer.cjs'],
+  ['Rillet Account Sync', 'Sync Account Name', 'sync-account-name.cjs'],
 ];
 
 // Maintainer, 2026-11-23: a DealHub developer will maintain these blocks, so they ship as written, comments included
@@ -243,7 +243,7 @@ test('flows match the router contract', () => {
     ['Dealhub Callback', false, 'customer_optional'],
     ['Rillet Webhook', false, 'customer_optional'],
     ['Update Invoice Payments', false, 'customer_optional'],
-    ['Account Sync', false, 'customer_optional'],
+    ['Rillet Account Sync', false, 'customer_optional'],
   ]);
   assert.equal(doc.endpointType, 'flow_specific');
 });
@@ -255,14 +255,14 @@ test('the integration carries the revhub label', () => {
 
 // Arc 0007 Phase 1 (design 2026-11-23): the router posts unknown events to an instance's first flow, so the new flows
 // come after the existing ones.
-test('flow order: the existing three first, then Rillet Webhook, Update Invoice Payments, Account Sync', () => {
+test('flow order: the existing three first, then Rillet Webhook, Update Invoice Payments, Rillet Account Sync', () => {
   assert.deepEqual(doc.flows.map((f) => f.name), [
     'Invoice Posted',
     'Create Account Rillet',
     'Dealhub Callback',
     'Rillet Webhook',
     'Update Invoice Payments',
-    'Account Sync',
+    'Rillet Account Sync',
   ]);
 });
 
@@ -275,16 +275,16 @@ test('Rillet Webhook trigger is rillet/rilletWebhook on the Rillet Connection', 
 });
 
 // Route Event: one branch per routed event, as QuickBooks' "Branch on Expression" (named conditions, equal).
-test('Route Event sends payments to Update Invoice Payments and customer updates to Account Sync', () => {
+test('Route Event sends payments to Update Invoice Payments and customer updates to Rillet Account Sync', () => {
   const conditions = find('Rillet Webhook', 'Route Event').inputs.conditions.value;
   assert.deepEqual(conditions.map((c) => [c.name, c.value[1][0], c.value[1][1].value, c.value[1][2].value]), [
     ['Payments', 'equal', 'getEvent.results.route', 'payments'],
     ['Account', 'equal', 'getEvent.results.route', 'account'],
   ]);
   assert.deepEqual(branch('Rillet Webhook', 'Route Event', 'Payments'), ['Update Payments']);
-  assert.deepEqual(branch('Rillet Webhook', 'Route Event', 'Account'), ['Invoke Account Sync']);
+  assert.deepEqual(branch('Rillet Webhook', 'Route Event', 'Account'), ['Invoke Rillet Account Sync']);
   assert.deepEqual(branch('Rillet Webhook', 'Route Event', 'Else'), []);
-  for (const [step, target] of [['Update Payments', 'Update Invoice Payments'], ['Invoke Account Sync', 'Account Sync']]) {
+  for (const [step, target] of [['Update Payments', 'Update Invoice Payments'], ['Invoke Rillet Account Sync', 'Rillet Account Sync']]) {
     const invoke = find('Rillet Webhook', step);
     assert.equal(invoke.action.key, 'invokeFlow');
     assert.deepEqual(invoke.inputs, {
@@ -294,9 +294,9 @@ test('Route Event sends payments to Update Invoice Payments and customer updates
   }
 });
 
-test('Account Sync: Get Customer, ours?, then the DealHub stub', () => {
-  assert.deepEqual(flow('Account Sync').map((s) => s.name), [
-    'Account Sync Trigger',
+test('Rillet Account Sync: Get Customer, ours?, then the DealHub stub', () => {
+  assert.deepEqual(flow('Rillet Account Sync').map((s) => s.name), [
+    'Rillet Account Sync Trigger',
     'Get Input',
     'Get Customer',
     'Check Customer',
@@ -304,12 +304,12 @@ test('Account Sync: Get Customer, ours?, then the DealHub stub', () => {
     'Sync Account Name',
     'Return Sync Response',
   ]);
-  assert.deepEqual(find('Account Sync', 'Get Customer').inputs, {
+  assert.deepEqual(find('Rillet Account Sync', 'Get Customer').inputs, {
     connection: { type: 'configVar', value: 'Rillet Connection' },
     customerId: { type: 'reference', value: 'getInput.results.customerId' },
   });
-  assert.deepEqual(branch('Account Sync', 'Is Ours', 'Else'), ['Return Skipped']);
-  assert.equal(find('Account Sync', 'Return Sync Response').inputs.jsonBody.value, 'syncAccountName.results');
+  assert.deepEqual(branch('Rillet Account Sync', 'Is Ours', 'Else'), ['Return Skipped']);
+  assert.equal(find('Rillet Account Sync', 'Return Sync Response').inputs.jsonBody.value, 'syncAccountName.results');
 });
 
 test('Update Invoice Payments: async; Is Ours Else = Return Skipped; loop body = [Sync Payment]', () => {
@@ -354,14 +354,14 @@ test('every rillet step pins version 20', () => {
 });
 
 test('no stop step in the new flows has "account" in its name', () => {
-  for (const f of ['Rillet Webhook', 'Update Invoice Payments', 'Account Sync']) {
+  for (const f of ['Rillet Webhook', 'Update Invoice Payments', 'Rillet Account Sync']) {
     for (const s of allSteps(flow(f)).filter((x) => x.action.key === 'stopExecution')) assert.doesNotMatch(s.name, /account/i);
   }
 });
 
 // Keys from the scratch integration's export (2026-11-23): Sequential (FIFO), no dedup id, no retry (retries block the queue).
-test('Update Invoice Payments and Account Sync run Sequential (FIFO), nothing else does', () => {
-  const fifo = ['Update Invoice Payments', 'Account Sync'];
+test('Update Invoice Payments and Rillet Account Sync run Sequential (FIFO), nothing else does', () => {
+  const fifo = ['Update Invoice Payments', 'Rillet Account Sync'];
   for (const name of fifo) {
     assert.deepEqual(doc.flows.find((x) => x.name === name).queueConfig, { singletonExecutions: false, usesFifoQueue: true });
     assert.equal(flow(name)[0].errorConfig, undefined, `no retry on the ${name} trigger`);
@@ -429,4 +429,11 @@ test('DealHub API Key: an empty org-only string, hidden from the customer, on th
   assert.match(key.description, /demo/i);
   const page = doc.configPages[0].elements.map((e) => e.value);
   assert.equal(page.indexOf('DealHub API Key'), page.indexOf('External Reference Type') + 1);
+});
+
+// DealHub's live router maps the Order Executed event to a flow named "Account Sync" (2026-12-03, TARGET Q29): that name
+// is DealHub's, for DealHub -> ERP account events. Ours (Rillet -> DealHub) was renamed in place, keeping its webhook URL.
+test('no flow is named "Account Sync"; the rename keeps the old flow on import', () => {
+  assert.ok(!doc.flows.some((f) => f.name === 'Account Sync'));
+  assert.deepEqual(doc.renameAttributes, { flows: [{ newName: 'Rillet Account Sync', oldName: 'Account Sync' }] });
 });

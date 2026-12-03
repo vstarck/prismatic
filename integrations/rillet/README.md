@@ -125,7 +125,7 @@ runs and passes on only `{ entity, event, eventId, timestamp, id }`: no step can
 | 2 | Get Event | code | `steps/get-event.cjs` |
 | 3 | Route Event | branch → If Condition is Met | branch "Payments": `equal(ref getEvent.results.route, "payments")`; branch "Account": `equal(ref getEvent.results.route, "account")`; else branch "Else" (other events: logged, ignored; `route` null, `reason` `event_not_handled`) |
 | 3.Payments.1 | Update Payments | cross-flow → Invoke Flow | `flowName` = `Update Invoice Payments` · `data` = ref `getEvent.results.flowInput` (`{ invoiceId }`) |
-| 3.Account.1 | Invoke Account Sync | cross-flow → Invoke Flow | `flowName` = `Account Sync` · `data` = ref `getEvent.results.flowInput` (`{ customerId }`) |
+| 3.Account.1 | Invoke Rillet Account Sync | cross-flow → Invoke Flow | `flowName` = `Rillet Account Sync` · `data` = ref `getEvent.results.flowInput` (`{ customerId }`) |
 
 **Rillet setup (per customer):** Rillet → Organization Settings → Webhooks: add the instance's "Rillet Webhook" URL
 with the events `invoice-payment-updated` and `customer:update` on that one webhook (Rillet allows 5 per org), then
@@ -163,7 +163,11 @@ id · `amount` · `invoice_balance` = DealHub's balance before the payment, whic
 `currency` · `payment_date` = the payment's date at `T12:00:00Z` (noon UTC: same calendar day in any timezone from UTC−11 to UTC+11) · `payment_type` `EXTERNAL` · `note` `Imported from
 Rillet payment <id>`. A failed sync never touches the Rillet payment.
 
-## Flow "Account Sync"
+## Flow "Rillet Account Sync"
+
+**Renamed from "Account Sync" in v22** (2026-12-03): DealHub's router sends `Order Executed` (DealHub → ERP account
+events) to a flow named "Account Sync", so that name is DealHub's (TARGET Q29). `rillet.yml` carries a `renameAttributes`
+block so the import keeps this flow, its webhook URL and its FIFO queue.
 
 Arc 0008 scaffolding (design `docs/superpowers/specs/2026-12-01-rillet-account-sync-scaffolding-design.md`). Webhook
 trigger, asynchronous, **Sequential (FIFO)** (same `queueConfig` as Update Invoice Payments; no router reads it). Takes
@@ -172,7 +176,7 @@ read and update an account: the run logs the update it would send.
 
 | # | Step name | Component → action | Inputs |
 |---|---|---|---|
-| 1 | Account Sync Trigger | webhook-triggers → Universal Webhook | defaults |
+| 1 | Rillet Account Sync Trigger | webhook-triggers → Universal Webhook | defaults |
 | 2 | Get Input | code | `steps/get-customer-input.cjs` |
 | 3 | Get Customer | rillet → Get Customer (v18) | `connection` = cv Rillet Connection · `customerId` = ref `getInput.results.customerId` |
 | 4 | Check Customer | code | `steps/check-customer.cjs`: not found → fails (wrong org or environment); a reference of the `External Reference Type` (ignoring case) → `{ accountId, name }`; none → `customer_not_ours` |

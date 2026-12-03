@@ -1,4 +1,4 @@
-// Flow "Account Sync" (arc 0008, scaffolding): Rillet customer edits; the DealHub side is a stub for now.
+// Flow "Rillet Account Sync" (arc 0008, scaffolding): Rillet customer edits; the DealHub side is a stub for now.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadStep } from './_harness.mjs';
@@ -16,7 +16,7 @@ const runLogged = async (step, stepResults, configVars = {}) => {
 
 // --- Get Input ---
 
-const input = (data) => ({ accountSyncTrigger: { results: { body: { data } } } });
+const input = (data) => ({ rilletAccountSyncTrigger: { results: { body: { data } } } });
 
 test('get-customer-input: accepts { customerId } and trims', async () => {
   const { data } = await runLogged(getCustomerInput, input({ customerId: ' cus-1 ' }));
@@ -25,7 +25,7 @@ test('get-customer-input: accepts { customerId } and trims', async () => {
 
 test('get-customer-input: rejects missing, empty, non-string, extra keys, array, string body', async () => {
   for (const body of [{}, { customerId: '' }, { customerId: 42 }, { customerId: 'cus-1', x: 1 }, ['cus-1'], 'cus-1', null]) {
-    await assert.rejects(runLogged(getCustomerInput, input(body)), { message: 'Account Sync expects { customerId }' }, JSON.stringify(body));
+    await assert.rejects(runLogged(getCustomerInput, input(body)), { message: 'Rillet Account Sync expects { customerId }' }, JSON.stringify(body));
   }
 });
 

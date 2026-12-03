@@ -53,6 +53,9 @@ contacts beyond the billing contact already mapped by Build Customer.
 - [ ] Rillet → DealHub needs a DealHub endpoint to update an account from the ERP: none known (`dealhub-billy` has only
       the ACCOUNT callback and an old `GET /account`)
 - [ ] DealHub → Rillet needs the account update event: how it reaches Prismatic (router `EventType`, payload), TARGET Q15
+      Partly answered 2026-12-03: an executed order sends `EventType: Order Executed`, `Object: ACCOUNT`, and the live
+      router maps it to the flow named **"Account Sync"** (payload in `docs/apps/dealhub-billy.md`). Open: whether account
+      edits send it too, and what the flow must return (outbox C4, TARGET Q29)
 
 ### Phase 1: Rillet → DealHub
 - [ ] Flow, steps, tests, YAML; mocked runs; end-to-end with DealHub
@@ -101,4 +104,8 @@ contacts beyond the billing contact already mapped by Build Customer.
   fired `CUSTOMER` / `UPDATED` (~7–11 s), and Account Sync ran for both; the no-op fired nothing. So every DealHub →
   Rillet write comes back as a Rillet → DealHub event: compare before writing on both sides (Update Customer Fields
   already skips unchanged values); the runs re-read the customer, so intermediate states collapse to the latest.
-
+- 2026-12-03: DealHub's live router maps `Order Executed` (ACCOUNT) to a flow named "Account Sync", so our Rillet →
+  DealHub flow of that name got DealHub's account payload and failed (`{ customerId }` expected), and DealHub recorded a
+  FAILURE on the account. Renamed ours to **"Rillet Account Sync"** (steps "Rillet Account Sync Trigger", "Invoke Rillet
+  Account Sync") with a `renameAttributes` block so the import keeps the flow and its webhook URL; "Account Sync" is
+  left free for the DealHub → Rillet direction (Phase 2). Suite 386 pass, `validate-yaml` valid. Not imported yet.

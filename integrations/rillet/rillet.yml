@@ -1437,7 +1437,7 @@ flows:
             type: value
             value: "200"
         name: Return Callback Response
-  - description: "Rillet webhook for this instance: verified by the trigger; payment updates go to Update Invoice Payments, customer updates to Account Sync."
+  - description: "Rillet webhook for this instance: verified by the trigger; payment updates go to Update Invoice Payments, customer updates to Rillet Account Sync."
     endpointSecurityType: customer_optional
     isAgentFlow: false
     isSynchronous: false
@@ -1512,8 +1512,8 @@ flows:
                     value: getEvent.results.flowInput
                   flowName:
                     type: value
-                    value: Account Sync
-                name: Invoke Account Sync
+                    value: Rillet Account Sync
+                name: Invoke Rillet Account Sync
           - name: Else
             steps: []
         description: ""
@@ -2027,7 +2027,7 @@ flows:
     endpointSecurityType: customer_optional
     isAgentFlow: false
     isSynchronous: false
-    name: Account Sync
+    name: Rillet Account Sync
     queueConfig: *a10
     steps:
       - action:
@@ -2048,7 +2048,7 @@ flows:
             type: value
             value: ""
         isTrigger: true
-        name: Account Sync Trigger
+        name: Rillet Account Sync Trigger
       - action:
           component: *a1
           key: runCode
@@ -2059,10 +2059,10 @@ flows:
             value: |
               // Takes exactly { customerId } (from Rillet Webhook, or a manual call): everything else is re-read from Rillet.
               module.exports = async (_context, stepResults) => {
-                const data = stepResults.accountSyncTrigger.results.body.data;
+                const data = stepResults.rilletAccountSyncTrigger.results.body.data;
                 const isPlainObject = data !== null && typeof data === "object" && !Array.isArray(data);
                 const customerId = isPlainObject && typeof data.customerId === "string" ? data.customerId.trim() : "";
-                if (!customerId || Object.keys(data).length !== 1) throw new Error("Account Sync expects { customerId }");
+                if (!customerId || Object.keys(data).length !== 1) throw new Error("Rillet Account Sync expects { customerId }");
 
                 return { data: { customerId } };
               };
@@ -2202,6 +2202,10 @@ flows:
 labels:
   - revhub
 name: Rillet
+renameAttributes:
+  flows:
+    - newName: Rillet Account Sync
+      oldName: Account Sync
 requiredConfigVars:
   - connection:
       component: *a3
