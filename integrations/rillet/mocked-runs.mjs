@@ -34,6 +34,8 @@ const RUNS = [
     check: 'the payments DealHub lacks are synced ({ id, tranId }); run it again: Get Missing Payments returns none' },
   { run: 8, flow: 'Update Invoice Payments', title: 'an invoice Rillet does not have',
     check: 'fails at "Check Invoice": "Rillet invoice … not found: the Rillet Connection may point at another Rillet org or environment than the webhook"; DealHub not called' },
+  { run: 9, flow: 'Account Sync', title: "run 1's account renamed (after run 1, same tag)",
+    check: 'Decide Account Sync: update, changed [name]; Update Customer Fields updated: true; "Success. Rillet updated these fields: name."; Rillet Account Sync logs the echo' },
 ];
 
 /** The runs, with their flow and what to check. */
@@ -51,11 +53,18 @@ export const body = async (run, { tag, rilletId } = {}) => {
   if (run === 6) return withoutFirstAmount(invoicePosted(tag, `${tag}-bad`));
   if (run === 5) return callback(tag, rilletId);
   if (run === 3 || run === 4) return invoicePosted(tag, tag);
+  if (run === 9) return renamed(await body(1, { tag }));
   // Runs 1 and 2: what Invoice Posted sends to "Account Sync" through Invoke Flow ("Sync Account").
   const trigger = { invoicePostedTrigger: { results: { body: { data: invoicePosted(tag, tag) } } } };
   const silent = { info() {}, warn() {}, error() {}, debug() {} }; // stdout carries only the body
   return (await getInvoicePayload({ logger: silent, configVars: {} }, trigger)).data.accountSyncRequest;
 };
+
+// Run 9: the Account Sync request of run 1, with a new account name.
+const renamed = (request) => ({
+  ...request,
+  dataPayload: { ...request.dataPayload, account: { ...request.dataPayload.account, name: 'Acme Test Inc. (renamed)' } },
+});
 
 // The body the router posts to Invoice Posted: account ACCT-<account>, invoice INV-ID-<invoice> / INV-TEST-<invoice>.
 function invoicePosted(account, invoice) {
@@ -85,7 +94,7 @@ function callback(tag, rilletId = '<Rillet invoice id>') {
   };
 }
 
-const USAGE = `usage: mocked-runs.mjs <run 1-8> [--tag <N>] [--rillet-id <id>]
+const USAGE = `usage: mocked-runs.mjs <run 1-9> [--tag <N>] [--rillet-id <id>]
        mocked-runs.mjs --list
 Prints a mocked run's trigger body (JSON) on stdout, its flow and what to check on stderr.
 `;

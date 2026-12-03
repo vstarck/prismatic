@@ -221,6 +221,7 @@ invented data) on stdout and what to check on stderr; `--list` shows the runs. A
 | 6 | Invoice Posted | invoice `INV-ID-<N>-bad` for `ACCT-<N>` (no new customer), line 1 without `amount` |
 | 7 | Update Invoice Payments | `{ invoiceId }` of a Rillet invoice of ours (`--rillet-id <id>`, no tag): syncs what DealHub lacks; a re-run syncs none (needs the Billy connection) |
 | 8 | Update Invoice Payments | an invoice Rillet doesn't have: fails at "Check Invoice" (not found = connection and webhook on different Rillet orgs) |
+| 9 | Account Sync | run 1's request with the account renamed (`Acme Test Inc. (renamed)`): the update path (`updated: true`, the echo in Rillet Account Sync) |
 
 "Rillet Webhook" can't take a pasted body (the trigger checks the signature): send a signed delivery to its test URL
 with `npm run rillet:webhook -- --url <URL> --invoice-id <Rillet invoice id>` (`RILLET_WEBHOOK_TOKEN` in `.env`, the
