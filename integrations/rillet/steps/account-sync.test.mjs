@@ -164,3 +164,95 @@ test('account-sync-input: fails without an account id', async () => {
   delete body.dataPayload.account.id;
   await assert.rejects(runLogged(accountSyncInput, accountSyncTrigger(body)), /^Error: MAPPING_INCOMPLETE: the event has no account id\.$/);
 });
+
+// --- Account Sync: Decide Account Sync ---
+
+const decideAccountSync = loadStep('decide-account-sync.cjs');
+const ADDRESS = { line1: '100 Test Avenue', city: 'Testville', state: 'CA', zip_code: '90000', country: 'US' };
+// Build Customer's body for the account (build-customer.cjs, run before the lookup).
+const built = (overrides = {}) => ({
+  name: 'Acme Test Inc.',
+  external_references: [{ type: 'dealhub', id: 'ACCT-0001' }],
+  send_invoices_automatically: false,
+  send_payment_reminders: false,
+  billing_addresses: [ADDRESS],
+  emails: [{ email: 'billing@example.com', type: 'MAIN_SENDER' }],
+  ...overrides,
+});
+// A Rillet customer as GET returns it: the stored address carries its own id.
+const rilletCustomer = (overrides = {}) => ({
+  id: 'CUS-1',
+  name: 'Acme Test Inc.',
+  name_on_invoice: 'Acme Test Inc.',
+  billing_addresses: [{ id: 'ADDR-1', ...ADDRESS }],
+  emails: [{ email: 'billing@example.com', type: 'MAIN_SENDER' }],
+  ...overrides,
+});
+const decide = async ({ erpId = null, buildCustomer = built(), getCustomer, findCustomer } = {}) =>
+  (await runLogged(decideAccountSync, {
+    getAccountInput: { results: { accountId: 'ACCT-0001', erpId } },
+    buildCustomer: { results: buildCustomer },
+    ...(getCustomer ? { getCustomer: { results: getCustomer } } : {}),
+    ...(findCustomer ? { findCustomer: { results: findCustomer } } : {}),
+  })).data;
+
+test('decide-account-sync: a Build Customer error (no name) fails, nothing created', async () => {
+  const error = 'MAPPING_INCOMPLETE: account ACCT-0001 has no name. Rillet requires one.';
+  const result = await decide({ buildCustomer: { error: { message: error } }, findCustomer: { found: false, customer: null } });
+  assert.deepEqual([result.action, result.error], ['fail', error]);
+});
+
+test('decide-account-sync: a lookup error fails with the typed reason', async () => {
+  const result = await decide({ findCustomer: { error: 'Rillet GET /customers failed: HTTP 401' } });
+  assert.equal(result.action, 'fail');
+  assert.equal(result.error, 'AUTH_FAILED: Rillet rejected the API key. Check the key and the environment in the integration settings.');
+});
+
+test('decide-account-sync: the linked customer gone from Rillet fails, no new customer', async () => {
+  const result = await decide({ erpId: 'CUS-9', getCustomer: { found: false, customer: null } });
+  assert.equal(result.action, 'fail');
+  assert.equal(result.error, 'CUSTOMER_NOT_FOUND_IN_ERP: Rillet no longer has customer CUS-9. Resync the account first.');
+});
+
+test('decide-account-sync: not found by reference → create', async () => {
+  const result = await decide({ findCustomer: { found: false, customer: null } });
+  assert.deepEqual([result.action, result.customerId], ['create', null]);
+});
+
+test('decide-account-sync: same name and address (Rillet id, case, spaces) → nothing to do', async () => {
+  const stored = { id: 'ADDR-1', line1: ' 100 test avenue ', city: 'Testville', state: 'CA', zip_code: '90000', country: 'us' };
+  const result = await decide({ erpId: 'CUS-1', getCustomer: { found: true, customer: rilletCustomer({ billing_addresses: [stored] }) } });
+  assert.deepEqual(result, { action: 'none', customerId: 'CUS-1', fields: {}, changed: [], error: null });
+});
+
+test('decide-account-sync: a new name updates name and name on invoice', async () => {
+  const result = await decide({ findCustomer: { found: true, customer: rilletCustomer({ name: 'Old Name' }) } });
+  assert.deepEqual(result, {
+    action: 'update',
+    customerId: 'CUS-1',
+    fields: { name: 'Acme Test Inc.', name_on_invoice: 'Acme Test Inc.' },
+    changed: ['name'],
+    error: null,
+  });
+});
+
+test('decide-account-sync: a new complete address replaces the billing addresses and the address', async () => {
+  const moved = { ...ADDRESS, line1: '200 New Street' };
+  const result = await decide({ buildCustomer: built({ billing_addresses: [moved] }), findCustomer: { found: true, customer: rilletCustomer() } });
+  assert.deepEqual(result.fields, { billing_addresses: [moved], address: moved });
+  assert.deepEqual(result.changed, ['billing address']);
+});
+
+test('decide-account-sync: an incomplete DealHub address (left out by Build Customer) changes nothing', async () => {
+  const { billing_addresses, ...withoutAddress } = built();
+  const result = await decide({ buildCustomer: withoutAddress, findCustomer: { found: true, customer: rilletCustomer() } });
+  assert.equal(result.action, 'none');
+});
+
+test('decide-account-sync: an email fills a customer without one, never replaces one', async () => {
+  const empty = await decide({ findCustomer: { found: true, customer: rilletCustomer({ emails: [] }) } });
+  assert.deepEqual(empty.fields, { emails: [{ email: 'billing@example.com', type: 'MAIN_SENDER' }] });
+  assert.deepEqual(empty.changed, ['email']);
+  const other = await decide({ findCustomer: { found: true, customer: rilletCustomer({ emails: [{ email: 'ap@example.com', type: 'MAIN_SENDER' }] }) } });
+  assert.equal(other.action, 'none');
+});
