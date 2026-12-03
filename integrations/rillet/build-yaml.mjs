@@ -115,32 +115,10 @@ const invoicePosted = flow('Invoice Posted', 'Subskribe Generic Router event: re
   code('Check Total', 'check-total.cjs'),
   ifTrue('Has Total', 'checkTotal.results.hasTotal', [], [respond('Return Not Synced', 'checkTotal.results.response')]),
   code('Get Subsidiary', 'get-subsidiary.cjs'),
-  // PRD Story 2: by the ERP id DealHub holds first (never creates then); else by our reference, else create.
-  ifExists('Has ERP Id', 'getInvoicePayload.results.customerErpId', [
-    step(C.rillet, 'getCustomer', 'Get Customer', { connection: cv('Rillet Connection'), customerId: ref('getInvoicePayload.results.customerErpId') }),
-  ], [
-    step(C.rillet, 'findCustomerByExternalReference', 'Find Customer', {
-      connection: cv('Rillet Connection'),
-      externalReferenceId: ref('getInvoicePayload.results.accountId'),
-      externalReferenceType: cv('External Reference Type'),
-    }),
-    ifTrue('Customer Exists', 'findCustomer.results.found', [], [
-      step(C.crossFlow, 'invokeFlow', 'Sync Account', { data: ref('getInvoicePayload.results.accountFlowInput'), flowName: value('Create Account Rillet') }),
-    ]),
-  ]),
-  code('Get Customer Id', 'get-customer-id.cjs'),
-  // A customer found by our reference: DealHub never got its ids (NetSuite's "Account Needs Update?"). The linked
-  // customer gone from Rillet: FAILURE on the account. Before Has Customer, so its stop step still ends the run.
-  ifTrue('Has Account Callback', 'getCustomerId.results.sendAccountCallback', [
-    callback('Send Account Callback', {
-      customerExternalId: ref('getInvoicePayload.results.customerExternalId'),
-      entity: value('ACCOUNT'),
-      entityData: ref('getCustomerId.results.callback'),
-      entityId: ref('getInvoicePayload.results.accountId'),
-    }, IGNORE_ERRORS),
-    code('Check Account Callback', 'check-account-callback.cjs'),
-  ], []),
-  ifTrue('Has Customer', 'getCustomerId.results.found', [], [respond('Return Customer Error', 'getCustomerId.results.response', '404')]),
+  // NetSuite's way (design 2026-12-03): Account Sync finds, creates or updates the customer and calls DealHub back for
+  // the account; a failure stops the invoice here (its body carries `error`).
+  step(C.crossFlow, 'invokeFlow', 'Sync Account', { data: ref('getInvoicePayload.results.accountSyncRequest'), flowName: value('Account Sync') }),
+  ifTrue('Account Synced', 'syncAccount.results.accountSynced', [], [respond('Return Customer Error', 'syncAccount.results', '404')]),
   step(C.rillet, 'findInvoiceByExternalReference', 'Find Invoice', {
     connection: cv('Rillet Connection'),
     externalReferenceId: ref('getInvoicePayload.results.invoiceId'),
@@ -261,12 +239,52 @@ const accountSync = flow('Rillet Account Sync', 'Re-reads one Rillet customer an
   respond('Return Sync Response', 'syncAccountName.results'),
 ], FIFO);
 
-// Placeholder for DealHub's Order Executed (ACCOUNT) events, which the router routes to this name (TARGET Q29). Async as
-// the other webhook flows; ends with an "account" step so a callback, if any, is typed as an account.
-const accountSyncPlaceholder = flow('Account Sync', 'Placeholder: DealHub\'s router sends Order Executed (account) events to this flow. DealHub → Rillet account sync is not built yet: the event is skipped, with no callback.', false, [
+// DealHub → Rillet (design 2026-12-03): NetSuite's Account Sync, small. DealHub's router sends account events here by
+// name (today Order Executed, a temporary remap) and Invoice Posted calls it for every invoice. Synchronous, always 200:
+// Rillet errors are ignored by their steps and answered as FAILURE. Build Customer is Create Account Rillet's.
+const findByReference = (name) =>
+  step(C.rillet, 'findCustomerByExternalReference', name, {
+    connection: cv('Rillet Connection'),
+    externalReferenceId: ref('getAccountInput.results.accountId'),
+    externalReferenceType: cv('External Reference Type'),
+  }, IGNORE_ERRORS);
+const dealhubAccountSync = flow('Account Sync', 'DealHub → Rillet: finds the Rillet customer of a DealHub account (by its ERP id, else by reference), then creates it or updates what changed, as NetSuite\'s Account Sync. Called by DealHub\'s router and by Invoice Posted.', true, [
   webhookTrigger('Account Sync Trigger'),
-  code('Skip Account', 'account-sync-placeholder.cjs'),
-  respond('Return Account Response', 'skipAccount.results'),
+  code('Get Account Input', 'account-sync-input.cjs'),
+  { ...code('Build Customer', 'build-customer.cjs'), ...IGNORE_ERRORS },
+  ifExists('Has ERP Id', 'getAccountInput.results.erpId', [
+    step(C.rillet, 'getCustomer', 'Get Customer', { connection: cv('Rillet Connection'), customerId: ref('getAccountInput.results.erpId') }, IGNORE_ERRORS),
+  ], [findByReference('Find Customer')]),
+  code('Decide Account Sync', 'decide-account-sync.cjs'),
+  branchOn('Sync Action', 'decideAccountSync.results.action', [
+    ['Create', 'create', [
+      step(C.rillet, 'createCustomer', 'Create Customer', {
+        connection: cv('Rillet Connection'),
+        customer: ref('buildCustomer.results'),
+        idempotencyKey: ref('getAccountInput.results.idempotencyKey'),
+      }, IGNORE_ERRORS),
+      // Another run may have created it (409): reuse it, as NetSuite's "Duplicate".
+      ifExists('Create Failed', 'createCustomer.results.error', [findByReference('Find Customer Again')], []),
+    ]],
+    ['Update', 'update', [
+      step(C.rillet, 'updateCustomerFields', 'Update Customer Fields', {
+        connection: cv('Rillet Connection'),
+        customerId: ref('decideAccountSync.results.customerId'),
+        fields: ref('decideAccountSync.results.fields'),
+      }, IGNORE_ERRORS),
+    ]],
+  ], []),
+  code('Build Account Response', 'account-sync-response.cjs'),
+  ifTrue('Called From Invoice Posted', 'getAccountInput.results.calledFromInvoicePosted', [
+    callback('Send Account Callback', {
+      customerExternalId: ref('getAccountInput.results.customerExternalId'),
+      entity: value('ACCOUNT'),
+      entityData: ref('buildAccountResponse.results.callback'),
+      entityId: ref('getAccountInput.results.accountId'),
+    }, IGNORE_ERRORS),
+    code('Check Account Callback', 'check-account-callback.cjs'),
+  ], []),
+  respond('Return Account Response', 'buildAccountResponse.results.response'),
 ]);
 
 // A wizard table (jsonForm) whose form a code step builds when the wizard shows the page (shape as Subskribe's "Subsidiary
@@ -371,11 +389,9 @@ export function integration() {
     description: 'DealHub (Subskribe) → Rillet: posted invoices and their customers. MVP: happy paths, fixed mapping.',
     documentation: '',
     endpointType: 'flow_specific',
-    flows: [invoicePosted, createAccount, dealhubCallback, rilletWebhook, updateInvoicePayments, accountSync, accountSyncPlaceholder],
+    flows: [invoicePosted, createAccount, dealhubCallback, rilletWebhook, updateInvoicePayments, accountSync, dealhubAccountSync],
     labels: ['revhub'], // DealHub's label on its integrations (Xero has it too)
     name: 'Rillet',
-    // Keeps the flow (id, webhook URL, FIFO queue) on import instead of deleting and recreating it.
-    renameAttributes: { flows: [{ newName: 'Rillet Account Sync', oldName: 'Account Sync' }] },
     requiredConfigVars,
   };
 }

@@ -40,7 +40,8 @@ written: they set the step ids the code reads (`Get Account Input` → `getAccou
 
 ## Flow "Create Account Rillet"
 
-Webhook trigger, **Response type: Synchronous** (Invoice Posted reads its result through Invoke Flow).
+**Not called since v23**: Invoice Posted asks "Account Sync" instead (NetSuite keeps its old account flow too). Kept for
+any direct caller. Webhook trigger, **Response type: Synchronous**.
 
 | # | Step name | Component → action | Inputs |
 |---|---|---|---|
@@ -72,17 +73,9 @@ and ignores the status code. No stop step name may contain "account" (the router
 | 2c | Has Total | branch → If Condition is Met | branch "Yes": `isTrue(ref checkTotal.results.hasTotal)`, no steps; else → 2c.Else.1 |
 | 2c.Else.1 | Return Not Synced | stop-execution → Stop Execution | `statusCode` `200` · `jsonBody` = ref `checkTotal.results.response` |
 | 2d | Get Subsidiary | code | `steps/get-subsidiary.cjs`: the entity's row in Entity Subsidiary Mapping; none → `SUBSIDIARY_NOT_MAPPED` (PRD text), two subsidiaries → `MAPPING_INCOMPLETE`. Before any Rillet write |
-| 3 | Has ERP Id | branch → If Condition is Met | branch "Yes": `exists(ref getInvoicePayload.results.customerErpId)` (the Rillet customer DealHub links to the account, `accountSyncData.erpInternalId`; PRD Story 2: looked up first, never creating then: an id left from a previous ERP fails every invoice with `CUSTOMER_NOT_FOUND_IN_ERP`); else "Else" |
-| 3.Yes.1 | Get Customer | rillet → Get Customer | `connection` = cv Rillet Connection · `customerId` = ref `getInvoicePayload.results.customerErpId` |
-| 3.Else.1 | Find Customer | rillet → Find Customer by External Reference | `connection` = cv Rillet Connection · `externalReferenceType` = cv External Reference Type · `externalReferenceId` = ref `getInvoicePayload.results.accountId` |
-| 3.Else.2 | Customer Exists | branch → If Condition is Met | branch "Yes": `isTrue(ref findCustomer.results.found)`; else → 3.Else.2.Else.1 |
-| 3.Else.2.Else.1 | Sync Account | cross-flow → Invoke Flow | `flowName` = `Create Account Rillet` · `data` = ref `getInvoicePayload.results.accountFlowInput` |
-| 4 | Get Customer Id | code | `steps/get-customer-id.cjs`: ERP id found → it; gone from Rillet → `CUSTOMER_NOT_FOUND_IN_ERP`, no new customer, plus a FAILURE ACCOUNT callback (PRD Story 14); found by reference → it, plus the ACCOUNT callback with the ids; else the one Sync Account created (the account flow sent its own callback) |
-| 5 | Has Account Callback | branch → If Condition is Met | branch "Yes": `isTrue(ref getCustomerId.results.sendAccountCallback)` → 5.Yes.1, 5.Yes.2; else nothing. Before Has Customer, so "Return Customer Error" still ends the run |
-| 5.Yes.1 | Send Account Callback | dealhub-billy → Dealhub Callback | as Create Account Rillet's step 6, `entityData` = ref `getCustomerId.results.callback`, `entityId` = ref `getInvoicePayload.results.accountId`. **Step error handling: ignore** |
-| 5.Yes.2 | Check Account Callback | code | `steps/check-account-callback.cjs` (as Create Account Rillet's step 7) |
-| 6 | Has Customer | branch → If Condition is Met | branch "Yes": `isTrue(ref getCustomerId.results.found)`; else → 6.Else.1 |
-| 6.Else.1 | Return Customer Error | stop-execution → Stop Execution | `statusCode` `404` · `jsonBody` = ref `getCustomerId.results.response` |
+| 3 | Sync Account | cross-flow → Invoke Flow | `flowName` = `Account Sync` · `data` = ref `getInvoicePayload.results.accountSyncRequest` (NetSuite's shape: `calledFromInvoicePosted`, `syncSourceId` = invoice number, the account, its `accountSyncData`, the invoice's billing address and email). Account Sync finds, creates or updates the customer and sends the ACCOUNT callback itself |
+| 4 | Account Synced | branch → If Condition is Met | branch "Yes": `isTrue(ref syncAccount.results.accountSynced)`, no steps; else → 4.Else.1 |
+| 4.Else.1 | Return Customer Error | stop-execution → Stop Execution | `statusCode` `404` · `jsonBody` = ref `syncAccount.results` (`{ …, error }`): a failed account sync stops the invoice, as NetSuite |
 | 7 | Find Invoice | rillet → Find Invoice by External Reference | `connection` = cv Rillet Connection · `externalReferenceType` = `CUSTOMER_CUSTOM` · `externalReferenceId` = ref `getInvoicePayload.results.invoiceId` |
 | 8 | Invoice Exists | branch → If Condition is Met | branch "Yes": `isTrue(ref findInvoice.results.found)`; else branch "Else" |
 | 8.Yes.1 | Build Existing Invoice Response | code | `steps/build-invoice-response.cjs`; an invoice found by number in another subsidiary fails (`INVOICE_CREATE_FAILED`) instead of being linked (DealHub numbers per entity) |
@@ -184,18 +177,32 @@ read and update an account: the run logs the update it would send.
 | 5.Else.1 | Return Skipped | stop-execution | `jsonBody` = ref `checkCustomer.results` |
 | 6 | Sync Account Name | code | `steps/sync-account-name.cjs` (stub): logs `DealHub account <id>: would set name to "<name>" (no DealHub endpoint yet)`, returns `{ id, tranId, sent: false, reason }` |
 | 7 | Return Sync Response | stop-execution | `jsonBody` = ref `syncAccountName.results` |
-## Flow "Account Sync" (placeholder)
+## Flow "Account Sync" (DealHub → Rillet)
 
-DealHub's router hard-codes `Order Executed` (an `ACCOUNT` event) → the flow named "Account Sync" (TARGET Q29). DealHub
-→ Rillet account sync isn't built yet, so this flow skips the event. Webhook trigger, asynchronous. Returns
-`{ error, ignoreCallback: true }`: the DEV router sends no callback (as Xero's skips); a router without `ignoreCallback`
-would record a FAILURE "not built yet" rather than a SUCCESS with no ERP id.
+NetSuite's Account Sync, small (design `docs/superpowers/specs/2026-12-03-rillet-account-sync-design.md`). Callers:
+DealHub's router, by name (today `Order Executed`, a temporary remap: TARGET Q29), and Invoice Posted for every invoice.
+Webhook trigger, **Response type: Synchronous**, always 200 (Invoke Flow throws on other statuses). Rillet errors are
+ignored by their steps and answered as FAILURE.
 
 | # | Step name | Component → action | Inputs |
 |---|---|---|---|
 | 1 | Account Sync Trigger | webhook-triggers → Universal Webhook | defaults |
-| 2 | Skip Account | code | `steps/account-sync-placeholder.cjs`: logs `Account Sync: not built yet, <entity> <entityId> skipped` (no account data) |
-| 3 | Return Account Response | stop-execution | `jsonBody` = ref `skipAccount.results` |
+| 2 | Get Account Input | code | `steps/account-sync-input.cjs`: one reader for the router's envelope and Invoice Posted's request (account id, name, ERP id when `accountSyncData.objectType` is ACCOUNT, billing address and email, `syncSourceId`, `objectUpdatedOn`, `calledFromInvoicePosted`, idempotency key) |
+| 3 | Build Customer | code | `steps/build-customer.cjs` (Create Account Rillet's: the one source of the Rillet body). **Step error handling: ignore** (no name → FAILURE answer) |
+| 4 | Has ERP Id | branch → If Condition is Met | branch "Yes": `exists(ref getAccountInput.results.erpId)`; else "Else" |
+| 4.Yes.1 | Get Customer | rillet → Get Customer | `customerId` = ref `getAccountInput.results.erpId`. **Ignore** |
+| 4.Else.1 | Find Customer | rillet → Find Customer by External Reference | cv External Reference Type · ref `getAccountInput.results.accountId`. **Ignore** |
+| 5 | Decide Account Sync | code | `steps/decide-account-sync.cjs`: `create` (not found), `update` (only what differs: name with name on invoice; a complete billing address replaces the list and `address`; email only when Rillet has none), `none`, or `fail` (lookup error; ERP id gone: `CUSTOMER_NOT_FOUND_IN_ERP`) |
+| 6 | Sync Action | branch → Branch on Expression | "Create": `equal(ref decideAccountSync.results.action, "create")`; "Update": `… "update"`; else nothing |
+| 6.Create.1 | Create Customer | rillet → Create Customer | `customer` = ref `buildCustomer.results` · `idempotencyKey` = ref `getAccountInput.results.idempotencyKey`. **Ignore** |
+| 6.Create.2 | Create Failed | branch → If Condition is Met | "Yes": `exists(ref createCustomer.results.error)` → 6.Create.2.Yes.1 |
+| 6.Create.2.Yes.1 | Find Customer Again | rillet → Find Customer by External Reference | as 4.Else.1: another run created it (409) → reused, as NetSuite's "Duplicate". **Ignore** |
+| 6.Update.1 | Update Customer Fields | rillet → Update Customer Fields | `customerId` = ref `decideAccountSync.results.customerId` · `fields` = ref `decideAccountSync.results.fields`. **Ignore** |
+| 7 | Build Account Response | code | `steps/account-sync-response.cjs`: router answer `{ id, tranId, syncSourceId, objectUpdatedOn, flowSyncMessage }` or `{ error, status, syncSourceId }`; Invoice Posted answer `{ id, tranId, accountSynced, error, ignoreCallback: true }`; the ACCOUNT `callback` |
+| 8 | Called From Invoice Posted | branch → If Condition is Met | "Yes": `isTrue(ref getAccountInput.results.calledFromInvoicePosted)` → 8.Yes.1, 8.Yes.2 |
+| 8.Yes.1 | Send Account Callback | dealhub-billy → Dealhub Callback | `entity` = `ACCOUNT` · `entityId` = ref `getAccountInput.results.accountId` · `entityData` = ref `buildAccountResponse.results.callback`. **Ignore** |
+| 8.Yes.2 | Check Account Callback | code | `steps/check-account-callback.cjs` |
+| 9 | Return Account Response | stop-execution → Stop Execution | `statusCode` `200` · `jsonBody` = ref `buildAccountResponse.results.response` |
 
 ## Mocked runs (designer test config)
 
@@ -208,7 +215,7 @@ invented data) on stdout and what to check on stderr; `--list` shows the runs. A
 
 | Run | Flow | Body |
 |---|---|---|
-| 1, 2 | Create Account Rillet | what Invoice Posted sends through Invoke Flow (`accountFlowInput`) for `ACCT-<N>` |
+| 1, 2 | Account Sync | what Invoice Posted sends through Invoke Flow (`accountSyncRequest`) for `ACCT-<N>` |
 | 3, 4 | Invoice Posted | invoice `INV-ID-<N>` / `INV-TEST-<N>` for `ACCT-<N>` |
 | 5 | Dealhub Callback | the router's callback for run 3's invoice (`--rillet-id <Rillet invoice id>`) |
 | 6 | Invoice Posted | invoice `INV-ID-<N>-bad` for `ACCT-<N>` (no new customer), line 1 without `amount` |

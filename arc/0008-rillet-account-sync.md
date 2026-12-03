@@ -61,7 +61,8 @@ contacts beyond the billing contact already mapped by Build Customer.
 - [ ] Flow, steps, tests, YAML; mocked runs; end-to-end with DealHub
 
 ### Phase 2: DealHub → Rillet
-- [ ] Flow, steps, tests, YAML; mocked runs; end-to-end with DealHub
+- [ ] Flow, steps, tests, YAML; mocked runs; end-to-end with DealHub. Built 2026-12-03 ("Account Sync", NetSuite's way,
+      design `docs/superpowers/specs/2026-12-03-rillet-account-sync-design.md`); release and DEV checks pending
 
 ## Open questions
 - Which DealHub account fields may the ERP change (DealHub is the source of truth: maybe none, only the ERP ids)?
@@ -120,3 +121,4 @@ contacts beyond the billing contact already mapped by Build Customer.
 - 2026-12-03: v22 on the instance, checked: an executed order's `Order Executed` reached the placeholder, which skipped it;
   the router honoured `ignoreCallback` (no account callback). The order's invoice synced as before (callback SUCCESS).
   Open: a Rillet customer edit → Rillet Account Sync.
+- 2026-12-03: "Account Sync" (DealHub → Rillet) built as NetSuite's Account Sync, small (9 top-level steps, 4 code): one reader for the router and Invoice Posted, find by ERP id or reference, create (409 → re-find and reuse) or update changed fields, NetSuite's answers; Invoice Posted calls it. The router's `Order Executed` remap is temporary (DealHub's developer). Not released yet.

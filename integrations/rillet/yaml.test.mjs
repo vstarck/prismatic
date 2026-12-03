@@ -32,8 +32,6 @@ const CODES = [
   ['Invoice Posted', 'Get Invoice Payload', 'get-invoice-payload.cjs'],
   ['Invoice Posted', 'Get Subsidiary', 'get-subsidiary.cjs'],
   ['Invoice Posted', 'Check Total', 'check-total.cjs'],
-  ['Invoice Posted', 'Get Customer Id', 'get-customer-id.cjs'],
-  ['Invoice Posted', 'Check Account Callback', 'check-account-callback.cjs'],
   ['Invoice Posted', 'Validate Line', 'validate-line.cjs'],
   ['Invoice Posted', 'Build Line', 'build-line.cjs'],
   ['Invoice Posted', 'Build Invoice', 'build-invoice.cjs'],
@@ -50,7 +48,11 @@ const CODES = [
   ['Rillet Account Sync', 'Get Input', 'get-customer-input.cjs'],
   ['Rillet Account Sync', 'Check Customer', 'check-customer.cjs'],
   ['Rillet Account Sync', 'Sync Account Name', 'sync-account-name.cjs'],
-  ['Account Sync', 'Skip Account', 'account-sync-placeholder.cjs'],
+  ['Account Sync', 'Get Account Input', 'account-sync-input.cjs'],
+  ['Account Sync', 'Build Customer', 'build-customer.cjs'],
+  ['Account Sync', 'Decide Account Sync', 'decide-account-sync.cjs'],
+  ['Account Sync', 'Build Account Response', 'account-sync-response.cjs'],
+  ['Account Sync', 'Check Account Callback', 'check-account-callback.cjs'],
 ];
 
 // Maintainer, 2026-11-23: a DealHub developer will maintain these blocks, so they ship as written, comments included
@@ -98,53 +100,39 @@ test('branch names stay strings under YAML 1.1', () => {
     ...(s.branches ?? []).map((b) => b.name),
     ...(s.inputs.conditions?.value ?? []).map((c) => c.name),
   ]));
-  assert.equal(names.length, 47);
-  assert.ok(names.every((n) => ['Yes', 'Else', 'Payments', 'Account'].includes(n)), names.join());
+  assert.equal(names.length, 52);
+  assert.ok(names.every((n) => ['Yes', 'Else', 'Payments', 'Account', 'Create', 'Update'].includes(n)), names.join());
   // The same trap for picklist values: an unquoted Off would reach Prismatic as false.
   const lever = parse(render(), { version: '1.1' }).requiredConfigVars.find((v) => v.key === 'Payment Sync');
   assert.deepEqual([lever.defaultValue, lever.pickList], ['As DealHub', ['As DealHub', 'Inbound only (Rillet -> DealHub)', 'Outbound only (DealHub -> Rillet)', 'Off']]);
 });
 
-// PRD Story 2: by the ERP id DealHub holds first (no create then), else by our reference (callback with the ids), else
-// the account flow creates it. Story 8: zero and negative totals stop before any Rillet write.
-test('Invoice Posted finds the customer itself and invokes the account flow only when it is missing', () => {
+// NetSuite's way (design 2026-12-03): Invoice Posted asks Account Sync for its customer, after the checks and the
+// subsidiary and before any Rillet write; a failed account sync stops the invoice. Story 8 totals stop first.
+test('Invoice Posted gets its customer from Account Sync', () => {
   assert.deepEqual(flow('Invoice Posted').map((s) => s.name), [
     'Invoice Posted Trigger',
     'Get Invoice Payload',
     'Check Total',
     'Has Total',
     'Get Subsidiary',
-    'Has ERP Id',
-    'Get Customer Id',
-    'Has Account Callback',
-    'Has Customer',
+    'Sync Account',
+    'Account Synced',
     'Find Invoice',
     'Invoice Exists',
     'Build Invoice Response',
     'Held For Approval',
     'Return Invoice Response',
   ]);
-  assert.deepEqual(find('Invoice Posted', 'Find Customer').inputs.externalReferenceId, {
-    type: 'reference',
-    value: 'getInvoicePayload.results.accountId',
-  });
   assert.deepEqual(branch('Invoice Posted', 'Has Total', 'Else'), ['Return Not Synced']);
   assert.equal(find('Invoice Posted', 'Return Not Synced').inputs.jsonBody.value, 'checkTotal.results.response');
-  const hasErpId = find('Invoice Posted', 'Has ERP Id').inputs.conditions.value[0].value;
-  assert.deepEqual(hasErpId, ['and', ['exists', { name: '', type: 'reference', value: 'getInvoicePayload.results.customerErpId' }]]);
-  assert.deepEqual(branch('Invoice Posted', 'Has ERP Id', 'Yes'), ['Get Customer']);
-  assert.deepEqual(find('Invoice Posted', 'Get Customer').inputs.customerId, {
-    type: 'reference',
-    value: 'getInvoicePayload.results.customerErpId',
+  assert.deepEqual(find('Invoice Posted', 'Sync Account').inputs, {
+    data: { type: 'reference', value: 'getInvoicePayload.results.accountSyncRequest' },
+    flowName: { type: 'value', value: 'Account Sync' },
   });
-  assert.deepEqual(branch('Invoice Posted', 'Has ERP Id', 'Else'), ['Find Customer', 'Customer Exists']);
-  assert.deepEqual(branch('Invoice Posted', 'Customer Exists', 'Yes'), []);
-  assert.deepEqual(branch('Invoice Posted', 'Customer Exists', 'Else'), ['Sync Account']);
-  assert.deepEqual(branch('Invoice Posted', 'Has Account Callback', 'Yes'), ['Send Account Callback', 'Check Account Callback']);
-  const accountCallback = find('Invoice Posted', 'Send Account Callback');
-  assert.deepEqual(accountCallback.inputs.entity, { type: 'value', value: 'ACCOUNT' });
-  assert.deepEqual(accountCallback.inputs.entityData, { type: 'reference', value: 'getCustomerId.results.callback' });
-  assert.equal(accountCallback.errorConfig.errorHandlerType, 'ignore');
+  const synced = find('Invoice Posted', 'Account Synced').inputs.conditions.value[0].value;
+  assert.deepEqual(synced, ['and', ['isTrue', { name: '', type: 'reference', value: 'syncAccount.results.accountSynced' }]]);
+  assert.deepEqual(branch('Invoice Posted', 'Account Synced', 'Else'), ['Return Customer Error']);
   assert.deepEqual(branch('Invoice Posted', 'Invoice Exists', 'Yes'), ['Build Existing Invoice Response', 'Return Existing Invoice']);
   assert.deepEqual(branch('Invoice Posted', 'Invoice Exists', 'Else'), ['Loop Over Items', 'Build Invoice', 'Create Invoice']);
 });
@@ -200,17 +188,16 @@ const stop = (flowName, stepName) => {
 };
 
 test('early returns stop with a status per case', () => {
-  assert.deepEqual(branch('Invoice Posted', 'Has Customer', 'Else'), ['Return Customer Error']);
   assert.deepEqual(branch('Invoice Posted', 'Line Valid', 'Else'), ['Return Line Error']);
   assert.deepEqual(stop('Invoice Posted', 'Return Line Error'), ['400', 'validateLine.results.response']);
-  assert.deepEqual(stop('Invoice Posted', 'Return Customer Error'), ['404', 'getCustomerId.results.response']);
+  assert.deepEqual(stop('Invoice Posted', 'Return Customer Error'), ['404', 'syncAccount.results']);
   assert.deepEqual(stop('Invoice Posted', 'Return Existing Invoice'), ['200', 'buildExistingInvoiceResponse.results.response']);
   assert.deepEqual(branch('Invoice Posted', 'Held For Approval', 'Yes'), ['Return Approval Pending']);
   assert.deepEqual(stop('Invoice Posted', 'Return Approval Pending'), ['202', 'buildInvoiceResponse.results.response']);
   assert.deepEqual(stop('Invoice Posted', 'Return Invoice Response'), ['200', 'buildInvoiceResponse.results.response']);
   assert.deepEqual(branch('Create Account Rillet', 'Has Customer', 'Else'), ['Return Customer Error']);
   // 200: Invoke Flow (Spectral's invokeFlow, a plain axios.post) throws on a non-2xx answer, which would hide the typed
-  // reason from Invoice Posted's Get Customer Id. Callers read `error` from the body, as the router does.
+  // reason from its caller. Callers read `error` from the body, as the router does.
   assert.deepEqual(stop('Create Account Rillet', 'Return Customer Error'), ['200', 'buildAccountResponse.results.response']);
 });
 
@@ -245,7 +232,7 @@ test('flows match the router contract', () => {
     ['Rillet Webhook', false, 'customer_optional'],
     ['Update Invoice Payments', false, 'customer_optional'],
     ['Rillet Account Sync', false, 'customer_optional'],
-    ['Account Sync', false, 'customer_optional'],
+    ['Account Sync', true, 'customer_optional'],
   ]);
   assert.equal(doc.endpointType, 'flow_specific');
 });
@@ -352,7 +339,7 @@ test('Update Invoice Payments: async; Is Ours Else = Return Skipped; loop body =
 
 test('every rillet step pins version 20', () => {
   const rillet = doc.flows.flatMap((f) => allSteps(f.steps)).filter((s) => s.action.component.key === 'rillet');
-  assert.equal(rillet.length, 10); // 6 in the invoice and account flows, the trigger, Get Invoice, List Invoice Payments, Get Customer
+  assert.equal(rillet.length, 13); // Invoice Posted 2, Create Account Rillet 2, Account Sync 5, trigger, Get Invoice, List Invoice Payments, Get Customer
   for (const s of rillet) assert.equal(s.action.component.version, 20, s.name);
 });
 
@@ -434,11 +421,49 @@ test('DealHub API Key: an empty org-only string, hidden from the customer, on th
   assert.equal(page.indexOf('DealHub API Key'), page.indexOf('External Reference Type') + 1);
 });
 
-// DealHub's live router maps the Order Executed event to a flow named "Account Sync" (2026-12-03, TARGET Q29): that name
-// is DealHub's, for DealHub -> ERP account events. Ours (Rillet -> DealHub) was renamed in place, keeping the flow.
-test('Account Sync is a placeholder for Order Executed; the old flow is renamed in place', () => {
-  assert.deepEqual(flow('Account Sync').map((s) => s.name), ['Account Sync Trigger', 'Skip Account', 'Return Account Response']);
-  assert.equal(find('Account Sync', 'Return Account Response').inputs.jsonBody.value, 'skipAccount.results');
-  assert.equal(doc.flows.find((f) => f.name === 'Account Sync').isSynchronous, false);
-  assert.deepEqual(doc.renameAttributes, { flows: [{ newName: 'Rillet Account Sync', oldName: 'Account Sync' }] });
+// DealHub → Rillet (design 2026-12-03): NetSuite's Account Sync, small. Called by DealHub's router (today Order Executed)
+// and by Invoice Posted. Rillet errors are ignored by their steps and answered as FAILURE; always 200.
+test('Account Sync: find by ERP id or reference, then create, update or nothing; answer and, for invoices, call back', () => {
+  const accountSync = doc.flows.find((f) => f.name === 'Account Sync');
+  assert.equal(accountSync.isSynchronous, true);
+  assert.deepEqual(flow('Account Sync').map((s) => s.name), [
+    'Account Sync Trigger',
+    'Get Account Input',
+    'Build Customer',
+    'Has ERP Id',
+    'Decide Account Sync',
+    'Sync Action',
+    'Build Account Response',
+    'Called From Invoice Posted',
+    'Return Account Response',
+  ]);
+  const ref = (value) => ({ type: 'reference', value });
+  const hasErpId = find('Account Sync', 'Has ERP Id').inputs.conditions.value[0].value;
+  assert.deepEqual(hasErpId, ['and', ['exists', { name: '', ...ref('getAccountInput.results.erpId') }]]);
+  assert.deepEqual(branch('Account Sync', 'Has ERP Id', 'Yes'), ['Get Customer']);
+  assert.deepEqual(branch('Account Sync', 'Has ERP Id', 'Else'), ['Find Customer']);
+  assert.deepEqual(find('Account Sync', 'Get Customer').inputs.customerId, ref('getAccountInput.results.erpId'));
+  const actions = find('Account Sync', 'Sync Action').inputs.conditions.value;
+  assert.deepEqual(actions.map((c) => c.value[1][2].value), ['create', 'update']);
+  assert.deepEqual(actions[0].value[1][1], { name: '', ...ref('decideAccountSync.results.action') });
+  assert.deepEqual(branch('Account Sync', 'Sync Action', 'Create'), ['Create Customer', 'Create Failed']);
+  assert.deepEqual(branch('Account Sync', 'Sync Action', 'Update'), ['Update Customer Fields']);
+  assert.deepEqual(branch('Account Sync', 'Sync Action', 'Else'), []);
+  const createFailed = find('Account Sync', 'Create Failed').inputs.conditions.value[0].value;
+  assert.deepEqual(createFailed, ['and', ['exists', { name: '', ...ref('createCustomer.results.error') }]]);
+  assert.deepEqual(branch('Account Sync', 'Create Failed', 'Yes'), ['Find Customer Again']);
+  const create = find('Account Sync', 'Create Customer').inputs;
+  assert.deepEqual([create.customer, create.idempotencyKey], [ref('buildCustomer.results'), ref('getAccountInput.results.idempotencyKey')]);
+  const update = find('Account Sync', 'Update Customer Fields').inputs;
+  assert.deepEqual([update.customerId, update.fields], [ref('decideAccountSync.results.customerId'), ref('decideAccountSync.results.fields')]);
+  assert.deepEqual(branch('Account Sync', 'Called From Invoice Posted', 'Yes'), ['Send Account Callback', 'Check Account Callback']);
+  assert.deepEqual(find('Account Sync', 'Send Account Callback').inputs.entityData, ref('buildAccountResponse.results.callback'));
+  assert.deepEqual(stop('Account Sync', 'Return Account Response'), ['200', 'buildAccountResponse.results.response']);
+  const ignored = ['Build Customer', 'Get Customer', 'Find Customer', 'Create Customer', 'Find Customer Again', 'Update Customer Fields', 'Send Account Callback'];
+  for (const name of ignored) assert.equal(find('Account Sync', name).errorConfig?.errorHandlerType, 'ignore', name);
+});
+
+// v22's renameAttributes was import-only: shipped again, it would rename the new "Account Sync".
+test('no renameAttributes in the integration', () => {
+  assert.equal('renameAttributes' in doc, false);
 });
