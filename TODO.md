@@ -27,7 +27,6 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 
 ## Not yet verified (Rillet MVP)
 - [ ] After the demo: empty "DealHub API Key" on the DEV instance, and ask DealHub to revoke or rotate the key (never expires, full tenant access?), or for a read-only one. Until then org users who open the instance wizard can read it · 0005 · @maintainer
-- [ ] v21 (entity dropdown, demo): the Subsidiaries page with DealHub API Key empty (typed) and set (3 entities; saved `ENT-WNKGYB2` row still selected); confirms a string config var reaches the form as `contextValue` · 0005 · @maintainer
 - [ ] v20 (account failures, 2026-12-02): instance update (maintainer); designer mocked run 1 (trimmed results, failed account callback logged at error level, the Ignore `error` shape) and run 5 (Dealhub Callback run fails); account failure end to end (External Reference Type set to an unknown slug on the instance, a new DealHub account's invoice → account FAILURE, invoice CUSTOMER_NOT_FOUND_IN_ERP; restore, resync → SUCCESS; needs approval) · 0005 · @maintainer
 - [ ] A bad invoice line through the real router: DealHub shows FAILURE (designer run 6 ends at "Return Line Error"; the router reads the last-ended step) · 0005
 - [ ] A failure end to end (e.g. wrong Product Id): what DealHub shows · 0005
@@ -46,6 +45,7 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 - [ ] `rillet` Find Customer / Create Customer return the whole Rillet customer, but the flows read only `id` (personal data only where used, 2026-12-02): return less, or a slimmer action · 0005 · @us
 
 ## Done
+- [x] 2026-12-03: v21 on the instance; Subsidiaries page lists the 3 DealHub entities with DealHub API Key set (a string config var reaches the form as `contextValue`); saved `ENT-WNKGYB2` row still selected (maintainer screenshot) · 0005
 - [x] 2026-12-03: Old plan workspaces deleted (`.superpowers/sdd/` rillet-mvp, list-invoice-payments, payments-webhook) and the merged branch `feat/rillet-list-invoice-payments`; `feat/rillet-mvp` was already merged and gone · 0005
 - [x] 2026-12-01: Create Customer Idempotency Key: rillet v17 and integration v14 published (sandbox: honoured sequentially and concurrently; another body → 409; failed creates not stored) · 0005
 - [x] 2026-12-01: Readability cleanup released: integration v13 (verified end to end on INV-000005), `rillet` v16 · 0005/0007

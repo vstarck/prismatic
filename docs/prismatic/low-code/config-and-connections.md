@@ -174,7 +174,9 @@ The Code connector (`code`) offers four data sources. Each takes the inputs **Co
 
 - The code must return `{ result: … }`. The return shapes come from the custom-data-source docs.
   The Code connector page lists only keys and types.
-- The low-code docs say nothing about Context Value. Its purpose is UNVERIFIED.
+- The low-code docs say nothing about Context Value. **Observed:** a config var reference there reaches the code as
+  `contextValue`, as its value: a boolean var compared with `"false"` (DealHub's NetSuite export), and a string var (an
+  API key) used as is (Rillet integration v21, DEV instance, 2026-12-03). One slot per data source.
 - Use a code data source when the source is one-off, simple, or not covered by a connector. Put it in a
   custom component when it is reused, complex or needs unit tests.
 - Large data sources can freeze the UI. The code-native Slack example caps itself at 10,000 channels
