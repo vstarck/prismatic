@@ -1765,7 +1765,7 @@ flows:
         name: Return Callback Response
   - description: >-
       Rillet webhook for this instance: verified by the trigger; payment updates
-      go to Update Invoice Payments, customer updates to Account Sync.
+      go to Update Invoice Payments, customer updates to Rillet Account Sync.
     endpointSecurityType: customer_optional
     isAgentFlow: false
     isSynchronous: false
@@ -1860,8 +1860,8 @@ flows:
                     value: getEvent.results.flowInput
                   flowName:
                     type: value
-                    value: Account Sync
-                name: Invoke Account Sync
+                    value: Rillet Account Sync
+                name: Invoke Rillet Account Sync
           - name: Else
             steps: []
         description: ''
@@ -2470,7 +2470,7 @@ flows:
     endpointSecurityType: customer_optional
     isAgentFlow: false
     isSynchronous: false
-    name: Account Sync
+    name: Rillet Account Sync
     queueConfig:
       singletonExecutions: false
       usesFifoQueue: true
@@ -2496,7 +2496,7 @@ flows:
             type: value
             value: ''
         isTrigger: true
-        name: Account Sync Trigger
+        name: Rillet Account Sync Trigger
       - action:
           component:
             isPublic: true
@@ -2512,10 +2512,10 @@ flows:
               call): everything else is re-read from Rillet.
 
               module.exports = async (_context, stepResults) => {
-                const data = stepResults.accountSyncTrigger.results.body.data;
+                const data = stepResults.rilletAccountSyncTrigger.results.body.data;
                 const isPlainObject = data !== null && typeof data === "object" && !Array.isArray(data);
                 const customerId = isPlainObject && typeof data.customerId === "string" ? data.customerId.trim() : "";
-                if (!customerId || Object.keys(data).length !== 1) throw new Error("Account Sync expects { customerId }");
+                if (!customerId || Object.keys(data).length !== 1) throw new Error("Rillet Account Sync expects { customerId }");
 
                 return { data: { customerId } };
               };
@@ -2676,6 +2676,83 @@ flows:
             type: value
             value: '200'
         name: Return Sync Response
+  - description: >-
+      Placeholder: DealHub's router sends Order Executed (account) events to
+      this flow. DealHub → Rillet account sync is not built yet: the event is
+      skipped, with no callback.
+    endpointSecurityType: customer_optional
+    isAgentFlow: false
+    isSynchronous: false
+    name: Account Sync
+    steps:
+      - action:
+          component:
+            isPublic: true
+            key: webhook-triggers
+            version: 9
+          key: webhook
+        description: ''
+        inputs:
+          body:
+            type: value
+            value: ''
+          contentType:
+            type: value
+            value: ''
+          headers:
+            type: complex
+            value: []
+          statusCode:
+            type: value
+            value: ''
+        isTrigger: true
+        name: Account Sync Trigger
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 11
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: >
+              // Placeholder: DealHub's router hard-codes Order Executed
+              (ACCOUNT) → a flow named "Account Sync". DealHub → Rillet
+
+              // account sync isn't built yet (TARGET Q29), so skip:
+              `ignoreCallback` stops the router's callback, as Xero's skips.
+
+              module.exports = async ({ logger }, stepResults) => {
+                const data = stepResults.accountSyncTrigger.results.body.data;
+                const event = data && typeof data === "object" && data.entityId ? `${data.entity} ${data.entityId}` : "event";
+                logger.info(`Account Sync: not built yet, ${event} skipped`);
+
+                return { data: { error: "Account Sync (DealHub → Rillet) is not built yet", ignoreCallback: true } };
+              };
+        name: Skip Account
+      - action:
+          component:
+            isPublic: true
+            key: stop-execution
+            version: 5
+          key: stopExecution
+        description: ''
+        inputs:
+          contentType:
+            type: value
+            value: application/json
+          headers:
+            type: complex
+            value: []
+          jsonBody:
+            type: reference
+            value: skipAccount.results
+          statusCode:
+            type: value
+            value: '200'
+        name: Return Account Response
 labels:
   - revhub
 name: Rillet
