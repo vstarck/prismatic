@@ -79,7 +79,7 @@ Additive changes only: existing callers (Xero, NetSuite) must not break.
 2. **`callFlow` ignores errors,** so an event Prismatic refuses (rate limit, concurrency limit) is dropped silently.
 3. **The "prismatic invoice sync" job** shows Successful as soon as the event is handed to Prismatic, even when the ERP
    sync fails (seen 2026-12-01): only the invoice's ERP Sync Status shows the outcome.
-4. **`Order Executed` → "Account Sync" (added 2026-12-03).** The router now maps `Order Executed` (an `ACCOUNT`
+4. *(Partly answered 2026-12-03, Slack: a temporary hack; sales order execution gets its own flow later and the remap goes. Open: the account event that replaces it, and the flow contract.)* **`Order Executed` → "Account Sync" (added 2026-12-03).** The router now maps `Order Executed` (an `ACCOUNT`
    event sent when an order is executed) to a flow named "Account Sync". What contract does DealHub expect from that
    flow: create or update the customer in the ERP, from `{ account, billingAddress, shippingAddress, entity }`, and
    return the ERP id (`id`/`tranId`, as the router's success callback reads)? Is it meant for every ERP? In Rillet,

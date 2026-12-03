@@ -22,6 +22,12 @@ configurable field mapping; Rillet → DealHub (that's "Rillet Account Sync", un
 customer for one account; an invoice blocked by a DealHub callback hiccup.
 
 ## Facts (with sources)
+- **The `Order Executed` → "Account Sync" remap is temporary** (DealHub's developer, Slack, 2026-12-03): a hack for
+  every integration; sales order execution gets its own flow later and the remap goes. So the stable callers are
+  Invoice Posted and DealHub's future account event; `Order Executed` is today's. The flow must not depend on
+  `Order Executed` specifics (it reads the envelope NetSuite's Account Sync reads). When the remap goes, `Order
+  Executed` (or its successor name) lands in our instance's first flow by API order unless a flow carries its name:
+  a skip flow then, as the placeholder does today (TODO).
 - Router → flow body (real, `Order Executed`, 2026-12-03 15:24, `.tmp/order-executed.json`, not in git):
   `{ dataPayload: { account, billingAddress, shippingAddress, entity }, account, entityId (account id),
   entity: "ACCOUNT", customerExternalId, syncSourceId }`. No contacts (no email); addresses may be incomplete (that one:

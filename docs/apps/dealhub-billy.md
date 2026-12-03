@@ -75,6 +75,8 @@ Create Account Rillet, Dealhub Callback, so unmatched events would land in **Acc
 on is UNVERIFIED. The fallback branch posts and stops: no wait, no callback to DealHub.
 _(source: `prism graphql query` on the instance's `flowConfigs` + router `Get Webhook URL v3` step, 2026-12-03)_
 
+**DealHub's developer (Slack, 2026-12-03):** a temporary hack for every integration on the router; sales order execution will get its own flow, and the remap should be removed. While testing account sync, order execution (also in Billy) triggered only Account Sync.
+
 ⚠ **The live router maps `Order Executed` → flow `Account Sync`** (hard-coded in "Get Flow Name" and "Build WebhookUrl
 Query"), and checks whether the called flow is async ("Flow Type", "Flow Is Async?": an `executionId` in the response)
 before the 100 s sleep. Neither is in our 2026-11-17 export, which is out of date. _(source: DEV Subskribe Generic

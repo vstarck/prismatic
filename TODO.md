@@ -39,6 +39,7 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 - [ ] Same idempotency key after a rejected proposal; two copies of one event at once with approvals off · 0005
 
 ## Later
+- [ ] When DealHub removes the `Order Executed` → Account Sync remap (temporary, Slack 2026-12-03) and adds a sales-order flow: add a skip flow with that event's name (Rillet has no sales orders), or it lands in our first flow · 0008 · @us
 - [ ] Entity dropdown / mapping source (TARGET Q11): `GET /entities` works on the tenant host with a per-tenant `X-API-Key` (2026-12-03, `docs/apps/dealhub-billy.md`), and each entity has an `erpId` field an admin fills in DealHub's UI (the maintainer entered the Rillet subsidiary ids on 2026-12-02), so a DealHub-side mapping already exists. Decide: keep our wizard mapping, fill the dropdown from `/entities` (needs the key per instance), or read the subsidiary from DealHub's `erpId` (not in the invoice event today). Ask DealHub: is entity `erpId` meant to hold the ERP subsidiary (as NetSuite's?), should it drive the subsidiary, can the event carry it, `/entities` under `/prismatic/` with the Billy connection. Then delete the "Entities Probe" flow in DEV – Rillet · 0005 · @maintainer
 - [ ] `Payment Sync` lever left off: make it visible beyond the logs (Rillet → DealHub has no DealHub-side trace) · 0007 · @us
 - [ ] Use `accountSyncData.erpInternalId` to skip Find Customer · 0005
