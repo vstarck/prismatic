@@ -171,8 +171,9 @@ Subskribe API key (JWT, claims `iss` Subskribe, `tid` = tenant, no `exp`), issue
 connection's HMAC. Answer: a JSON array of entities `{ entityId, displayId, name, prorationScheme, prorationMode,
 invoiceConfigId, invoiceConfig, creditMemoConfig, timezone, functionalCurrency, wireInstruction, companyContact (personal
 data: name, email, address), accountReceivableContact, erpId, taxId }`. DEV has 3: `ENT-TE657BZ` (DHUS, USD), `ENT-34XEK8K`
-(DHUK, GBP), `ENT-WNKGYB2` (ENT-1, USD). **`erpId` holds the Rillet subsidiary id** where set: DHUS → the Rillet US
-subsidiary (`01a10f22-87ae-…`, as our mapping), DHUK → `01a10f22-b7f6-…`; ENT-1 `null`. The invoice event's `entity` has
+(DHUK, GBP), `ENT-WNKGYB2` (ENT-1, USD). **`erpId`** is a per-entity field an admin fills in DealHub's UI: the
+maintainer entered the Rillet subsidiary ids on 2026-12-02 (DHUS → the Rillet US subsidiary `01a10f22-87ae-…`, as our
+mapping; DHUK → `01a10f22-b7f6-…`); ENT-1 left `null`. DealHub doesn't derive it. The invoice event's `entity` has
 no `erpId` (real DEV payloads, 2026-11-18/25: `entityId, displayId, name, prorationScheme, prorationMode,
 invoiceConfigId, functionalCurrency`).
 
