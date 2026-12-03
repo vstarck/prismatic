@@ -6,7 +6,7 @@
 | Component key | `sendgrid` |
 | Versions in our exports | v7 (1 step), v15 (1 step), v19 (1 step), v82 (1 step) |
 | Used in | dacodes-stm/netsuite-v1.yaml, dealhub-dev/dev-rillet-export.yml, dealhub-dev/netsuite-v-1-export.yml, dealhub-dev/xero-export.yml |
-| Docs | https://prismatic.io/docs/components/sendgrid · `pdocs show '#427'` |
+| Docs | https://prismatic.io/docs/components/sendgrid · `pdocs show '#438'` |
 
 **Legend:** ✅ YAML key seen in a real export (safe to write) · ❓ docs label with no observed key (UNVERIFIED: get it from an export, never guess) · ⚠️ key seen in an export (safe to write) but not matched to a docs label · ≈ label matched to the key by name similarity (inference).
 

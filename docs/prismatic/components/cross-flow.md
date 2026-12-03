@@ -4,13 +4,13 @@
 | | |
 |---|---|
 | Component key | `cross-flow` |
-| Versions in our exports | v2 (35 steps), v3 (15 steps), v4 (3 steps) |
+| Versions in our exports | v2 (35 steps), v3 (15 steps), v4 (5 steps) |
 | Used in | dacodes-stm/netsuite-v1.yaml, dealhub-dev/dev-rillet-export.yml, dealhub-dev/netsuite-v-1-export.yml, dealhub-dev/sage-native-export.yml, dealhub-dev/xero-export.yml, rillet-webhook-capture/rillet-webhook-capture-export.yml, rillet/rillet-export.yml |
-| Docs | https://prismatic.io/docs/components/cross-flow · `pdocs show '#516'` |
+| Docs | https://prismatic.io/docs/components/cross-flow · `pdocs show '#527'` |
 
 **Legend:** ✅ YAML key seen in a real export (safe to write) · ❓ docs label with no observed key (UNVERIFIED: get it from an export, never guess) · ⚠️ key seen in an export (safe to write) but not matched to a docs label · ≈ label matched to the key by name similarity (inference).
 
-## `invokeFlow` ("Invoke Flow"): used in 40 steps
+## `invokeFlow` ("Invoke Flow"): used in 42 steps
 
 > Invokes another flow and passes data to that flow.
 

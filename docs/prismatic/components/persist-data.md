@@ -6,7 +6,7 @@
 | Component key | `persist-data` |
 | Versions in our exports | v9 (29 steps), v11 (21 steps), v33 (15 steps) |
 | Used in | dacodes-stm/netsuite-v1.yaml, dealhub-dev/netsuite-v-1-export.yml, dealhub-dev/sage-native-export.yml, dealhub-dev/xero-export.yml |
-| Docs | https://prismatic.io/docs/components/persist-data · `pdocs show '#506'` |
+| Docs | https://prismatic.io/docs/components/persist-data · `pdocs show '#517'` |
 
 **Legend:** ✅ YAML key seen in a real export (safe to write) · ❓ docs label with no observed key (UNVERIFIED: get it from an export, never guess) · ⚠️ key seen in an export (safe to write) but not matched to a docs label · ≈ label matched to the key by name similarity (inference).
 

@@ -6,7 +6,7 @@
 | Component key | `xero` |
 | Versions in our exports | v10 (29 steps) |
 | Used in | dealhub-dev/xero-export.yml |
-| Docs | https://prismatic.io/docs/components/xero · `pdocs show '#452'` |
+| Docs | https://prismatic.io/docs/components/xero · `pdocs show '#463'` |
 | Connections seen | oauth2 (config var "Xero Connection") |
 
 **Legend:** ✅ YAML key seen in a real export (safe to write) · ❓ docs label with no observed key (UNVERIFIED: get it from an export, never guess) · ⚠️ key seen in an export (safe to write) but not matched to a docs label · ≈ label matched to the key by name similarity (inference).

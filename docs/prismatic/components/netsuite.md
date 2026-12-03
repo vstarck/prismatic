@@ -6,7 +6,7 @@
 | Component key | `netsuite` |
 | Versions in our exports | v19 (13 steps), v23 (30 steps) |
 | Used in | dacodes-stm/netsuite-v1.yaml, dealhub-dev/netsuite-v-1-export.yml |
-| Docs | https://prismatic.io/docs/components/netsuite · `pdocs show '#397'` |
+| Docs | https://prismatic.io/docs/components/netsuite · `pdocs show '#408'` |
 | Connections seen | oauthClientCredentials (config var "NetSuite Connection") |
 
 **Legend:** ✅ YAML key seen in a real export (safe to write) · ❓ docs label with no observed key (UNVERIFIED: get it from an export, never guess) · ⚠️ key seen in an export (safe to write) but not matched to a docs label · ≈ label matched to the key by name similarity (inference).
@@ -23,6 +23,7 @@
 | ⚠️ | `offsetInput` | — | value | — |
 | ✅ | `pagination` | Pagination | structuredObject | `structuredObject:{"limitInput":{"type":"value","value":"1000"}}` |
 | ⚠️ | `suiteQLInput` | — | reference, value | `ref:buildGetCreditMemoQuery.results` |
+| ❓ | UNVERIFIED | Query Parameters | — | `See Example` |
 | ❓ | UNVERIFIED | SuiteQL Payload | — | `See Example` |
 
 **Results read by other steps as:** `<step>.results.data.count`, `<step>.results.data.items`, `<step>.results.data.items.0`, `<step>.results.data.items[0].id`, `<step>.results.data.totalResults`
@@ -315,7 +316,8 @@
 - `oauthClientCredentials` "NetSuite OAuth Client Credentials": inputs Consumer Key (Client ID), Certificate ID (Key ID), Private Key for JWT, Scopes, Token URL
 - `pollRecords` "New and Updated Records": inputs Additional Filter, Connection, Look-back Date, Record Type, Show New Records, Show Updated Records
 - `selectRecord` "Select Record": inputs Connection, Pagination, Query, Record Field, Record Type
-- `selectSuiteQl` "Select SuiteQL": inputs Connection, Key Field, Label Field, Pagination, SuiteQL Payload
+- `selectRecordType` "Select Record Type": inputs Connection
+- `selectSuiteQl` "Select SuiteQL": inputs Connection, Key Field, Label Field, Pagination, Query Parameters, SuiteQL Payload
 - `listRecord` "List Records": inputs Connection, Pagination, Query, Record Type
 
 <!-- GENERATED:END -->

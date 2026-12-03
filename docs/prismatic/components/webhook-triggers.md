@@ -4,13 +4,13 @@
 | | |
 |---|---|
 | Component key | `webhook-triggers` |
-| Versions in our exports | v6 (11 steps), v8 (11 steps), v9 (3 steps), v13 (5 steps) |
+| Versions in our exports | v6 (11 steps), v8 (11 steps), v9 (5 steps), v13 (5 steps) |
 | Used in | dacodes-stm/generic-router-export.yml, dacodes-stm/netsuite-v1.yaml, dealhub-dev/dev-rillet-export.yml, dealhub-dev/dev-rillet-smoke-test-export.yml, dealhub-dev/generic-router-export.yml, dealhub-dev/netsuite-v-1-export.yml, dealhub-dev/sage-native-export.yml, dealhub-dev/subskribe-generic-router-export.yml, dealhub-dev/xero-export.yml, rillet-webhook-capture/rillet-webhook-capture-export.yml, rillet/rillet-export.yml |
-| Docs | https://prismatic.io/docs/components/webhook-triggers · `pdocs show '#524'` |
+| Docs | https://prismatic.io/docs/components/webhook-triggers · `pdocs show '#535'` |
 
 **Legend:** ✅ YAML key seen in a real export (safe to write) · ❓ docs label with no observed key (UNVERIFIED: get it from an export, never guess) · ⚠️ key seen in an export (safe to write) but not matched to a docs label · ≈ label matched to the key by name similarity (inference).
 
-## `webhook` ("Universal Webhook"): used in 30 steps (trigger)
+## `webhook` ("Universal Webhook"): used in 32 steps (trigger)
 
 > Invoke a flow by making an HTTP request to the trigger's URL.
 

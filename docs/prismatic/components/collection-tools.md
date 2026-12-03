@@ -6,7 +6,7 @@
 | Component key | `collection-tools` |
 | Versions in our exports | v10 (1 step) |
 | Used in | dealhub-dev/sage-native-export.yml |
-| Docs | https://prismatic.io/docs/components/collection-tools · `pdocs show '#491'` |
+| Docs | https://prismatic.io/docs/components/collection-tools · `pdocs show '#502'` |
 
 **Legend:** ✅ YAML key seen in a real export (safe to write) · ❓ docs label with no observed key (UNVERIFIED: get it from an export, never guess) · ⚠️ key seen in an export (safe to write) but not matched to a docs label · ≈ label matched to the key by name similarity (inference).
 
@@ -43,6 +43,7 @@
 - `addMultipleKeys` "Add Multiple Key/Value to Object": inputs Dynamic Key/Values, Key/Values, Object, Insert Path
 - `aggregate` "Aggregate": inputs Aggregate Function, Filter Function, List
 - `append` "Append": inputs Element, List
+- `applyFieldMapping` "Apply Field Mapping": inputs Field Mapping Rules, Source Object
 - `chunks` "Chunks": inputs List, Number of Elements
 - `combineCollections` "Combine Collection (Deprecated)": inputs Collections
 - `concatenate` "Concatenate": inputs List, List

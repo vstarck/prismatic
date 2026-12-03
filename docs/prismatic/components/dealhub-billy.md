@@ -4,13 +4,13 @@
 | | |
 |---|---|
 | Component key | `dealhub-billy` (**private** custom component) |
-| Versions in our exports | v5 (6 steps) |
+| Versions in our exports | v5 (7 steps) |
 | Used in | dealhub-dev/xero-export.yml, rillet/rillet-export.yml |
 | Docs | none (private component) |
 
 **Legend:** ✅ YAML key seen in a real export (safe to write) · ❓ docs label with no observed key (UNVERIFIED: get it from an export, never guess) · ⚠️ key seen in an export (safe to write) but not matched to a docs label · ≈ label matched to the key by name similarity (inference).
 
-## `dealhubCallback`: used in 6 steps
+## `dealhubCallback`: used in 7 steps
 
 | | YAML key | Docs label | Types seen | Example |
 |---|---|---|---|---|
@@ -21,7 +21,7 @@
 | ✅ | `entityData` | — | reference | `ref:buildCallbackPayload3.results.payload` |
 | ✅ | `entityId` | — | reference | `ref:buildCallbackPayload3.results.entityId` |
 
-<details><summary>Example from <code>examples/dealhub-dev/xero-export.yml</code> L6925–6952</summary>
+<details><summary>Example from <code>integrations/rillet/rillet-export.yml</code> L1716–1742</summary>
 
 ```yaml
 - action:
@@ -37,20 +37,19 @@
       value: Dealhub Billy Connection
     customerExternalId:
       type: reference
-      value: >-
-        dealhubCallbackTrigger.results.body.data.payload.customerExternalId
+      value: parseCallback.results.customerExternalId
     debugInput:
       type: value
-      value: 'true'
+      value: 'false'
     entity:
       type: reference
-      value: parseDealhubCallbackData.results.entity
+      value: parseCallback.results.entity
     entityData:
       type: reference
-      value: parseDealhubCallbackData.results.payload
+      value: parseCallback.results.payload
     entityId:
       type: reference
-      value: parseDealhubCallbackData.results.id
+      value: parseCallback.results.id
   name: Dealhub Callback
 ```
 

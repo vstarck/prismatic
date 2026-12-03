@@ -6,7 +6,7 @@
 | Component key | `prismatic` |
 | Versions in our exports | v4 (17 steps), v5 (3 steps), v19 (7 steps) |
 | Used in | dacodes-stm/generic-router-export.yml, dacodes-stm/netsuite-v1.yaml, dealhub-dev/generic-router-export.yml, dealhub-dev/subskribe-generic-router-export.yml, dealhub-dev/xero-export.yml |
-| Docs | https://prismatic.io/docs/components/prismatic · `pdocs show '#409'` |
+| Docs | https://prismatic.io/docs/components/prismatic · `pdocs show '#420'` |
 | Connections seen | apiKey (config var "Prismatic Connection") |
 
 **Legend:** ✅ YAML key seen in a real export (safe to write) · ❓ docs label with no observed key (UNVERIFIED: get it from an export, never guess) · ⚠️ key seen in an export (safe to write) but not matched to a docs label · ≈ label matched to the key by name similarity (inference).

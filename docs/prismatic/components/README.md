@@ -25,7 +25,7 @@ Behavior docs: `../low-code/`. Evidence data for `iview check`: `_observed.json`
 | [Persist Data (`persist-data`)](persist-data.md) | v9, v11, v33 | `appendInstanceValueToList`, `getInstanceValue`, `saveInstanceValue` | used |
 | [Prismatic (`prismatic`)](prismatic.md) | v4, v5, v19 | `getInstance`, `listCustomers`, `rawRequest` | used |
 | [Recursive Flow (`recursive-flow`)](recursive-flow.md) | — | — | planned (docs only) |
-| [rillet (`rillet`)](rillet.md) | v7, v11 | `createCustomer`, `createInvoice`, `findCustomerByExternalReference`, `findInvoiceByExternalReference`, `rilletWebhook` | used (private) |
+| [rillet (`rillet`)](rillet.md) | v11, v20 | `createCustomer`, `createInvoice`, `findCustomerByExternalReference`, `findInvoiceByExternalReference`, `getCustomer`, `getInvoice`, `listInvoicePayments`, `rilletWebhook` | used (private) |
 | [Sage Intacct (`sage-intacct`)](sage-intacct.md) | v15 | `createCustomer`, `getARAdjustment`, `getCustomer`, `getInvoice`, `queryAndList`, `rawRequest` | used |
 | [Schedule Trigger (`schedule-triggers`)](schedule-triggers.md) | v6 | `schedule` | used |
 | [SendGrid (`sendgrid`)](sendgrid.md) | v7, v15, v19, v82 | `sendEmail` | used |

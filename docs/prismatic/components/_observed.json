@@ -798,6 +798,9 @@
         ],
         "customer": [
           "integrations/rillet/rillet-export.yml"
+        ],
+        "idempotencyKey": [
+          "integrations/rillet/rillet-export.yml"
         ]
       }
     },
@@ -849,13 +852,54 @@
         ]
       }
     },
-    "rillet/rilletWebhook": {
+    "rillet/getCustomer": {
       "files": [
-        "integrations/rillet-webhook-capture/rillet-webhook-capture-export.yml"
+        "integrations/rillet/rillet-export.yml"
       ],
       "inputs": {
         "connection": [
-          "integrations/rillet-webhook-capture/rillet-webhook-capture-export.yml"
+          "integrations/rillet/rillet-export.yml"
+        ],
+        "customerId": [
+          "integrations/rillet/rillet-export.yml"
+        ]
+      }
+    },
+    "rillet/getInvoice": {
+      "files": [
+        "integrations/rillet/rillet-export.yml"
+      ],
+      "inputs": {
+        "connection": [
+          "integrations/rillet/rillet-export.yml"
+        ],
+        "invoiceId": [
+          "integrations/rillet/rillet-export.yml"
+        ]
+      }
+    },
+    "rillet/listInvoicePayments": {
+      "files": [
+        "integrations/rillet/rillet-export.yml"
+      ],
+      "inputs": {
+        "connection": [
+          "integrations/rillet/rillet-export.yml"
+        ],
+        "invoiceId": [
+          "integrations/rillet/rillet-export.yml"
+        ]
+      }
+    },
+    "rillet/rilletWebhook": {
+      "files": [
+        "integrations/rillet-webhook-capture/rillet-webhook-capture-export.yml",
+        "integrations/rillet/rillet-export.yml"
+      ],
+      "inputs": {
+        "connection": [
+          "integrations/rillet-webhook-capture/rillet-webhook-capture-export.yml",
+          "integrations/rillet/rillet-export.yml"
         ]
       }
     },

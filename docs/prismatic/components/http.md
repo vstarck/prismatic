@@ -6,7 +6,7 @@
 | Component key | `http` |
 | Versions in our exports | v10 (12 steps), v108 (5 steps) |
 | Used in | dacodes-stm/generic-router-export.yml, dacodes-stm/netsuite-v1.yaml, dealhub-dev/generic-router-export.yml, dealhub-dev/subskribe-generic-router-export.yml |
-| Docs | https://prismatic.io/docs/components/http · `pdocs show '#498'` |
+| Docs | https://prismatic.io/docs/components/http · `pdocs show '#509'` |
 
 **Legend:** ✅ YAML key seen in a real export (safe to write) · ❓ docs label with no observed key (UNVERIFIED: get it from an export, never guess) · ⚠️ key seen in an export (safe to write) but not matched to a docs label · ≈ label matched to the key by name similarity (inference).
 

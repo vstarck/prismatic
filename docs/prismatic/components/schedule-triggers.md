@@ -6,7 +6,7 @@
 | Component key | `schedule-triggers` |
 | Versions in our exports | v6 (1 step) |
 | Used in | dealhub-dev/netsuite-v-1-export.yml |
-| Docs | https://prismatic.io/docs/components/schedule-triggers · `pdocs show '#523'` |
+| Docs | https://prismatic.io/docs/components/schedule-triggers · `pdocs show '#534'` |
 
 **Legend:** ✅ YAML key seen in a real export (safe to write) · ❓ docs label with no observed key (UNVERIFIED: get it from an export, never guess) · ⚠️ key seen in an export (safe to write) but not matched to a docs label · ≈ label matched to the key by name similarity (inference).
 

@@ -6,7 +6,7 @@
 | Component key | `sage-intacct` |
 | Versions in our exports | v15 (15 steps) |
 | Used in | dealhub-dev/sage-native-export.yml |
-| Docs | https://prismatic.io/docs/components/sage-intacct · `pdocs show '#419'` |
+| Docs | https://prismatic.io/docs/components/sage-intacct · `pdocs show '#430'` |
 | Connections seen | sageIntacctConnection (config var "Sage Intacct Connection") |
 
 **Legend:** ✅ YAML key seen in a real export (safe to write) · ❓ docs label with no observed key (UNVERIFIED: get it from an export, never guess) · ⚠️ key seen in an export (safe to write) but not matched to a docs label · ≈ label matched to the key by name similarity (inference).
