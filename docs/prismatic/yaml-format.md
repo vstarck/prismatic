@@ -24,7 +24,7 @@ Top-level keys seen in the docs example:
 | `flows` | List of flows. Each has `name`, `description`, `isSynchronous`, `endpointSecurityType` and `steps`. |
 | `configPages` | List of pages. Each has `name`, `userLevelConfigured` and `elements` (`type: configVar`, `value`). |
 | `requiredConfigVars` | List. Each has `key`, `description`, `dataType`, `orgOnly` and `defaultValue`. |
-| `renameAttributes` | `oldName`/`newName` pairs for `flows` and `requiredConfigVars`. These let an import match renamed items to existing ones instead of recreating them. |
+| `renameAttributes` | `oldName`/`newName` pairs for `flows` and `requiredConfigVars`. These let an import match renamed items to existing ones instead of recreating them. **Observed 2026-12-03** (Rillet DEV, `prism integrations import --replace`): a renamed flow keeps its `stableId` and webhook URL even when the same import adds a new flow with the old name (that one gets a new `stableId`); `renameAttributes` is import-only, not in a re-export. |
 
 Notes from the same page:
 - Exports pin component **versions**. Use `--latest-components` on export when the YAML

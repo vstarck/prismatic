@@ -112,3 +112,8 @@ contacts beyond the billing contact already mapped by Build Customer.
 - 2026-12-03: Placeholder flow **"Account Sync"** (maintainer): trigger → "Skip Account" (logs, returns
   `{ error, ignoreCallback: true }`, Xero's skip shape) → "Return Account Response". Same import as the rename. Suite 388
   pass, `validate-yaml` valid. Not imported yet.
+- 2026-12-03: Released: backup `7771d65` (DEV draft == v21 source, 0 diffs), replace-import (re-export == rillet.yml
+  except `renameAttributes`, import-only), integration **v22** published from `7771d65`. "Rillet Account Sync" kept
+  stable id `c14056ef-…` and its test URL; "Account Sync" is new (`f467279e-…`); the other 5 test URLs unchanged (hash).
+  Instance still on v21. Next: instance update, an executed order → placeholder, no DealHub callback; a Rillet customer
+  edit → Rillet Account Sync.
