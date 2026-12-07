@@ -241,6 +241,22 @@ balance. $5 sent with `invoice_balance` 1 (DealHub's balance) → **400 `amount 
 created. A plain 400 with a message, no typed code (the PRD's `AMOUNT_MISMATCH`). Not tested: the tolerance (PRD: balance
 plus one cent) and an amount exactly equal to the balance.
 
+### Bank accounts per entity (2026-12-07)
+
+- `syncPayment` refuses a bank account of another entity: HTTP 400 `Payment bank account entity does not match invoice
+  entity.` Seen on every Rillet payment on the UK invoices DH-UK0000000001/2/3 (instance v23, config var "DealHub Bank
+  Account Id" = the US entity's account). US invoices sync.
+- DealHub bank accounts belong to entities (`PaymentBankAccountJson.entityIds`). The DEV tenant has one, "Test1"
+  `BANK-9FYFPGN` (USD, `ENT-WNKGYB2` = DHUS); **none for the UK entity**, so UK payments can't sync with any id until one
+  is created in DealHub.
+- Public API (tenant host, `X-API-Key`; spec at `https://service-eu3-billy.dealhub.io/swagger.json`, kept out of git
+  in `stuff/dealhub/swagger.json`: its examples hold email addresses): `GET /settlements/applicablePaymentBankAccounts?invoiceNumber=<n>` lists the bank
+  accounts usable for an invoice (INV-000011 → Test1; DH-UK0000000003 → `[]`). `GET /payments/bank-account/{id}` reads
+  one; no list endpoint. Not under `/prismatic/` (the Billy connection can't call it).
+- `getPaymentsByInvoiceInternalId` answers HTTP 400 for a Rillet invoice DealHub doesn't know: INV-TEST-1 (a Rillet-only
+  test invoice) and DH-UK0000000003 26 s after creation, before DealHub's callback stored its Rillet id. Our step drops
+  the body, so the reason isn't logged.
+
 ### DealHub → ERP: router event "Payment Sync"
 Flow name `Payment Sync` (= `eventType`) in Xero and NetSuite. `dataPayload.payment` (`id`, `amount`, …) and
 `dataPayload.invoiceSyncData.erpInternalId` (the ERP invoice id). Xero creates the payment and returns `{ id, tranId }` =
