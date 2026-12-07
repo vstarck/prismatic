@@ -114,6 +114,9 @@ Storage keeps `dealhub` = `Add On` as the maintainer's UI example).
   nothing); leading and trailing spaces are ignored. It matches any reference type, and returns INACTIVE products unless
   `status=ACTIVE` is added.
 - Rillet accepts the same reference id on two products; the search then returns both.
+- **One reference per type per record:** a second `dealhub` reference on the same product → 400
+  `DuplicateExternalReferenceType`. So a product carries at most one DealHub SKU under `dealhub`. A different type is
+  accepted (Data Storage also has `external_id` = `test`, maintainer's UI example).
 - The Rillet UI shows a product's external references on its page (read-only, "External references: DealHub / Add On")
   and in the activity log, where each change is a diff signed by the API key's name ("API Key: TestKey1"). They can't be
   added or edited in the UI (maintainer, 2026-12-07).
