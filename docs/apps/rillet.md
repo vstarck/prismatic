@@ -120,6 +120,13 @@ Storage keeps `dealhub` = `Add On` as the maintainer's UI example).
 - The Rillet UI shows a product's external references on its page (read-only, "External references: DealHub / Add On")
   and in the activity log, where each change is a diff signed by the API key's name ("API Key: TestKey1"). They can't be
   added or edited in the UI (maintainer, 2026-12-07).
+- **Custom fields on products (maintainer, UI, 2026-12-07):** a custom field (Settings) can be "Visible on" Product only;
+  its values are added in the UI, and the product edit form offers a dropdown (shown under References on the product
+  page). The API returns the product's choice in `fields` (`field_id`, `field_value_id`) and the field in `GET /fields`,
+  but not the "Visible on" toggles. Products have no filter by field.
+- **A product's field values are copied onto every invoice line on it** (sandbox, 2026-12-07, two API invoices on Data
+  Storage, then deleted): even with the field's Invoice visibility off, and even when the line is sent with
+  `fields: []`. Using a field as the DealHub SKU puts the SKU on every invoice line as a dimension.
 - Deactivating a product stops new transactions on it (Rillet's AI agent from the user manual; the API error unverified).
 
 ## Customers
