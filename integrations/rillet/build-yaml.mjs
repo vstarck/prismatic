@@ -338,13 +338,6 @@ const requiredConfigVars = [
   },
   {
     dataType: 'string',
-    defaultValue: '',
-    description: 'DealHub bank account id (BANK-…). Every payment from Rillet is recorded in this bank account. Empty: none is sent.',
-    key: 'DealHub Bank Account Id',
-    orgOnly: false,
-  },
-  {
-    dataType: 'string',
     defaultValue: 'dealhub',
     description: "Slug of the Rillet external reference type that stores the DealHub account id on customers. Must exist in the customer's Rillet org.",
     key: 'External Reference Type',
@@ -385,7 +378,7 @@ export function integration() {
     category: 'Accounting & Finance',
     configPages: [
       {
-        elements: ['Rillet Connection', 'Rillet Product Id', 'DealHub Bank Account Id', 'External Reference Type', 'DealHub API Key', 'Payment Sync'].map((v) => ({ type: 'configVar', value: v })),
+        elements: ['Rillet Connection', 'Rillet Product Id', 'External Reference Type', 'DealHub API Key', 'Payment Sync'].map((v) => ({ type: 'configVar', value: v })),
         name: 'Configuration',
         tagline: '',
         userLevelConfigured: false,

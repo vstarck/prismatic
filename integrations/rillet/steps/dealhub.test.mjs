@@ -173,26 +173,8 @@ test("syncPayment returns shouldContinue false on 409, a fetch rejection or an i
   assert.equal(calls.length, 0);
 });
 
-// TARGET Q22 (interim): one DealHub bank account for every payment, from the "DealHub Bank Account Id" config var.
-test('syncPayment sends the configured DealHub bank account id, trimmed', async () => {
-  const calls = stubFetch(dealhub([]));
-  const { data } = await runLogged(syncPayment, loopItem, BILLY, { 'DealHub Bank Account Id': ' BANK-9FYFPGN ' });
-  assert.deepEqual(data, { shouldContinue: true, reason: null, paymentId: 'p1' });
-  const { invoiceInternalId, ...rest } = SYNC_BODY;
-  assert.equal(syncCall(calls).body, JSON.stringify({ invoiceInternalId, payment_bank_account_id: 'BANK-9FYFPGN', ...rest }));
-  expectSigned(syncCall(calls));
-});
-
-test('syncPayment sends no bank account when the config var is empty or absent, as Xero', async () => {
-  for (const configVars of [{ 'DealHub Bank Account Id': '' }, { 'DealHub Bank Account Id': '   ' }, {}]) {
-    const calls = stubFetch(dealhub([]));
-    await runLogged(syncPayment, loopItem, BILLY, configVars);
-    assert.equal(syncCall(calls).body, JSON.stringify(SYNC_BODY), JSON.stringify(configVars));
-  }
-});
-
-// Temporary (design 2026-12-07): the bank account of the invoice's Rillet subsidiary, from the Subsidiaries rows; then
-// "DealHub Bank Account Id"; then none.
+// Temporary (design 2026-12-07): the bank account of the invoice's Rillet subsidiary, from the Subsidiaries rows; else
+// none (left out, as Xero). The "DealHub Bank Account Id" setting is gone (2026-12-07): it is ignored if still set.
 const ROWS = [
   { 'DealHub Entity': 'ENT-1', 'Rillet Subsidiary': 'sub-us', 'DealHub Bank Account': 'BANK-US' },
   { 'DealHub Entity': 'DHUK', 'Rillet Subsidiary': 'sub-uk', 'DealHub Bank Account': 'BANK-UK' },
@@ -203,14 +185,13 @@ const sentBankAccount = (calls) => JSON.parse(syncCall(calls).body).payment_bank
 test("syncPayment uses the bank account of the invoice's subsidiary", async () => {
   for (const mapping of [ROWS, JSON.stringify(ROWS)]) {
     const calls = stubFetch(dealhub([]));
-    const configVars = { 'Entity Subsidiary Mapping': mapping, 'DealHub Bank Account Id': 'BANK-US' };
-    const { data } = await runLogged(syncPayment, ukItem(), BILLY, configVars);
+    const { data } = await runLogged(syncPayment, ukItem(), BILLY, { 'Entity Subsidiary Mapping': mapping });
     assert.deepEqual(data, { shouldContinue: true, reason: null, paymentId: 'p1' });
     assert.equal(sentBankAccount(calls), 'BANK-UK', typeof mapping);
   }
 });
 
-test("syncPayment falls back to DealHub Bank Account Id when the subsidiary's rows have none", async () => {
+test("syncPayment sends no bank account when the subsidiary's rows have none, ignoring the old setting", async () => {
   const uk = { 'DealHub Entity': 'DHUK', 'Rillet Subsidiary': 'sub-uk' };
   const cases = [
     [[ROWS[0], uk], 'sub-uk'],
@@ -221,13 +202,9 @@ test("syncPayment falls back to DealHub Bank Account Id when the subsidiary's ro
     [undefined, 'sub-uk'],
   ];
   for (const [mapping, subsidiaryId] of cases) {
-    let calls = stubFetch(dealhub([]));
-    const configVars = { 'Entity Subsidiary Mapping': mapping, 'DealHub Bank Account Id': ' BANK-FALLBACK ' };
+    const calls = stubFetch(dealhub([]));
+    const configVars = { 'Entity Subsidiary Mapping': mapping, 'DealHub Bank Account Id': 'BANK-OLD' };
     await runLogged(syncPayment, ukItem(subsidiaryId), BILLY, configVars);
-    assert.equal(sentBankAccount(calls), 'BANK-FALLBACK', JSON.stringify([mapping, subsidiaryId]));
-
-    calls = stubFetch(dealhub([]));
-    await runLogged(syncPayment, ukItem(subsidiaryId), BILLY, { 'Entity Subsidiary Mapping': mapping });
     assert.equal(syncCall(calls).body, JSON.stringify(SYNC_BODY), JSON.stringify([mapping, subsidiaryId]));
   }
 });

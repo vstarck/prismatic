@@ -34,7 +34,6 @@ written: they set the step ids the code reads (`Get Account Input` → `getAccou
 | DealHub API Key | string | org (hidden from the customer) | empty | **demo/dev only** (2026-12-03): the tenant's DealHub API key (`X-API-Key`), read by the Subsidiaries form to list `GET https://service-eu3-billy.dealhub.io/entities` (the DEV tenant's host, a constant in the form). Empty: entities are typed. A long-lived credential (never expires): set it on the instance, never in YAML. A string var is readable by org users who open the instance's configuration; empty it after the demo (TODO) |
 | Entity Subsidiary Mapping | jsonForm (page "Subsidiaries") | customer | — (no default, PRD) | rows DealHub entity → Rillet subsidiary (a dropdown of the connection's `LEGAL_ENTITY` subsidiaries); every invoice goes to its entity's subsidiary. Form: `steps/subsidiary-form.cjs`, a code data source (`runCodeJsonForm`, inputs Rillet Connection and DealHub API Key; since 2026-12-03, back from the rillet component's `subsidiaryMapping`: "Rillet should only know about Rillet"). DealHub entity: a dropdown `name (displayId)` saving the entity id when DealHub API Key is set, else typed (entity id `ENT-…` or display id `ENT-1`). Optional third column **DealHub Bank Account** (`BANK-…`, temporary, design 2026-12-07): Sync Payment's bank account for that subsidiary's invoices |
 | Rillet Product Id | string | customer | — | every line uses this product |
-| DealHub Bank Account Id | string | customer | empty | DealHub bank account (`BANK-…`) of payments from Rillet whose subsidiary has none on the Subsidiaries page; empty: `payment_bank_account_id` not sent (as Xero). Interim, TARGET Q22 |
 | Payment Sync | picklist (`As DealHub`, `Inbound only (Rillet -> DealHub)`, `Outbound only (DealHub -> Rillet)`, `Off`; arrows in the labels since v11) | org | `As DealHub` | instance lever (2026-11-27): switches a payment direction off here, never on. `As DealHub` (and empty) gates nothing: DealHub's direction routes. Off for Rillet → DealHub: Update Invoice Payments logs and stops at Return Switched Off. An unknown value fails the run |
 | Dealhub Billy Connection | connection, `dealhub-billy` | hidden, scoped, on no page | — | select the existing scoped var, as in Xero |
 
@@ -153,7 +152,7 @@ No router input yet (R8).
 | 13 | Return Payments Response | stop-execution → Stop Execution | `statusCode` `200` · `jsonBody` = ref `buildResponse.results` |
 
 Sync Payment body (Xero's fields): `invoiceInternalId` = Rillet invoice id · `payment_bank_account_id` = the DealHub
-Bank Account of the invoice's subsidiary on the Subsidiaries page, else cv DealHub Bank Account Id, only when set (interim, TARGET Q22; Xero has the field commented out) · `externalId` = `internalId` = Rillet payment
+Bank Account of the invoice's subsidiary on the Subsidiaries page, only when set (interim, TARGET Q22; Xero has the field commented out) · `externalId` = `internalId` = Rillet payment
 id · `amount` · `invoice_balance` = DealHub's balance before the payment, which `syncPayment` checks (409 "refresh first"): Rillet `total` − every DealHub payment, re-read just before this payment, so a refused earlier one doesn't shift it (not Rillet's `amount_due`, which differs once a synced payment is deleted or edited in Rillet; DealHub credits not counted, UNVERIFIED) ·
 `currency` · `payment_date` = the payment's date at `T12:00:00Z` (noon UTC: same calendar day in any timezone from UTC−11 to UTC+11) · `payment_type` `EXTERNAL` · `note` `Imported from
 Rillet payment <id>`. A failed sync never touches the Rillet payment.
@@ -272,8 +271,8 @@ five since v1, so an update needs no reconfiguration; adding or renaming a confi
 - **Only the Rillet instance live on the test customer.** The router sends each event to every live instance of the customer
   whose `externalId` = `CustomerExternalId`, and each instance's callback overwrites DealHub's sync status.
 - The scoped **"Dealhub Billy Connection"** set for that customer (or every callback fails: account callbacks are logged at error level, Dealhub Callback runs fail).
-- The **Rillet connection** (environment + key), **Entity Subsidiary Mapping** (every DealHub entity that invoices) and **Rillet Product Id** filled in; **DealHub Bank Account Id**
-  too while DealHub requires a bank account on payments (TARGET Q22).
+- The **Rillet connection** (environment + key), **Entity Subsidiary Mapping** (every DealHub entity that invoices) and **Rillet Product Id** filled in; each Subsidiaries row's **DealHub
+  Bank Account** too while DealHub requires a bank account on payments (TARGET Q22).
 - The **`dealhub`** external reference type created in their Rillet org (Settings; slug `dealhub`). `CUSTOMER_CUSTOM` needs nothing.
 - Success = the invoice in Rillet, and DealHub shows SUCCESS with ERP ids on the invoice and on the account.
 - Their real Invoice Posted payload, sanitized, becomes our next fixture.

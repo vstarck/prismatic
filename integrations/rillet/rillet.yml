@@ -7,8 +7,6 @@ configPages:
       - type: configVar
         value: Rillet Product Id
       - type: configVar
-        value: DealHub Bank Account Id
-      - type: configVar
         value: External Reference Type
       - type: configVar
         value: DealHub API Key
@@ -1828,7 +1826,7 @@ flows:
 
                   // The DealHub bank account (BANK-…) for the invoice's Rillet subsidiary: DealHub refuses one of another entity.
                   // Temporary (design 2026-12-07, until DealHub's "bank account required" flag is off): the subsidiary's rows on the
-                  // Subsidiaries page, then "DealHub Bank Account Id", then none (left out, as Xero). { bankAccountId } or { reason, error }.
+                  // Subsidiaries page, else none (left out, as Xero). { bankAccountId } or { reason, error }.
                   function bankAccountFor(configVars, subsidiaryId) {
                     const mapping = rows(configVars["Entity Subsidiary Mapping"]);
                     if (!mapping) {
@@ -1845,7 +1843,7 @@ flows:
                       const error = `subsidiary ${subsidiaryId} has ${unique.length} DealHub bank accounts in the Subsidiaries page (${list})`;
                       return { reason: "bank_account_ambiguous", error };
                     }
-                    return { bankAccountId: unique[0] || String(configVars["DealHub Bank Account Id"] ?? "").trim() || null };
+                    return { bankAccountId: unique[0] || null };
                   }
 
                   // The saved table, as Get Subsidiary reads it (an array, or JSON text from Prismatic's API); null when not valid JSON.
@@ -2865,11 +2863,6 @@ requiredConfigVars:
     key: Rillet Product Id
     orgOnly: false
   - dataType: string
-    defaultValue: ""
-    description: "DealHub bank account id (BANK-…). Every payment from Rillet is recorded in this bank account. Empty: none is sent."
-    key: DealHub Bank Account Id
-    orgOnly: false
-  - dataType: string
     defaultValue: dealhub
     description: Slug of the Rillet external reference type that stores the DealHub account id on customers. Must exist in the customer's Rillet org.
     key: External Reference Type
@@ -2926,9 +2919,7 @@ requiredConfigVars:
           const BANK_ACCOUNT = {
             type: "string",
             title: "DealHub Bank Account",
-            description:
-              "BANK-…: the DealHub bank account for payments on this subsidiary's invoices. " +
-              "Empty: the DealHub Bank Account Id setting.",
+            description: "BANK-…: the DealHub bank account for payments on this subsidiary's invoices. Empty: none is sent.",
           };
 
           module.exports = async (context, { connection, contextValue }) => {

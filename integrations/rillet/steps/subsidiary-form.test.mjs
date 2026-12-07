@@ -49,7 +49,7 @@ test('subsidiary-form: each row has an optional DealHub Bank Account', async () 
     assert.deepEqual(schema.items.properties['DealHub Bank Account'], {
       type: 'string',
       title: 'DealHub Bank Account',
-      description: "BANK-…: the DealHub bank account for payments on this subsidiary's invoices. Empty: the DealHub Bank Account Id setting.",
+      description: "BANK-…: the DealHub bank account for payments on this subsidiary's invoices. Empty: none is sent.",
     });
     assert.deepEqual(schema.items.required, ['DealHub Entity', 'Rillet Subsidiary']);
   }

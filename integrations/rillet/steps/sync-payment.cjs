@@ -70,7 +70,7 @@ module.exports = async ({ logger, configVars }, stepResults) => {
 
 // The DealHub bank account (BANK-…) for the invoice's Rillet subsidiary: DealHub refuses one of another entity.
 // Temporary (design 2026-12-07, until DealHub's "bank account required" flag is off): the subsidiary's rows on the
-// Subsidiaries page, then "DealHub Bank Account Id", then none (left out, as Xero). { bankAccountId } or { reason, error }.
+// Subsidiaries page, else none (left out, as Xero). { bankAccountId } or { reason, error }.
 function bankAccountFor(configVars, subsidiaryId) {
   const mapping = rows(configVars["Entity Subsidiary Mapping"]);
   if (!mapping) {
@@ -87,7 +87,7 @@ function bankAccountFor(configVars, subsidiaryId) {
     const error = `subsidiary ${subsidiaryId} has ${unique.length} DealHub bank accounts in the Subsidiaries page (${list})`;
     return { reason: "bank_account_ambiguous", error };
   }
-  return { bankAccountId: unique[0] || String(configVars["DealHub Bank Account Id"] ?? "").trim() || null };
+  return { bankAccountId: unique[0] || null };
 }
 
 // The saved table, as Get Subsidiary reads it (an array, or JSON text from Prismatic's API); null when not valid JSON.

@@ -398,13 +398,12 @@ test('Update Invoice Payments and Rillet Account Sync run Sequential (FIFO), not
   for (const other of doc.flows.filter((x) => !fifo.includes(x.name))) assert.equal(other.queueConfig, undefined, other.name);
 });
 
-test('DealHub Bank Account Id: empty string config var on the Configuration page (TARGET Q22, interim)', () => {
-  const cv = doc.requiredConfigVars.find((v) => v.key === 'DealHub Bank Account Id');
-  assert.deepEqual([cv.dataType, cv.defaultValue, cv.orgOnly], ['string', '', false]);
+// Removed 2026-12-07: each Subsidiaries row carries its DealHub bank account (TARGET Q22, temporary).
+test('no DealHub Bank Account Id config var; the Configuration page', () => {
+  assert.equal(doc.requiredConfigVars.find((v) => v.key === 'DealHub Bank Account Id'), undefined);
   assert.deepEqual(doc.configPages[0].elements.map((e) => e.value), [
     'Rillet Connection',
     'Rillet Product Id',
-    'DealHub Bank Account Id',
     'External Reference Type',
     'DealHub API Key',
     'Payment Sync',
