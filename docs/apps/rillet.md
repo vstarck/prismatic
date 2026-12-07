@@ -79,7 +79,8 @@ All from the spec. Lists take `limit` and `cursor`. `sort_by` sorts **descending
 - This is where the DealHub ids go. It replaces the 2026-10-30 idea of using metadata.
 - Types are **organization-wide**, not tied to an entity: `ExternalReferenceType` has only `id`, `slug`, `name`, and any
   type can go on any object that carries `external_references` (customers, invoices and items, contracts, credit memos,
-  bills, vendors, products, bank transactions, …). Search by reference exists only on `GET /customers` and `GET /invoices`.
+  bills, vendors, products, bank transactions, …). Search by reference exists on `GET /customers`, `GET /invoices` and
+  `GET /products` (products: observed 2026-12-07, see Products).
 - Types can also be created in the Rillet UI (maintainer, sandbox, 2026-11-16: the UI asks for a name and a slug and
   no entity). They are not readable from the API: `GET /fields` (dimensions) and `GET /metadata-definitions` don't list
   them, and there is no list endpoint.
@@ -98,6 +99,25 @@ All from the spec. Lists take `limit` and `cursor`. `sort_by` sorts **descending
   through the API. The sandbox already has invoices created through the API with type `Customer_Custom` (11 of the first 100,
   on the invoice and its items, ids like `INV-TEST-<timestamp>`): `GET /invoices` by that type and id finds them (type
   case-insensitive here too). Known positive for Find Invoice: type `Customer_Custom`, id `INV-TEST-1794081727182`.
+
+## Products
+
+Observed in the sandbox on 2026-12-07 (Data Storage and API Calls tagged through the API, then API Calls restored; Data
+Storage keeps `dealhub` = `Add On` as the maintainer's UI example).
+
+- A product has no subsidiary and no SKU field: one product serves every subsidiary (the subsidiary goes on the
+  invoice), with one revenue account for all of them (one chart of accounts, Rillet's AI agent from the user manual).
+- `PUT /products/{id}` replaces the whole product. Send the GET body without `id` and without `include_in_ssp`: Rillet
+  answers 400 `include_in_ssp can only be set when SSP is enabled for the organization`, although GET returns it.
+- `external_references` with the custom type `dealhub` is accepted, including on a product used on invoices.
+- `GET /products?external_reference_id=<id>` matches the id **exactly and case-sensitively** (`add on`, `AddOn` found
+  nothing); leading and trailing spaces are ignored. It matches any reference type, and returns INACTIVE products unless
+  `status=ACTIVE` is added.
+- Rillet accepts the same reference id on two products; the search then returns both.
+- The Rillet UI shows a product's external references on its page (read-only, "External references: DealHub / Add On")
+  and in the activity log, where each change is a diff signed by the API key's name ("API Key: TestKey1"). They can't be
+  added or edited in the UI (maintainer, 2026-12-07).
+- Deactivating a product stops new transactions on it (Rillet's AI agent from the user manual; the API error unverified).
 
 ## Customers
 
