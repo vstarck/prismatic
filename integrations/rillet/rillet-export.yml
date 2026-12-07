@@ -24,7 +24,7 @@ configPages:
     userLevelConfigured: false
 configuration:
   instance:
-    version: d359b6c5-f848-4f03-87e1-ac230ad16287
+    version: 6addfcdb-8b85-4738-acc1-2584d23fe97b
 defaultInstanceProfile: Default Instance Profile
 definitionVersion: 7
 description: >-
@@ -353,7 +353,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 20
+            version: 21
           key: findInvoiceByExternalReference
         description: ''
         inputs:
@@ -760,7 +760,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 20
+                    version: 21
                   key: createInvoice
                 description: ''
                 inputs:
@@ -994,7 +994,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 20
+            version: 21
           key: findCustomerByExternalReference
         description: ''
         errorConfig:
@@ -1133,7 +1133,7 @@ flows:
                           component:
                             isPublic: false
                             key: rillet
-                            version: 20
+                            version: 21
                           key: createCustomer
                         description: ''
                         errorConfig:
@@ -1535,7 +1535,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 20
+            version: 21
           key: rilletWebhook
         description: ''
         inputs:
@@ -1780,7 +1780,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 20
+            version: 21
           key: getInvoice
         description: ''
         inputs:
@@ -1881,7 +1881,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 20
+            version: 21
           key: listInvoicePayments
         description: ''
         inputs:
@@ -2404,7 +2404,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 20
+            version: 21
           key: getCustomer
         description: ''
         inputs:
@@ -2760,7 +2760,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 20
+                    version: 21
                   key: getCustomer
                 description: ''
                 errorConfig:
@@ -2783,7 +2783,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 20
+                    version: 21
                   key: findCustomerByExternalReference
                 description: ''
                 errorConfig:
@@ -2928,7 +2928,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 20
+                    version: 21
                   key: createCustomer
                 description: ''
                 errorConfig:
@@ -2961,7 +2961,7 @@ flows:
                           component:
                             isPublic: false
                             key: rillet
-                            version: 20
+                            version: 21
                           key: findCustomerByExternalReference
                         description: ''
                         errorConfig:
@@ -3003,7 +3003,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 20
+                    version: 21
                   key: updateCustomerFields
                 description: ''
                 errorConfig:
@@ -3285,6 +3285,201 @@ flows:
             type: value
             value: '200'
         name: Return Account Response
+  - description: >-
+      Rillet → DealHub catch-up: runs Update Invoice Payments for every Rillet
+      invoice whose payments changed after { since } (default the last 3 days),
+      or for { invoiceIds }.
+    endpointSecurityType: customer_optional
+    isAgentFlow: false
+    isSynchronous: false
+    name: Rillet Payments Sync
+    steps:
+      - action:
+          component:
+            isPublic: true
+            key: webhook-triggers
+            version: 9
+          key: webhook
+        description: ''
+        inputs:
+          body:
+            type: value
+            value: ''
+          contentType:
+            type: value
+            value: ''
+          headers:
+            type: complex
+            value: []
+          statusCode:
+            type: value
+            value: ''
+        isTrigger: true
+        name: Rillet Payments Sync Trigger
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 11
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: >
+              // On demand (design 2026-12-07): { invoiceIds } syncs those
+              Rillet invoices; else { since } (ISO date-time, default 3
+
+              // days ago) syncs every invoice whose payments changed after it.
+              No body is {}. Catches up what the webhook missed, e.g.
+
+              // a payment DealHub refused on an invoice that gets no further
+              payment.
+
+              const DAYS = 3;
+
+
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                const body = stepResults.rilletPaymentsSyncTrigger.results.body.data;
+                const data = body === undefined || body === null || body === "" ? {} : body;
+                if (typeof data !== "object" || Array.isArray(data)) {
+                  throw new Error("Rillet Payments Sync expects { since } or { invoiceIds }");
+                }
+
+                if (data.invoiceIds !== undefined) {
+                  const ids = Array.isArray(data.invoiceIds) ? data.invoiceIds : [];
+                  const invoiceIds = [...new Set(ids.map((id) => (typeof id === "string" ? id.trim() : "")))];
+                  if (!invoiceIds.length || invoiceIds.includes("")) {
+                    throw new Error("Rillet Payments Sync: invoiceIds must be a non-empty list of Rillet invoice ids");
+                  }
+                  return { data: { since: null, invoiceIds, list: false } };
+                }
+
+                const given = typeof data.since === "string" ? data.since.trim() : data.since;
+                const since = given === undefined ? new Date(Date.now() - DAYS * 86400000).toISOString() : given;
+                if (typeof since !== "string" || Number.isNaN(Date.parse(since))) {
+                  throw new Error("Rillet Payments Sync: since must be an ISO 8601 date-time");
+                }
+                return { data: { since, invoiceIds: null, list: true } };
+              };
+        name: Get Input
+      - action:
+          component:
+            isPublic: true
+            key: branch
+            version: 7
+          key: branchOnExpression
+        branches:
+          - name: 'Yes'
+            steps:
+              - action:
+                  component:
+                    isPublic: false
+                    key: rillet
+                    version: 21
+                  key: listPaymentsUpdatedSince
+                description: ''
+                inputs:
+                  connection:
+                    type: configVar
+                    value: Rillet Connection
+                  since:
+                    type: reference
+                    value: getInput.results.since
+                name: List Payments
+          - name: Else
+            steps: []
+        description: ''
+        inputs:
+          conditions:
+            type: complex
+            value:
+              - name: 'Yes'
+                type: complex
+                value:
+                  - and
+                  - - isTrue
+                    - name: ''
+                      type: reference
+                      value: getInput.results.list
+        name: Needs Listing
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 11
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: >
+              // The Rillet invoices to hand to Update Invoice Payments, once
+              each: those of the listed payments (any invoice; that
+
+              // flow skips the ones that aren't ours or that DealHub doesn't
+              know), or the given ones.
+
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                const { since, invoiceIds: given, list } = stepResults.getInput.results;
+                const payments = list ? stepResults.listPayments.results.payments : [];
+                const invoiceIds = list ? [...new Set(payments.map((p) => p?.invoice_id).filter(Boolean))] : given;
+
+                logger.info(
+                  `Rillet Payments Sync: ${invoiceIds.length} invoice(s) to sync (${list ? `payments updated after ${since}` : "given"})`,
+                );
+                return { data: { since, invoiceIds, items: invoiceIds.map((invoiceId) => ({ invoiceId })) } };
+              };
+        name: Get Invoices
+      - action:
+          component:
+            isPublic: true
+            key: loop
+            version: 6
+          key: loopOverItems
+        description: ''
+        inputs:
+          items:
+            type: reference
+            value: getInvoices.results.items
+        name: Loop Over Invoices
+        steps:
+          - action:
+              component:
+                isPublic: true
+                key: cross-flow
+                version: 4
+              key: invokeFlow
+            description: ''
+            inputs:
+              data:
+                type: reference
+                value: loopOverInvoices.currentItem
+              flowName:
+                type: value
+                value: Update Invoice Payments
+            name: Sync Invoice
+      - action:
+          component:
+            isPublic: true
+            key: stop-execution
+            version: 5
+          key: stopExecution
+        description: ''
+        inputs:
+          contentType:
+            type: value
+            value: application/json
+          headers:
+            type: complex
+            value: []
+          jsonBody:
+            type: reference
+            value: getInvoices.results
+          statusCode:
+            type: value
+            value: '200'
+        name: Return Dispatched
 labels:
   - revhub
 name: Rillet
@@ -3293,7 +3488,7 @@ requiredConfigVars:
       component:
         isPublic: false
         key: rillet
-        version: 20
+        version: 21
       key: rilletApiKey
     dataType: connection
     inputs:
