@@ -24,7 +24,7 @@ const C = {
   branch: { isPublic: true, key: 'branch', version: 7 },
   crossFlow: { isPublic: true, key: 'cross-flow', version: 4 },
   stop: { isPublic: true, key: 'stop-execution', version: 5 },
-  rillet: { isPublic: false, key: 'rillet', version: 20 },
+  rillet: { isPublic: false, key: 'rillet', version: 21 },
   billy: { isPublic: false, key: 'dealhub-billy', version: 5 },
   loop: { isPublic: true, key: 'loop', version: 6 },
 };
@@ -195,8 +195,8 @@ const dealhubCallback = flow('Dealhub Callback', 'Called by the Subskribe Generi
 // Arc 0007 Phase 1 (design 2026-11-23): one Rillet webhook URL per instance. The trigger verifies; Get Event picks the
 // work flow, which re-reads everything from an id: payment updates (invoice id), customer updates (customer id, arc 0008).
 // Other events are logged and ignored.
-const invoke = (name, flowName) =>
-  step(C.crossFlow, 'invokeFlow', name, { data: ref('getEvent.results.flowInput'), flowName: value(flowName) });
+const invoke = (name, flowName, data = 'getEvent.results.flowInput') =>
+  step(C.crossFlow, 'invokeFlow', name, { data: ref(data), flowName: value(flowName) });
 const rilletWebhook = flow('Rillet Webhook', 'Rillet webhook for this instance: verified by the trigger; payment updates go to Update Invoice Payments, customer updates to Rillet Account Sync.', false, [
   rilletWebhookTrigger('Rillet Webhook Trigger'),
   code('Get Event', 'get-event.cjs'),
@@ -286,6 +286,19 @@ const dealhubAccountSync = flow('Account Sync', 'DealHub → Rillet: finds the R
     code('Check Account Callback', 'check-account-callback.cjs'),
   ], []),
   respond('Return Account Response', 'buildAccountResponse.results.response'),
+]);
+
+// On demand (design 2026-12-07, phase 1; a schedule comes later): Update Invoice Payments for every Rillet invoice whose
+// payments changed after `since` (default 3 days ago), or for the given invoices. Catches up what the webhook missed.
+const paymentsSync = flow('Rillet Payments Sync', 'Rillet → DealHub catch-up: runs Update Invoice Payments for every Rillet invoice whose payments changed after { since } (default the last 3 days), or for { invoiceIds }.', false, [
+  webhookTrigger('Rillet Payments Sync Trigger'),
+  code('Get Input', 'payments-sync-input.cjs'),
+  ifTrue('Needs Listing', 'getInput.results.list', [
+    step(C.rillet, 'listPaymentsUpdatedSince', 'List Payments', { connection: cv('Rillet Connection'), since: ref('getInput.results.since') }),
+  ], []),
+  code('Get Invoices', 'payments-sync-invoices.cjs'),
+  loopOver('Loop Over Invoices', 'getInvoices.results.items', [invoke('Sync Invoice', 'Update Invoice Payments', 'loopOverInvoices.currentItem')]),
+  respond('Return Dispatched', 'getInvoices.results'),
 ]);
 
 // A wizard table (jsonForm) whose form a code step builds when the wizard shows the page (shape as Subskribe's "Subsidiary
@@ -390,7 +403,7 @@ export function integration() {
     description: 'DealHub (Subskribe) → Rillet: posted invoices and their customers. MVP: happy paths, fixed mapping.',
     documentation: '',
     endpointType: 'flow_specific',
-    flows: [invoicePosted, createAccount, dealhubCallback, rilletWebhook, updateInvoicePayments, accountSync, dealhubAccountSync],
+    flows: [invoicePosted, createAccount, dealhubCallback, rilletWebhook, updateInvoicePayments, accountSync, dealhubAccountSync, paymentsSync],
     labels: ['revhub'], // DealHub's label on its integrations (Xero has it too)
     name: 'Rillet',
     requiredConfigVars,

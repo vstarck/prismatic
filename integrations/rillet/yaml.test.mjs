@@ -53,6 +53,8 @@ const CODES = [
   ['Account Sync', 'Decide Account Sync', 'decide-account-sync.cjs'],
   ['Account Sync', 'Build Account Response', 'account-sync-response.cjs'],
   ['Account Sync', 'Check Account Callback', 'check-account-callback.cjs'],
+  ['Rillet Payments Sync', 'Get Input', 'payments-sync-input.cjs'],
+  ['Rillet Payments Sync', 'Get Invoices', 'payments-sync-invoices.cjs'],
 ];
 
 // Maintainer, 2026-11-23: a DealHub developer will maintain these blocks, so they ship as written, comments included
@@ -86,7 +88,7 @@ test('steps use the latest public component versions', () => {
     'webhook-triggers': 9,
     code: 11,
     'cross-flow': 4,
-    rillet: 20,
+    rillet: 21,
     branch: 7,
     'stop-execution': 5,
     'dealhub-billy': 5,
@@ -100,7 +102,7 @@ test('branch names stay strings under YAML 1.1', () => {
     ...(s.branches ?? []).map((b) => b.name),
     ...(s.inputs.conditions?.value ?? []).map((c) => c.name),
   ]));
-  assert.equal(names.length, 55);
+  assert.equal(names.length, 58);
   assert.ok(names.every((n) => ['Yes', 'Else', 'Payments', 'Account', 'Create', 'Update'].includes(n)), names.join());
   // The same trap for picklist values: an unquoted Off would reach Prismatic as false.
   const lever = parse(render(), { version: '1.1' }).requiredConfigVars.find((v) => v.key === 'Payment Sync');
@@ -233,6 +235,7 @@ test('flows match the router contract', () => {
     ['Update Invoice Payments', false, 'customer_optional'],
     ['Rillet Account Sync', false, 'customer_optional'],
     ['Account Sync', true, 'customer_optional'],
+    ['Rillet Payments Sync', false, 'customer_optional'],
   ]);
   assert.equal(doc.endpointType, 'flow_specific');
 });
@@ -244,7 +247,7 @@ test('the integration carries the revhub label', () => {
 
 // Arc 0007 Phase 1 (design 2026-11-23): new flows come after the existing ones. The router's "first flow" for unknown
 // events is the API's order, not this one (Account Sync came first on DEV, 2026-12-03).
-test('flow order: the existing three first, then Rillet Webhook, Update Invoice Payments, Rillet Account Sync, Account Sync', () => {
+test('flow order: the existing three first, then Rillet Webhook, Update Invoice Payments, Rillet Account Sync, Account Sync, Rillet Payments Sync', () => {
   assert.deepEqual(doc.flows.map((f) => f.name), [
     'Invoice Posted',
     'Create Account Rillet',
@@ -253,6 +256,7 @@ test('flow order: the existing three first, then Rillet Webhook, Update Invoice 
     'Update Invoice Payments',
     'Rillet Account Sync',
     'Account Sync',
+    'Rillet Payments Sync',
   ]);
 });
 
@@ -342,10 +346,40 @@ test('Update Invoice Payments: async; Is Ours Else = Return Skipped; loop body =
   }
 });
 
-test('every rillet step pins version 20', () => {
+test('every rillet step pins version 21', () => {
   const rillet = doc.flows.flatMap((f) => allSteps(f.steps)).filter((s) => s.action.component.key === 'rillet');
-  assert.equal(rillet.length, 13); // Invoice Posted 2, Create Account Rillet 2, Account Sync 5, trigger, Get Invoice, List Invoice Payments, Get Customer
-  for (const s of rillet) assert.equal(s.action.component.version, 20, s.name);
+  assert.equal(rillet.length, 14); // Invoice Posted 2, Create Account Rillet 2, Account Sync 5, trigger, Get Invoice, List Invoice Payments, Get Customer, List Payments
+  for (const s of rillet) assert.equal(s.action.component.version, 21, s.name);
+});
+
+// Phase 1 (design 2026-12-07): on demand. { since? } lists the payments updated since; { invoiceIds } skips the listing.
+test('Rillet Payments Sync: input, list when needed, then Update Invoice Payments per invoice', () => {
+  assert.deepEqual(flow('Rillet Payments Sync').map((s) => s.name), [
+    'Rillet Payments Sync Trigger',
+    'Get Input',
+    'Needs Listing',
+    'Get Invoices',
+    'Loop Over Invoices',
+    'Return Dispatched',
+  ]);
+  assert.equal(find('Rillet Payments Sync', 'Rillet Payments Sync Trigger').action.key, 'webhook');
+  assert.equal(find('Rillet Payments Sync', 'Needs Listing').inputs.conditions.value[0].value[1][1].value, 'getInput.results.list');
+  assert.deepEqual(branch('Rillet Payments Sync', 'Needs Listing', 'Yes'), ['List Payments']);
+  assert.deepEqual(branch('Rillet Payments Sync', 'Needs Listing', 'Else'), []);
+  const list = find('Rillet Payments Sync', 'List Payments');
+  assert.equal(list.action.key, 'listPaymentsUpdatedSince');
+  assert.deepEqual(list.inputs, {
+    connection: { type: 'configVar', value: 'Rillet Connection' },
+    since: { type: 'reference', value: 'getInput.results.since' },
+  });
+  assert.deepEqual(find('Rillet Payments Sync', 'Loop Over Invoices').inputs.items, { type: 'reference', value: 'getInvoices.results.items' });
+  assert.deepEqual(loopBody('Rillet Payments Sync', 'Loop Over Invoices'), ['Sync Invoice']);
+  assert.deepEqual(find('Rillet Payments Sync', 'Sync Invoice').inputs, {
+    data: { type: 'reference', value: 'loopOverInvoices.currentItem' },
+    flowName: { type: 'value', value: 'Update Invoice Payments' },
+  });
+  assert.deepEqual(stop('Rillet Payments Sync', 'Return Dispatched'), ['200', 'getInvoices.results']);
+  assert.equal(doc.flows.find((f) => f.name === 'Rillet Payments Sync').queueConfig, undefined);
 });
 
 test('no stop step in the new flows has "account" in its name', () => {
