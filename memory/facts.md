@@ -65,6 +65,7 @@
 - Docs style: keep docs dry and simple: short lists and tables, no narrative, no repetition. _(source: maintainer, 2026-11-12)_
 
 ## DealHub router and APIs (2026-12-03)
+- DEV tenant entities in use: **ENT-1** (`ENT-WNKGYB2`, USD) is the US entity in practice (every US invoice so far, mapped to Rillet US; owns bank account Test1 `BANK-9FYFPGN`); **DHUK** (`ENT-34XEK8K`) → Rillet UK; **DHUS** (`ENT-TE657BZ`) was created by the maintainer but is unused. _(source: maintainer, 2026-12-07)_
 - DealHub's router remaps `Order Executed` → flow "Account Sync" for every integration: a temporary hack (DealHub's developer, Slack); a sales-order flow comes later and the remap goes. "Account Sync" is DealHub's name for DealHub → ERP account sync; ours for Rillet → DealHub is "Rillet Account Sync". _(source: Slack + router logs, 2026-12-03)_
 - A routed flow whose last-ended step's body has `ignoreCallback` gets **no** callback from the router; a synchronous callee must answer **200** (Invoke Flow is `axios.post`: throws on non-2xx). So a failure body for the router never carries `ignoreCallback`. _(source: v22 run + Spectral source + v23 review, 2026-12-03)_
 - DealHub's public API for a tenant: `https://service-eu3-billy.dealhub.io/<path>` with `X-API-Key` (`.env` `DEALHUB_API_TOKEN`, DEV tenant 1526, never expires, demo/dev only); `api.app.subskribe.com` rejects EU tenants' keys. `GET /entities` works. _(source: probes, 2026-12-03)_
