@@ -252,7 +252,7 @@ plus one cent) and an amount exactly equal to the balance.
   entity.` Seen on every Rillet payment on the UK invoices DH-UK0000000001/2/3 (instance v23, config var "DealHub Bank
   Account Id" = the US entity's account). US invoices sync.
 - DealHub bank accounts belong to entities (`PaymentBankAccountJson.entityIds`). The DEV tenant has one, "Test1"
-  `BANK-9FYFPGN` (USD, `ENT-WNKGYB2` = DHUS); **none for the UK entity**, so UK payments can't sync with any id until one
+  `BANK-9FYFPGN` (USD, entity `ENT-WNKGYB2` "ENT-1", the US invoices' entity; maintainer, DealHub UI → Bank Accounts); **none for DHUK or DHUS**, so UK payments can't sync with any id until one
   is created in DealHub.
 - Public API (tenant host, `X-API-Key`; spec at `https://service-eu3-billy.dealhub.io/swagger.json`, kept out of git
   in `stuff/dealhub/swagger.json`: its examples hold email addresses): `GET /settlements/applicablePaymentBankAccounts?invoiceNumber=<n>` lists the bank
