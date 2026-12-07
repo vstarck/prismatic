@@ -1,8 +1,14 @@
 // Wizard form of "Entity Subsidiary Mapping" (a jsonForm data source, run when the wizard shows the page): rows of
 // DealHub entity → Rillet subsidiary, from the connection's legal entities. The DealHub entities are a dropdown only
-// with the demo/dev "DealHub API Key" (contextValue); otherwise the entity is typed.
+// with the demo/dev "DealHub API Key" (contextValue); otherwise the entity is typed. Temporary (design 2026-12-07): an
+// optional DealHub bank account per row, used by Sync Payment, until DealHub's "bank account required" flag is off.
 const HOSTS = { sandbox: "https://sandbox.api.rillet.com", production: "https://api.rillet.com" };
 const DEALHUB_HOST = "https://service-eu3-billy.dealhub.io"; // demo/dev: the DEV tenant's host
+const BANK_ACCOUNT = {
+  type: "string",
+  title: "DealHub Bank Account",
+  description: "BANK-…: the DealHub bank account for payments on this subsidiary's invoices. Empty: the DealHub Bank Account Id setting.",
+};
 
 module.exports = async (context, { connection, contextValue }) => {
   const [{ subsidiaries, problem }, dealhub] = await Promise.all([
@@ -35,6 +41,7 @@ module.exports = async (context, { connection, contextValue }) => {
       properties: {
         "DealHub Entity": entity,
         "Rillet Subsidiary": subsidiary,
+        "DealHub Bank Account": BANK_ACCOUNT,
       },
       required: ["DealHub Entity", "Rillet Subsidiary"],
     },

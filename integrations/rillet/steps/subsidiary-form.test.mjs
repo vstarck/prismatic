@@ -41,6 +41,20 @@ test('subsidiary-form: a table of DealHub entity → Rillet legal entity, read w
   assert.deepEqual(data, []);
 });
 
+// Temporary (design 2026-12-07): payments on a subsidiary's invoices use its row's DealHub bank account.
+test('subsidiary-form: each row has an optional DealHub Bank Account', async () => {
+  for (const respond of [() => ({ status: 200, body: { subsidiaries: SUBSIDIARIES } }), () => ({ status: 401, body: {} })]) {
+    stubFetch(respond);
+    const { schema } = await subsidiaryForm({}, { connection: connection(), contextValue: '' });
+    assert.deepEqual(schema.items.properties['DealHub Bank Account'], {
+      type: 'string',
+      title: 'DealHub Bank Account',
+      description: "BANK-…: the DealHub bank account for payments on this subsidiary's invoices. Empty: the DealHub Bank Account Id setting.",
+    });
+    assert.deepEqual(schema.items.required, ['DealHub Entity', 'Rillet Subsidiary']);
+  }
+});
+
 test('subsidiary-form: production uses the production host', async () => {
   const calls = stubFetch(() => ({ status: 200, body: { subsidiaries: SUBSIDIARIES } }));
   await subsidiaryForm({}, { connection: connection({ environment: 'production', apiKey: 'k' }), contextValue: '' });
