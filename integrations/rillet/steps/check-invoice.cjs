@@ -16,9 +16,13 @@ module.exports = async ({ logger }, stepResults) => {
     logger.info(
       `Rillet invoice ${invoiceId} was not created by this integration (no CUSTOMER_CUSTOM reference). Skipping.`,
     );
-    return { data: { shouldContinue: false, reason: "invoice_not_ours", invoiceId, invoiceNumber: null, total: null } };
+    const data = { invoiceId, invoiceNumber: null, total: null, subsidiaryId: null };
+    return { data: { shouldContinue: false, reason: "invoice_not_ours", ...data } };
   }
 
+  // subsidiaryId: Sync Payment picks the subsidiary's DealHub bank account (temporary, design 2026-12-07).
   const invoiceNumber = invoice.invoice_number;
-  return { data: { shouldContinue: true, reason: null, invoiceId, invoiceNumber, total: invoice.total.amount } };
+  const subsidiaryId = invoice.subsidiary_id ?? null;
+  const total = invoice.total.amount;
+  return { data: { shouldContinue: true, reason: null, invoiceId, invoiceNumber, total, subsidiaryId } };
 };

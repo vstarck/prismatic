@@ -18,6 +18,8 @@ module.exports = async ({ logger, configVars }, stepResults) => {
 
   const missingField = ["baseUrl", "secretKey", "tenantId"].find((field) => !connection[field]);
   if (missingField) return fail("billy_connection_incomplete", `Dealhub Billy Connection lacks ${missingField}`);
+  const { bankAccountId, reason, error } = bankAccountFor(configVars, stepResults.checkInvoice.results.subsidiaryId);
+  if (error) return fail(reason, error);
   const post = (path, payload) => postDealhub(connection, path, payload).catch(() => null); // null: network error
 
   const read = "getPaymentsByInvoiceInternalId";
@@ -38,8 +40,6 @@ module.exports = async ({ logger, configVars }, stepResults) => {
   }
   const total = String(stepResults.checkInvoice.results.total);
   const invoiceBalance = subtract(total, dealhubPayments.map((d) => String(d.amount)));
-  // Interim: one DealHub bank account (BANK-…) for every payment. Empty: none sent, as Xero.
-  const bankAccountId = (configVars["DealHub Bank Account Id"] ?? "").trim();
 
   const body = {
     invoiceInternalId: invoiceId,
@@ -67,6 +67,40 @@ module.exports = async ({ logger, configVars }, stepResults) => {
   logger.info(`Synced Rillet payment ${payment.id} to DealHub invoice ${invoiceId}`);
   return synced;
 };
+
+// The DealHub bank account (BANK-…) for the invoice's Rillet subsidiary: DealHub refuses one of another entity.
+// Temporary (design 2026-12-07, until DealHub's "bank account required" flag is off): the subsidiary's rows on the
+// Subsidiaries page, then "DealHub Bank Account Id", then none (left out, as Xero). { bankAccountId } or { reason, error }.
+function bankAccountFor(configVars, subsidiaryId) {
+  const mapping = rows(configVars["Entity Subsidiary Mapping"]);
+  if (!mapping) {
+    return { reason: "mapping_invalid", error: 'config var "Entity Subsidiary Mapping" is not a valid table' };
+  }
+
+  const accounts = mapping
+    .filter((row) => subsidiaryId && String(row?.["Rillet Subsidiary"] ?? "").trim() === subsidiaryId)
+    .map((row) => String(row["DealHub Bank Account"] ?? "").trim())
+    .filter(Boolean);
+  const unique = [...new Set(accounts)];
+  if (unique.length > 1) {
+    const list = unique.join(", ");
+    const error = `subsidiary ${subsidiaryId} has ${unique.length} DealHub bank accounts in the Subsidiaries page (${list})`;
+    return { reason: "bank_account_ambiguous", error };
+  }
+  return { bankAccountId: unique[0] || String(configVars["DealHub Bank Account Id"] ?? "").trim() || null };
+}
+
+// The saved table, as Get Subsidiary reads it (an array, or JSON text from Prismatic's API); null when not valid JSON.
+function rows(mapping) {
+  if (Array.isArray(mapping)) return mapping;
+  if (typeof mapping !== "string" || !mapping.trim()) return [];
+  try {
+    const value = JSON.parse(mapping);
+    return Array.isArray(value) ? value : [];
+  } catch {
+    return null;
+  }
+}
 
 // `from` minus `values` in integer units at the largest scale given: 0.3 − 0.1 − 0.1 is 0.1, not 0.09999999999999998.
 function subtract(from, values) {

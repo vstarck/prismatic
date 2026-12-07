@@ -7,7 +7,9 @@ const DEALHUB_HOST = "https://service-eu3-billy.dealhub.io"; // demo/dev: the DE
 const BANK_ACCOUNT = {
   type: "string",
   title: "DealHub Bank Account",
-  description: "BANK-…: the DealHub bank account for payments on this subsidiary's invoices. Empty: the DealHub Bank Account Id setting.",
+  description:
+    "BANK-…: the DealHub bank account for payments on this subsidiary's invoices. " +
+    "Empty: the DealHub Bank Account Id setting.",
 };
 
 module.exports = async (context, { connection, contextValue }) => {

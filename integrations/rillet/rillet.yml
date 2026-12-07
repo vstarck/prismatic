@@ -1491,11 +1491,15 @@ flows:
                   logger.info(
                     `Rillet invoice ${invoiceId} was not created by this integration (no CUSTOMER_CUSTOM reference). Skipping.`,
                   );
-                  return { data: { shouldContinue: false, reason: "invoice_not_ours", invoiceId, invoiceNumber: null, total: null } };
+                  const data = { invoiceId, invoiceNumber: null, total: null, subsidiaryId: null };
+                  return { data: { shouldContinue: false, reason: "invoice_not_ours", ...data } };
                 }
 
+                // subsidiaryId: Sync Payment picks the subsidiary's DealHub bank account (temporary, design 2026-12-07).
                 const invoiceNumber = invoice.invoice_number;
-                return { data: { shouldContinue: true, reason: null, invoiceId, invoiceNumber, total: invoice.total.amount } };
+                const subsidiaryId = invoice.subsidiary_id ?? null;
+                const total = invoice.total.amount;
+                return { data: { shouldContinue: true, reason: null, invoiceId, invoiceNumber, total, subsidiaryId } };
               };
         name: Check Invoice
       - action:
@@ -1772,6 +1776,8 @@ flows:
 
                     const missingField = ["baseUrl", "secretKey", "tenantId"].find((field) => !connection[field]);
                     if (missingField) return fail("billy_connection_incomplete", `Dealhub Billy Connection lacks ${missingField}`);
+                    const { bankAccountId, reason, error } = bankAccountFor(configVars, stepResults.checkInvoice.results.subsidiaryId);
+                    if (error) return fail(reason, error);
                     const post = (path, payload) => postDealhub(connection, path, payload).catch(() => null); // null: network error
 
                     const read = "getPaymentsByInvoiceInternalId";
@@ -1792,8 +1798,6 @@ flows:
                     }
                     const total = String(stepResults.checkInvoice.results.total);
                     const invoiceBalance = subtract(total, dealhubPayments.map((d) => String(d.amount)));
-                    // Interim: one DealHub bank account (BANK-…) for every payment. Empty: none sent, as Xero.
-                    const bankAccountId = (configVars["DealHub Bank Account Id"] ?? "").trim();
 
                     const body = {
                       invoiceInternalId: invoiceId,
@@ -1821,6 +1825,40 @@ flows:
                     logger.info(`Synced Rillet payment ${payment.id} to DealHub invoice ${invoiceId}`);
                     return synced;
                   };
+
+                  // The DealHub bank account (BANK-…) for the invoice's Rillet subsidiary: DealHub refuses one of another entity.
+                  // Temporary (design 2026-12-07, until DealHub's "bank account required" flag is off): the subsidiary's rows on the
+                  // Subsidiaries page, then "DealHub Bank Account Id", then none (left out, as Xero). { bankAccountId } or { reason, error }.
+                  function bankAccountFor(configVars, subsidiaryId) {
+                    const mapping = rows(configVars["Entity Subsidiary Mapping"]);
+                    if (!mapping) {
+                      return { reason: "mapping_invalid", error: 'config var "Entity Subsidiary Mapping" is not a valid table' };
+                    }
+
+                    const accounts = mapping
+                      .filter((row) => subsidiaryId && String(row?.["Rillet Subsidiary"] ?? "").trim() === subsidiaryId)
+                      .map((row) => String(row["DealHub Bank Account"] ?? "").trim())
+                      .filter(Boolean);
+                    const unique = [...new Set(accounts)];
+                    if (unique.length > 1) {
+                      const list = unique.join(", ");
+                      const error = `subsidiary ${subsidiaryId} has ${unique.length} DealHub bank accounts in the Subsidiaries page (${list})`;
+                      return { reason: "bank_account_ambiguous", error };
+                    }
+                    return { bankAccountId: unique[0] || String(configVars["DealHub Bank Account Id"] ?? "").trim() || null };
+                  }
+
+                  // The saved table, as Get Subsidiary reads it (an array, or JSON text from Prismatic's API); null when not valid JSON.
+                  function rows(mapping) {
+                    if (Array.isArray(mapping)) return mapping;
+                    if (typeof mapping !== "string" || !mapping.trim()) return [];
+                    try {
+                      const value = JSON.parse(mapping);
+                      return Array.isArray(value) ? value : [];
+                    } catch {
+                      return null;
+                    }
+                  }
 
                   // `from` minus `values` in integer units at the largest scale given: 0.3 − 0.1 − 0.1 is 0.1, not 0.09999999999999998.
                   function subtract(from, values) {
@@ -2724,9 +2762,17 @@ requiredConfigVars:
         value: |
           // Wizard form of "Entity Subsidiary Mapping" (a jsonForm data source, run when the wizard shows the page): rows of
           // DealHub entity → Rillet subsidiary, from the connection's legal entities. The DealHub entities are a dropdown only
-          // with the demo/dev "DealHub API Key" (contextValue); otherwise the entity is typed.
+          // with the demo/dev "DealHub API Key" (contextValue); otherwise the entity is typed. Temporary (design 2026-12-07): an
+          // optional DealHub bank account per row, used by Sync Payment, until DealHub's "bank account required" flag is off.
           const HOSTS = { sandbox: "https://sandbox.api.rillet.com", production: "https://api.rillet.com" };
           const DEALHUB_HOST = "https://service-eu3-billy.dealhub.io"; // demo/dev: the DEV tenant's host
+          const BANK_ACCOUNT = {
+            type: "string",
+            title: "DealHub Bank Account",
+            description:
+              "BANK-…: the DealHub bank account for payments on this subsidiary's invoices. " +
+              "Empty: the DealHub Bank Account Id setting.",
+          };
 
           module.exports = async (context, { connection, contextValue }) => {
             const [{ subsidiaries, problem }, dealhub] = await Promise.all([
@@ -2759,6 +2805,7 @@ requiredConfigVars:
                 properties: {
                   "DealHub Entity": entity,
                   "Rillet Subsidiary": subsidiary,
+                  "DealHub Bank Account": BANK_ACCOUNT,
                 },
                 required: ["DealHub Entity", "Rillet Subsidiary"],
               },

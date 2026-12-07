@@ -112,6 +112,7 @@ const INVOICE = {
   invoice_number: 'INV-1001',
   amount_due: { amount: '1304.25', currency: 'USD' },
   total: { amount: '1500', currency: 'USD' },
+  subsidiary_id: 'sub-us',
   external_references: [{ type: 'Customer_Custom', id: 'INV-ID-0001' }],
 };
 const invoiceStep = (getInvoice) => ({ getInput: { results: { invoiceId: 'inv-1' } }, getInvoice: { results: getInvoice } });
@@ -127,7 +128,7 @@ test('check-invoice: not found fails the run, naming the likely misconfiguration
 test('check-invoice: not ours (no reference, other type)', async () => {
   for (const external_references of [[], undefined, [{ type: 'dealhub', id: 'X' }]]) {
     const { data, logs } = await runLogged(checkInvoice, invoiceStep({ found: true, invoice: { ...INVOICE, external_references } }));
-    assert.deepEqual(data, { shouldContinue: false, reason: 'invoice_not_ours', invoiceId: 'inv-1', invoiceNumber: null, total: null });
+    assert.deepEqual(data, { shouldContinue: false, reason: 'invoice_not_ours', invoiceId: 'inv-1', invoiceNumber: null, total: null, subsidiaryId: null });
     assert.deepEqual(logs, ['info Rillet invoice inv-1 was not created by this integration (no CUSTOMER_CUSTOM reference). Skipping.']);
   }
 });
@@ -136,7 +137,7 @@ test('check-invoice: ours with Customer_Custom and CUSTOMER_CUSTOM', async () =>
   for (const type of ['Customer_Custom', 'CUSTOMER_CUSTOM']) {
     const invoice = { ...INVOICE, external_references: [{ type, id: 'INV-ID-0001' }] };
     const { data } = await runLogged(checkInvoice, invoiceStep({ found: true, invoice }));
-    assert.deepEqual(data, { shouldContinue: true, reason: null, invoiceId: 'inv-1', invoiceNumber: 'INV-1001', total: '1500' });
+    assert.deepEqual(data, { shouldContinue: true, reason: null, invoiceId: 'inv-1', invoiceNumber: 'INV-1001', total: '1500', subsidiaryId: 'sub-us' });
   }
 });
 

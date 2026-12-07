@@ -191,6 +191,75 @@ test('syncPayment sends no bank account when the config var is empty or absent, 
   }
 });
 
+// Temporary (design 2026-12-07): the bank account of the invoice's Rillet subsidiary, from the Subsidiaries rows; then
+// "DealHub Bank Account Id"; then none.
+const ROWS = [
+  { 'DealHub Entity': 'ENT-1', 'Rillet Subsidiary': 'sub-us', 'DealHub Bank Account': 'BANK-US' },
+  { 'DealHub Entity': 'DHUK', 'Rillet Subsidiary': 'sub-uk', 'DealHub Bank Account': 'BANK-UK' },
+];
+const ukItem = (subsidiaryId = 'sub-uk') => ({ ...loopItem, checkInvoice: { results: { total: '1304.25', subsidiaryId } } });
+const sentBankAccount = (calls) => JSON.parse(syncCall(calls).body).payment_bank_account_id;
+
+test("syncPayment uses the bank account of the invoice's subsidiary", async () => {
+  for (const mapping of [ROWS, JSON.stringify(ROWS)]) {
+    const calls = stubFetch(dealhub([]));
+    const configVars = { 'Entity Subsidiary Mapping': mapping, 'DealHub Bank Account Id': 'BANK-US' };
+    const { data } = await runLogged(syncPayment, ukItem(), BILLY, configVars);
+    assert.deepEqual(data, { shouldContinue: true, reason: null, paymentId: 'p1' });
+    assert.equal(sentBankAccount(calls), 'BANK-UK', typeof mapping);
+  }
+});
+
+test("syncPayment falls back to DealHub Bank Account Id when the subsidiary's rows have none", async () => {
+  const uk = { 'DealHub Entity': 'DHUK', 'Rillet Subsidiary': 'sub-uk' };
+  const cases = [
+    [[ROWS[0], uk], 'sub-uk'],
+    [[ROWS[0], { ...uk, 'DealHub Bank Account': '' }], 'sub-uk'],
+    [[ROWS[0], { ...uk, 'DealHub Bank Account': '  ' }], 'sub-uk'],
+    [[ROWS[0]], 'sub-uk'],
+    [ROWS, null],
+    [undefined, 'sub-uk'],
+  ];
+  for (const [mapping, subsidiaryId] of cases) {
+    let calls = stubFetch(dealhub([]));
+    const configVars = { 'Entity Subsidiary Mapping': mapping, 'DealHub Bank Account Id': ' BANK-FALLBACK ' };
+    await runLogged(syncPayment, ukItem(subsidiaryId), BILLY, configVars);
+    assert.equal(sentBankAccount(calls), 'BANK-FALLBACK', JSON.stringify([mapping, subsidiaryId]));
+
+    calls = stubFetch(dealhub([]));
+    await runLogged(syncPayment, ukItem(subsidiaryId), BILLY, { 'Entity Subsidiary Mapping': mapping });
+    assert.equal(syncCall(calls).body, JSON.stringify(SYNC_BODY), JSON.stringify([mapping, subsidiaryId]));
+  }
+});
+
+test('syncPayment uses one account when two rows of the subsidiary agree', async () => {
+  const calls = stubFetch(dealhub([]));
+  const rows = [...ROWS, { 'DealHub Entity': 'ENT-UK2', 'Rillet Subsidiary': 'sub-uk', 'DealHub Bank Account': ' BANK-UK ' }];
+  await runLogged(syncPayment, ukItem(), BILLY, { 'Entity Subsidiary Mapping': rows });
+  assert.equal(sentBankAccount(calls), 'BANK-UK');
+});
+
+test('syncPayment fails the payment when the subsidiary has two bank accounts', async () => {
+  const calls = stubFetch(dealhub([]));
+  const rows = [...ROWS, { 'DealHub Entity': 'ENT-UK2', 'Rillet Subsidiary': 'sub-uk', 'DealHub Bank Account': 'BANK-UK2' }];
+  const { data, logs } = await runLogged(syncPayment, ukItem(), BILLY, { 'Entity Subsidiary Mapping': rows });
+  assert.deepEqual(data, { shouldContinue: false, reason: 'bank_account_ambiguous', paymentId: 'p1' });
+  assert.deepEqual(logs, [
+    'error syncPayment failed for Rillet payment p1: subsidiary sub-uk has 2 DealHub bank accounts in the Subsidiaries page (BANK-UK, BANK-UK2)',
+  ]);
+  assert.equal(syncCall(calls), undefined);
+});
+
+test('syncPayment fails the payment when the mapping is not a valid table', async () => {
+  const calls = stubFetch(dealhub([]));
+  const { data, logs } = await runLogged(syncPayment, ukItem(), BILLY, { 'Entity Subsidiary Mapping': '{not json' });
+  assert.deepEqual(data, { shouldContinue: false, reason: 'mapping_invalid', paymentId: 'p1' });
+  assert.deepEqual(logs, [
+    'error syncPayment failed for Rillet payment p1: config var "Entity Subsidiary Mapping" is not a valid table',
+  ]);
+  assert.equal(syncCall(calls), undefined);
+});
+
 // DealHub's error body is { code, message } (observed 2026-11-24): its message is logged, capped; any other body is not.
 test("syncPayment logs DealHub's error message, and nothing else of the body", async () => {
   stubFetch(dealhub([], () => ({ status: 400, body: { code: 400, message: 'Payment bank account id cannot be blank.' } })));
