@@ -220,6 +220,7 @@ const updateInvoicePayments = flow('Update Invoice Payments', 'Re-reads one Rill
   ifTrue('Is Ours', 'checkInvoice.results.shouldContinue', [], [respond('Return Skipped', 'checkInvoice.results')]),
   step(C.rillet, 'listInvoicePayments', 'List Invoice Payments', { connection: cv('Rillet Connection'), invoiceId: ref('getInput.results.invoiceId') }),
   code('Get DealHub Payments', 'get-dealhub-payments.cjs'),
+  ifTrue('DealHub Knows Invoice', 'getDealhubPayments.results.shouldContinue', [], [respond('Return Unknown Invoice', 'getDealhubPayments.results')]),
   code('Get Missing Payments', 'get-missing-payments.cjs'),
   loopOver('Loop Over Items', 'getMissingPayments.results.missingPayments', [code('Sync Payment', 'sync-payment.cjs')]),
   code('Build Response', 'build-payments-response.cjs'),

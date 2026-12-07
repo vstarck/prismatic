@@ -100,7 +100,7 @@ test('branch names stay strings under YAML 1.1', () => {
     ...(s.branches ?? []).map((b) => b.name),
     ...(s.inputs.conditions?.value ?? []).map((c) => c.name),
   ]));
-  assert.equal(names.length, 52);
+  assert.equal(names.length, 55);
   assert.ok(names.every((n) => ['Yes', 'Else', 'Payments', 'Account', 'Create', 'Update'].includes(n)), names.join());
   // The same trap for picklist values: an unquoted Off would reach Prismatic as false.
   const lever = parse(render(), { version: '1.1' }).requiredConfigVars.find((v) => v.key === 'Payment Sync');
@@ -312,6 +312,7 @@ test('Update Invoice Payments: async; Is Ours Else = Return Skipped; loop body =
     'Is Ours',
     'List Invoice Payments',
     'Get DealHub Payments',
+    'DealHub Knows Invoice',
     'Get Missing Payments',
     'Loop Over Items',
     'Build Response',
@@ -326,6 +327,10 @@ test('Update Invoice Payments: async; Is Ours Else = Return Skipped; loop body =
   assert.deepEqual(branch('Update Invoice Payments', 'Is Ours', 'Else'), ['Return Skipped']);
   assert.equal(find('Update Invoice Payments', 'Is Ours').inputs.conditions.value[0].value[1][1].value, 'checkInvoice.results.shouldContinue');
   assert.deepEqual(stop('Update Invoice Payments', 'Return Skipped'), ['200', 'checkInvoice.results']);
+  assert.deepEqual(branch('Update Invoice Payments', 'DealHub Knows Invoice', 'Yes'), []);
+  assert.deepEqual(branch('Update Invoice Payments', 'DealHub Knows Invoice', 'Else'), ['Return Unknown Invoice']);
+  assert.equal(find('Update Invoice Payments', 'DealHub Knows Invoice').inputs.conditions.value[0].value[1][1].value, 'getDealhubPayments.results.shouldContinue');
+  assert.deepEqual(stop('Update Invoice Payments', 'Return Unknown Invoice'), ['200', 'getDealhubPayments.results']);
   assert.deepEqual(stop('Update Invoice Payments', 'Return Payments Response'), ['200', 'buildResponse.results']);
   assert.deepEqual(find('Update Invoice Payments', 'Loop Over Items').inputs.items, { type: 'reference', value: 'getMissingPayments.results.missingPayments' });
   assert.deepEqual(loopBody('Update Invoice Payments', 'Loop Over Items'), ['Sync Payment']);

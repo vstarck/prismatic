@@ -70,6 +70,8 @@ test('getPayments maps paymentInternalId and keeps null', async () => {
   const { data, logs } = await runLogged(getDealhubPayments, getPaymentsResults);
   assert.deepEqual(logs, ['info Retrieved 3 DealHub payment(s) for invoice inv-1']);
   assert.deepEqual(data, {
+    shouldContinue: true,
+    reason: null,
     payments: [
       { id: 'dh-1', paymentInternalId: 'p1', amount: 100.5 },
       { id: 'dh-2', paymentInternalId: null, amount: 20 },
@@ -78,11 +80,31 @@ test('getPayments maps paymentInternalId and keeps null', async () => {
   });
 });
 
-test('getPayments throws on 500 without the body, and on a non-array', async () => {
+test('getPayments skips an invoice DealHub refuses with 400, logging its message only', async () => {
+  // A Rillet-only invoice, or one whose callback hasn't reached DealHub yet (2026-12-07, instance).
+  stubFetch(() => ({ status: 400, body: { code: 'E', message: 'Invoice not found', invoice: { id: 'x' } } }));
+  const { data, logs } = await runLogged(getDealhubPayments, getPaymentsResults);
+  assert.deepEqual(data, { shouldContinue: false, reason: 'invoice_unknown_to_dealhub', invoiceId: 'inv-1', payments: [] });
+  assert.deepEqual(logs, [
+    'warn DealHub does not know Rillet invoice inv-1 (HTTP 400: Invoice not found). Skipped: a Rillet-only invoice, ' +
+      'or one DealHub has not linked yet (its next payment syncs it).',
+  ]);
+
+  stubFetch(() => ({ status: 400, body: 'not json' }));
+  const plain = await runLogged(getDealhubPayments, getPaymentsResults);
+  assert.equal(plain.data.shouldContinue, false);
+  assert.match(plain.logs[0], /^warn DealHub does not know Rillet invoice inv-1 \(HTTP 400\)\. Skipped/);
+});
+
+test('getPayments throws on 500 with DealHub message only, and on a non-array', async () => {
   stubFetch(() => ({ status: 500, body: 'boom with tenant data' }));
   await assert.rejects(runLogged(getDealhubPayments, getPaymentsResults), (e) => {
     assert.equal(e.message, 'DealHub getPaymentsByInvoiceInternalId failed: HTTP 500');
     return true;
+  });
+  stubFetch(() => ({ status: 500, body: { code: 'E', message: 'boom', account: { name: 'tenant data' } } }));
+  await assert.rejects(runLogged(getDealhubPayments, getPaymentsResults), {
+    message: 'DealHub getPaymentsByInvoiceInternalId failed: HTTP 500: boom',
   });
   stubFetch(() => ({ status: 200, body: { payments: [] } }));
   await assert.rejects(runLogged(getDealhubPayments, getPaymentsResults), {

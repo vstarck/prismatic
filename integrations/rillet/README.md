@@ -143,12 +143,14 @@ No router input yet (R8).
 | 6 | Is Ours | branch → If Condition is Met | branch "Yes": `isTrue(ref checkInvoice.results.shouldContinue)` (`reason` `invoice_not_ours` when false); else branch "Else" |
 | 6.Else.1 | Return Skipped | stop-execution → Stop Execution | `statusCode` `200` · `jsonBody` = ref `checkInvoice.results` (`{ shouldContinue: false, reason: "invoice_not_ours", invoiceId, … }`) |
 | 7 | List Invoice Payments | rillet → List Invoice Payments | `connection` = cv Rillet Connection · `invoiceId` = ref `getInput.results.invoiceId` |
-| 8 | Get DealHub Payments | code | `steps/get-dealhub-payments.cjs` (`POST /prismatic/getPaymentsByInvoiceInternalId`, Billy connection, Xero's HMAC) |
-| 9 | Get Missing Payments | code | `steps/get-missing-payments.cjs` (SUCCESSFUL and UNCLEARED payments DealHub lacks, oldest first; FAILED, synced-then-FAILED, deleted, and synced with a different amount (edited in Rillet): logged only) |
-| 10 | Loop Over Items | loop → Loop Over Items (Repeat for Each) | `items` = ref `getMissingPayments.results.missingPayments` (`{ id, date, amount, currency }`) |
-| 10.1 | Sync Payment | code | `steps/sync-payment.cjs` (re-reads DealHub's payments, skips a payment DealHub already has, builds the `syncPayment` body, posts it; returns `{ shouldContinue, reason, paymentId }`, never throws; a rejection logs DealHub's `message`, capped at 200 characters) |
-| 11 | Build Response | code | `steps/build-payments-response.cjs` (throws naming the failed payments; else `{ id, tranId }`) |
-| 12 | Return Payments Response | stop-execution → Stop Execution | `statusCode` `200` · `jsonBody` = ref `buildResponse.results` |
+| 8 | Get DealHub Payments | code | `steps/get-dealhub-payments.cjs` (`POST /prismatic/getPaymentsByInvoiceInternalId`, Billy connection, Xero's HMAC; HTTP 400 = DealHub doesn't know the invoice (a Rillet-only invoice, or its callback hasn't reached DealHub yet): logged at warn level with DealHub's `message`, `shouldContinue: false`; other errors fail the run) |
+| 9 | DealHub Knows Invoice | branch → If Condition is Met | branch "Yes": `isTrue(ref getDealhubPayments.results.shouldContinue)` (`reason` `invoice_unknown_to_dealhub` when false); else branch "Else" |
+| 9.Else.1 | Return Unknown Invoice | stop-execution → Stop Execution | `statusCode` `200` · `jsonBody` = ref `getDealhubPayments.results` (`{ shouldContinue: false, reason: "invoice_unknown_to_dealhub", invoiceId, payments: [] }`) |
+| 10 | Get Missing Payments | code | `steps/get-missing-payments.cjs` (SUCCESSFUL and UNCLEARED payments DealHub lacks, oldest first; FAILED, synced-then-FAILED, deleted, and synced with a different amount (edited in Rillet): logged only) |
+| 11 | Loop Over Items | loop → Loop Over Items (Repeat for Each) | `items` = ref `getMissingPayments.results.missingPayments` (`{ id, date, amount, currency }`) |
+| 11.1 | Sync Payment | code | `steps/sync-payment.cjs` (re-reads DealHub's payments, skips a payment DealHub already has, builds the `syncPayment` body, posts it; returns `{ shouldContinue, reason, paymentId }`, never throws; a rejection logs DealHub's `message`, capped at 200 characters) |
+| 12 | Build Response | code | `steps/build-payments-response.cjs` (throws naming the failed payments; else `{ id, tranId }`) |
+| 13 | Return Payments Response | stop-execution → Stop Execution | `statusCode` `200` · `jsonBody` = ref `buildResponse.results` |
 
 Sync Payment body (Xero's fields): `invoiceInternalId` = Rillet invoice id · `payment_bank_account_id` = cv DealHub Bank
 Account Id, only when set (interim, TARGET Q22; Xero has the field commented out) · `externalId` = `internalId` = Rillet payment
