@@ -1,6 +1,7 @@
 # Facts
 
 ## People & preferences
+- **Every Rillet interaction goes through a `rillet` component action** (or component data source): no direct Rillet API calls from integration code steps or forms (maintainer, 2026-12-07). Known exception to fix: `steps/subsidiary-form.cjs` calls `/subsidiaries` (TODO). _(source: maintainer, 2026-12-07)_
 - The maintainer is a senior full-stack developer (15+ years), mostly PHP and ES5-era JavaScript. _(source: maintainer, 2026-10-29)_
 - The maintainer wants directness and pushback, sources cited, and mutual respect. _(source: maintainer, 2026-10-29)_
 - The repo must stay agent-agnostic. _(source: maintainer, 2026-10-29)_
