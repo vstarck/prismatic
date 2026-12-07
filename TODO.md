@@ -46,7 +46,7 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 - [ ] `rillet` Find Customer / Create Customer return the whole Rillet customer, but the flows read only `id` (personal data only where used, 2026-12-02): return less, or a slimmer action · 0005 · @us
 
 ## Done
-- [x] 2026-12-07: v27 published from `8342eef` (Update Invoice Payments skips invoices DealHub doesn't know, HTTP 400 with DealHub's reason; removes the maintainer's debug logs of v24–v26); designer test on INV-TEST-1 passed. Instance update: maintainer · 0007
+- [x] 2026-12-07: v27 published from `8342eef` (Update Invoice Payments skips invoices DealHub doesn't know, HTTP 400 with DealHub's reason; removes the maintainer's debug logs of v24–v26); designer test on INV-TEST-1 passed; on the instance, verified on INV-TEST-1 · 0007
 - [x] 2026-12-03: v23 published and on the instance (Account Sync DealHub → Rillet, NetSuite's way; Invoice Posted calls it); pushed to GitHub · 0008
 - [x] 2026-12-03: MVP-era items pruned (line-loop export/v5): superseded by v6–v23 · 0005
 - [x] 2026-12-03: v22 on the instance; an executed order ("UK Based Company 2") → placeholder Account Sync skipped it, the router logged "ignore callback" and sent DealHub nothing; its invoice `DH-UK0000000002` (2 lines, USD) created in Rillet with the customer, callback SUCCESS · 0008
