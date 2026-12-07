@@ -259,8 +259,9 @@ plus one cent) and an amount exactly equal to the balance.
   accounts usable for an invoice (INV-000011 → Test1; DH-UK0000000003 → `[]`). `GET /payments/bank-account/{id}` reads
   one; no list endpoint. Not under `/prismatic/` (the Billy connection can't call it).
 - `getPaymentsByInvoiceInternalId` answers HTTP 400 for a Rillet invoice DealHub doesn't know: INV-TEST-1 (a Rillet-only
-  test invoice) and DH-UK0000000003 26 s after creation, before DealHub's callback stored its Rillet id. Our step drops
-  the body, so the reason isn't logged.
+  test invoice) and DH-UK0000000003 26 s after creation, before DealHub's callback stored its Rillet id. DealHub's
+  message (designer run, 2026-12-07): `No synced Billy invoice found for invoiceInternalId=<id>`. Since the fix
+  (`8342eef`) the run logs it and stops at "Return Unknown Invoice".
 
 ### DealHub → ERP: router event "Payment Sync"
 Flow name `Payment Sync` (= `eventType`) in Xero and NetSuite. `dataPayload.payment` (`id`, `amount`, …) and
