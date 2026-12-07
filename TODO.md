@@ -48,6 +48,7 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 - [ ] `rillet` Find Customer / Create Customer return the whole Rillet customer, but the flows read only `id` (personal data only where used, 2026-12-02): return less, or a slimmer action · 0005 · @us
 
 ## Done
+- [x] 2026-12-07: v30 published from `68ea781`: config var "DealHub Bank Account Id" removed; payments use the Subsidiaries rows' DealHub Bank Account only (none when empty). Instance: maintainer updates; rows already filled (ENT-1 → `BANK-9FYFPGN`, DHUK → `BANK-1X6X9NM`) · 0007
 - [x] 2026-12-07: v29 published from `aa82886` (flow Rillet Payments Sync, on-demand catch-up; rillet component v21 with List Payments Updated Since); designer tests passed ({ invoiceIds }, {} → 6 invoices). Phase 2 (schedule) open under Later · 0007
 - [x] 2026-12-07: v28 published from `14881da` (DealHub bank account per subsidiary, temporary until DealHub's flag is off); designer test synced DH-UK0000000003's 4 payments with `BANK-1X6X9NM`. Instance: maintainer updates to v28 and fills the Subsidiaries bank column (ENT-1 → `BANK-9FYFPGN`, DHUK → `BANK-1X6X9NM`) · 0007
 - [x] 2026-12-07: v27 published from `8342eef` (Update Invoice Payments skips invoices DealHub doesn't know, HTTP 400 with DealHub's reason; removes the maintainer's debug logs of v24–v26); designer test on INV-TEST-1 passed; on the instance, verified on INV-TEST-1 · 0007
