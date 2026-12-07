@@ -201,6 +201,11 @@ into `DealHub`/`master`. Synchronous, 38 steps. What it does:
   Sync": the branch may predate the router change, or the text is stale. New fields `syncSourceId`, `objectUpdatedOn`,
   `flowSyncMessage` suggest a newer router contract (PRD Story 5 sync table) than our flows answer.
 
+**The public API is not for production (2026-12-07):** Subskribe's API docs: "The Subskribe API is available only to
+Subskribe platform customers. It is not currently available to DealHub CPQ customers." Everything below that uses
+`X-API-Key` (`/entities`, `/products`, `/plans`, `/settlements/applicablePaymentBankAccounts`) is demo/dev only. The
+integration relies on the event payloads and the Billy connection's `/prismatic/` endpoints.
+
 **`GET /entities` works (2026-12-03):** on the tenant's own host (`https://service-eu3-billy.dealhub.io/entities` for
 DEV tenant 1526; `api.app.subskribe.com` answers 401 to an EU tenant's key) with header `X-API-Key: <key>`. The key is a
 Subskribe API key (JWT, claims `iss` Subskribe, `tid` = tenant, no `exp`; never expires, confirmed by DealHub's developer 2026-12-03), issued per tenant by DealHub, not the Billy
