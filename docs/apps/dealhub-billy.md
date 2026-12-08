@@ -107,6 +107,17 @@ Compared with the old platform (`dealhub.md`): same "EventType = flow name" coup
 middle flow (the router calls entity flows directly), a 100 s sleep instead of 40 s, and callback fields renamed
 (`status/internalId/externalId/message` instead of `erpSyncStatus/erpInternalId/erpExtId/erpSyncMessage`).
 
+## Invoice event: catalog and ERP ids (observed 2026-12-08, DH-UK0000000005 on the DEV instance)
+
+- `dataPayload.products[<id>]`: `id`, `name`, `displayName`, `sku`, `externalId`, `entityIds`, `inUse`, `updatedOn`. No ERP
+  field, even after the product's "ERP ID" (UI: System Product Attributes) was set: its `updatedOn` didn't change.
+- The product's **"ERP ID" reaches the event as the charge's `erpId`** (`plans[<id>].charges[].erpId`); a charge without
+  one has no `erpId` key. Invoice lines carry no ERP or item field.
+- `dataPayload.entity.erpId`: the ERP id an admin set on the DealHub entity (here the Rillet UK subsidiary id).
+- Product mapping in Xero and NetSuite Subskribe (exports, 2026-12-08): line → plan → product `sku` (NetSuite: the product
+  field is a config var, default `sku`) matched to an ERP item field; neither reads a product's or charge's ERP id, nor
+  writes product ids back to DealHub. ERP ids are used for accounts and invoices only (`erpInternalId`).
+
 ## Account flow (NetSuite Subskribe "Create Customer Account NS", synchronous)
 
 - Called two ways:
