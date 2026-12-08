@@ -177,6 +177,9 @@ The Code connector (`code`) offers four data sources. Each takes the inputs **Co
 - The low-code docs say nothing about Context Value. **Observed:** a config var reference there reaches the code as
   `contextValue`, as its value: a boolean var compared with `"false"` (DealHub's NetSuite export), and a string var (an
   API key) used as is (Rillet integration v21, DEV instance, 2026-12-03). One slot per data source.
+- **A data source's inputs may only reference config vars on an earlier page.** `validate-yaml` refuses the same page:
+  "Required Config Var 'X' has an input 'contextValue' that refers to another Required Config Var on the same or later
+  Configuration page" (2026-12-08). So a computed var feeding another data source needs a page of its own between them.
 - Use a code data source when the source is one-off, simple, or not covered by a connector. Put it in a
   custom component when it is reused, complex or needs unit tests.
 - Large data sources can freeze the UI. The code-native Slack example caps itself at 10,000 channels
