@@ -141,3 +141,9 @@ Bills, vendors, journal entries, reports (unless the target doc changes).
   allowed, exact case-sensitive lookup); a product-only custom field is UI-editable and API-readable but copied onto
   every invoice line (hidden on the invoice). Maintainer proposed the custom field to DealHub; waiting. DealHub's public
   API (X-API-Key) is for Subskribe platform customers only: demo/dev use only.
+- 2026-12-08: Client accepted the custom field. Design `docs/superpowers/specs/2026-12-08-rillet-product-mapping-design.md`
+  (approved): line → plan → product `sku` → the product carrying it in Rillet field "DealHub SKU"; new SKUs added to the
+  field by the integration, then PRODUCT_NOT_MAPPED until mapped. Out this round: "Not synced" charges, charge-level
+  mapping, a catalog import flow, the cache. Component part built (plan `…-product-mapping-component.md`): rillet actions
+  Find Products by Field Values and Add Field Values (DealHub `a38b54a`, `8d09187` on DEV-51920, not pushed). Next:
+  maintainer pushes and publishes rillet v22; then the integration plan.
