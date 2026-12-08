@@ -25,7 +25,8 @@ Rillet interaction through the component). "If someone is copying our homework t
 
 - Voids and reversals (PRD's void; arc 0007 out of scope), credit memo applications.
 - Bidirectional tenants and echo detection: a tenant runs one direction (DealHub's dev, taken as truth; maintainer
-  2026-12-08), and the instance says which (below).
+  2026-12-08), and the instance says which (below). An "As DealHub" option (follow the tenant's direction) comes back
+  once DealHub gives Prismatic a way to read that direction (maintainer, 2026-12-08).
 - PRD's general "lost callback" match (link an existing Rillet payment with the same amount and date): it would merge
   two real same-day payments of the same amount. Used only when the payment no longer fits the amount due (see Check
   Payment). Known gap: a partial payment re-sent after Rillet's Idempotency Key window (24 h, Rillet's guide,

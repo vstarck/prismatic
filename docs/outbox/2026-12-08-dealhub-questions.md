@@ -50,7 +50,8 @@ accounts and Rillet → DealHub payments work end to end, US and UK entities.
 9. **Go-live.** Which production org(s), who publishes the `rillet` component and the integration there, and the review
    process for branch `DEV-51920` in your repo. When are DealHub → Rillet payments (Phase 2) needed? Testing them needs
    a sandbox tenant whose payments go out to the ERP (ours: "payments are managed in the ERP") and a real "Payment
-   Sync" event.
+   Sync" event. Later, not blocking: a way for Prismatic to read a tenant's payment direction, so the instance can follow
+   it ("As DealHub") instead of the admin setting Outbound or Inbound by hand.
    *Meanwhile:* everything runs on DEV; Phase 2 is not started.
 
 ## For the PRD owner (no answer needed)
