@@ -1,0 +1,99 @@
+{
+  "connection": {
+    "key": "rilletApiKey",
+    "values": {
+      "environment": "sandbox"
+    }
+  },
+  "cases": [
+    {
+      "name": "adds one, one already present",
+      "expect": "success",
+      "inputs": {
+        "fieldName": "DealHub SKU",
+        "values": "[\"Add On\",\"RH-NEW\"]"
+      },
+      "http": [
+        {
+          "method": "GET",
+          "url": "https://sandbox.api.rillet.com/fields",
+          "status": 200,
+          "body": {
+            "fields": [
+              {
+                "id": "0199e21a-14c2-7abc-9d3e-111111111111",
+                "name": "DealHub SKU",
+                "values": [
+                  {
+                    "id": "0199e21a-14c2-7abc-9d3e-222222222222",
+                    "name": "Add On",
+                    "deactivated": false
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://sandbox.api.rillet.com/fields/0199e21a-14c2-7abc-9d3e-111111111111/values",
+          "status": 200,
+          "body": {
+            "id": "0199e21a-14c2-7abc-9d3e-111111111111",
+            "name": "DealHub SKU",
+            "values": [
+              {
+                "id": "0199e21a-14c2-7abc-9d3e-222222222222",
+                "name": "Add On",
+                "deactivated": false
+              },
+              {
+                "id": "0199e21a-14c2-7abc-9d3e-444444444444",
+                "name": "RH-NEW",
+                "deactivated": false
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "api error echoes the request",
+      "expect": "error",
+      "inputs": {
+        "fieldName": "DealHub SKU",
+        "values": "[\"RH-NEW\"]"
+      },
+      "http": [
+        {
+          "method": "GET",
+          "url": "https://sandbox.api.rillet.com/fields",
+          "status": 200,
+          "body": {
+            "fields": [
+              {
+                "id": "0199e21a-14c2-7abc-9d3e-111111111111",
+                "name": "DealHub SKU",
+                "values": [
+                  {
+                    "id": "0199e21a-14c2-7abc-9d3e-222222222222",
+                    "name": "Add On",
+                    "deactivated": false
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://sandbox.api.rillet.com/fields/0199e21a-14c2-7abc-9d3e-111111111111/values",
+          "status": 422,
+          "body": {
+            "detail": "Unprocessable request for {{PII}}"
+          }
+        }
+      ]
+    }
+  ]
+}
