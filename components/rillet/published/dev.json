@@ -1,11 +1,27 @@
 {
-  "version": 21,
-  "signature": "c126f115e542eb8d87f0b805363f44ad73f2cfbf",
-  "date": "2026-12-07T17:50:32.011Z",
-  "componentCommit": "1b9efacfa7f55213ca0616457b1115ee8ca38deb",
-  "repoCommit": "0759a3135ed75a7a30392dd7f5625e3f200b28df",
+  "version": 22,
+  "signature": "5b781a6e6993f04747292929b1f5ad3e6cfe862a",
+  "date": "2026-12-08T14:45:23.711Z",
+  "componentCommit": "8d09187d96c9db881e8e7edb33347bf9595faf1b",
+  "repoCommit": "0db402dee1cbc8ef39f2b5ce4dacd48dbd5b6bb4",
   "surface": {
     "actions": {
+      "addFieldValues": {
+        "inputs": {
+          "connection": {
+            "type": "connection",
+            "required": true
+          },
+          "fieldName": {
+            "type": "string",
+            "required": true
+          },
+          "values": {
+            "type": "code",
+            "required": true
+          }
+        }
+      },
       "createCustomer": {
         "inputs": {
           "connection": {
@@ -98,6 +114,22 @@
           },
           "externalReferenceType": {
             "type": "string",
+            "required": true
+          }
+        }
+      },
+      "findProductsByFieldValues": {
+        "inputs": {
+          "connection": {
+            "type": "connection",
+            "required": true
+          },
+          "fieldName": {
+            "type": "string",
+            "required": true
+          },
+          "values": {
+            "type": "code",
             "required": true
           }
         }
