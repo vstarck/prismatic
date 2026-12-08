@@ -4,7 +4,7 @@ configPages:
       - type: configVar
         value: Rillet Connection
       - type: configVar
-        value: Rillet Product Id
+        value: Rillet SKU Field
       - type: configVar
         value: External Reference Type
       - type: configVar
@@ -22,7 +22,7 @@ configPages:
     userLevelConfigured: false
 configuration:
   instance:
-    version: a7f1ab15-e2e3-465d-9947-08f252cb3781
+    version: af9b92d8-0cae-40d3-96a1-8e0ab141638b
 defaultInstanceProfile: Default Instance Profile
 definitionVersion: 7
 description: >-
@@ -99,6 +99,15 @@ flows:
                   }
                 }
 
+                // Product mapping: only plan → product → SKU, own keys only (Check Lines looks them up by the line's planId).
+                const catalog = { plans: {}, products: {} };
+                for (const [planId, plan] of Object.entries(dataPayload.plans || {})) {
+                  if (plan && typeof plan === "object") catalog.plans[planId] = plan.productId ?? null;
+                }
+                for (const [productId, product] of Object.entries(dataPayload.products || {})) {
+                  if (product && typeof product === "object") catalog.products[productId] = product.sku ?? null;
+                }
+
                 return {
                   data: {
                     invoiceId: data.entityId,
@@ -108,6 +117,7 @@ flows:
                     invoice: pick(invoice, ["invoiceNumber", "invoiceDate", "dueDate", "currency", "total", "invoiceItems"]),
                     entity: dataPayload.entity ? pick(dataPayload.entity, ["entityId", "displayId", "name"]) : null,
                     charges,
+                    catalog,
                     accountSyncRequest: {
                       calledFromInvoicePosted: true,
                       eventType: "Invoice Posted",
@@ -351,7 +361,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 21
+            version: 22
           key: findInvoiceByExternalReference
         description: ''
         inputs:
@@ -453,6 +463,370 @@ flows:
               - action:
                   component:
                     isPublic: true
+                    key: code
+                    version: 11
+                  key: runCode
+                description: ''
+                inputs:
+                  code:
+                    type: value
+                    value: >
+                      // Every line, before any Rillet call (an event that fails
+                      here writes nothing): the line's fields as Rillet needs
+                      them,
+
+                      // then its SKU (plan → product → `sku`, from the event's
+                      catalog). The first failed check wins; { valid: false,
+
+                      // response: { error } } feeds "Return Line Error" (the
+                      router reads `error` as FAILURE).
+
+                      const REQUIRED_NUMBERS = ["amount", "quantity"];
+
+                      const OPTIONAL_NUMBERS = ["taxAmount", "periodStartDate",
+                      "periodEndDate"];
+
+                      const MAX_SKU_LENGTH = 100;
+
+                      const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]/;
+
+                      const MAX_SKUS = 100; // Find Products takes 1 to 100
+                      values
+
+
+                      module.exports = async ({ logger, configVars },
+                      stepResults) => {
+                        const { invoice, charges, catalog } = stepResults.getInvoicePayload.results;
+                        const number = invoice.invoiceNumber;
+
+                        const lines = [];
+                        for (const [index, line] of (invoice.invoiceItems || []).entries()) {
+                          const lineNo = line.invoiceLineNumber || String(index + 1);
+                          const error = lineError(line, catalog, `line ${lineNo} of invoice ${number}`);
+                          if (error) return { data: { valid: false, response: { error } } };
+                          const sku = catalog.products[catalog.plans[line.planId]].trim();
+                          lines.push({ id: line.id, lineNo, charge: charges?.[line.chargeId] || line.chargeId || null, sku });
+                        }
+                        const skus = [...new Set(lines.map((line) => line.sku))];
+                        const stop = (error) => ({ data: { valid: false, response: { error } } });
+                        if (lines.length === 0) return stop(`MAPPING_INCOMPLETE: invoice ${number} has no lines.`);
+                        if (skus.length > MAX_SKUS) {
+                          return stop(
+                            `VALIDATION_ERROR: invoice ${number} has ${skus.length} distinct SKUs; Rillet product lookups take at most ${MAX_SKUS} per invoice.`,
+                          );
+                        }
+                        return { data: { valid: true, skus, lines } };
+                      };
+
+
+                      function lineError(line, catalog, name) {
+                        const invalid = firstInvalidField(line);
+                        if (invalid) return `MAPPING_INCOMPLETE: ${name} has no valid ${invalid}.`;
+                        if (line.quantity < 0) {
+                          return `VALIDATION_ERROR: ${name} has a negative quantity (${line.quantity}); Rillet needs zero or more.`;
+                        }
+                        // Own keys only: a planId such as "__proto__" must not reach an object's built-ins.
+                        if (typeof line.planId !== "string" || !Object.hasOwn(catalog.plans, line.planId)) {
+                          return `MAPPING_INCOMPLETE: ${name} has no plan in the event.`;
+                        }
+                        const productId = catalog.plans[line.planId];
+                        if (typeof productId !== "string" || !Object.hasOwn(catalog.products, productId)) {
+                          return `MAPPING_INCOMPLETE: ${name}: its plan's product is not in the event.`;
+                        }
+                        if (!isValidSku(catalog.products[productId])) {
+                          return `MAPPING_INCOMPLETE: ${name}: its DealHub product has no valid SKU.`;
+                        }
+                        return null;
+                      }
+
+
+                      function firstInvalidField(line) {
+                        if (!line.id) return "id";
+                        const required = REQUIRED_NUMBERS.find((field) => !isNumber(line[field]));
+                        if (required) return required;
+                        const optional = OPTIONAL_NUMBERS.find((field) => line[field] != null && !isNumber(line[field]));
+                        if (optional) return optional;
+                        if ((line.periodStartDate == null) !== (line.periodEndDate == null)) return "period";
+                        return null;
+                      }
+
+
+                      function isNumber(value) {
+                        return typeof value === "number" && Number.isFinite(value);
+                      }
+
+
+                      function isValidSku(sku) {
+                        if (typeof sku !== "string") return false;
+                        const trimmed = sku.trim();
+                        return trimmed.length > 0 && trimmed.length <= MAX_SKU_LENGTH && !CONTROL_CHARACTERS.test(trimmed);
+                      }
+                name: Check Lines
+              - action:
+                  component:
+                    isPublic: true
+                    key: branch
+                    version: 7
+                  key: branchOnExpression
+                branches:
+                  - name: 'Yes'
+                    steps: []
+                  - name: Else
+                    steps:
+                      - action:
+                          component:
+                            isPublic: true
+                            key: stop-execution
+                            version: 5
+                          key: stopExecution
+                        description: ''
+                        inputs:
+                          contentType:
+                            type: value
+                            value: application/json
+                          headers:
+                            type: complex
+                            value: []
+                          jsonBody:
+                            type: reference
+                            value: checkLines.results.response
+                          statusCode:
+                            type: value
+                            value: '400'
+                        name: Return Line Error
+                description: ''
+                inputs:
+                  conditions:
+                    type: complex
+                    value:
+                      - name: 'Yes'
+                        type: complex
+                        value:
+                          - and
+                          - - isTrue
+                            - name: ''
+                              type: reference
+                              value: checkLines.results.valid
+                name: Lines Valid
+              - action:
+                  component:
+                    isPublic: false
+                    key: rillet
+                    version: 22
+                  key: findProductsByFieldValues
+                description: ''
+                inputs:
+                  connection:
+                    type: configVar
+                    value: Rillet Connection
+                  fieldName:
+                    type: configVar
+                    value: Rillet SKU Field
+                  values:
+                    type: reference
+                    value: checkLines.results.skus
+                name: Find Products
+              - action:
+                  component:
+                    isPublic: true
+                    key: code
+                    version: 11
+                  key: runCode
+                description: ''
+                inputs:
+                  code:
+                    type: value
+                    value: >
+                      // The invoice's SKUs that Rillet's SKU field lacks (Find
+                      Products found no value for them): "Add Field Values" adds
+
+                      // them, so an admin can pick them on a Rillet product.
+                      None when the field itself is missing (Resolve Products
+                      says so).
+
+                      module.exports = async ({ logger, configVars },
+                      stepResults) => {
+                        const { fieldFound, results } = stepResults.findProducts.results;
+                        const newSkus = fieldFound ? results.filter((result) => result.valueId === null).map((result) => result.value) : [];
+                        if (newSkus.length > 0) logger.info(`Rillet SKU field lacks ${newSkus.length} SKU(s) of this invoice: adding them.`);
+                        return { data: { hasNewSkus: newSkus.length > 0, newSkus } };
+                      };
+                name: Get New SKUs
+              - action:
+                  component:
+                    isPublic: true
+                    key: branch
+                    version: 7
+                  key: branchOnExpression
+                branches:
+                  - name: 'Yes'
+                    steps:
+                      - action:
+                          component:
+                            isPublic: false
+                            key: rillet
+                            version: 22
+                          key: addFieldValues
+                        description: ''
+                        inputs:
+                          connection:
+                            type: configVar
+                            value: Rillet Connection
+                          fieldName:
+                            type: configVar
+                            value: Rillet SKU Field
+                          values:
+                            type: reference
+                            value: getNewSkus.results.newSkus
+                        name: Add Field Values
+                  - name: Else
+                    steps: []
+                description: ''
+                inputs:
+                  conditions:
+                    type: complex
+                    value:
+                      - name: 'Yes'
+                        type: complex
+                        value:
+                          - and
+                          - - isTrue
+                            - name: ''
+                              type: reference
+                              value: getNewSkus.results.hasNewSkus
+                name: Has New SKUs
+              - action:
+                  component:
+                    isPublic: true
+                    key: code
+                    version: 11
+                  key: runCode
+                description: ''
+                inputs:
+                  code:
+                    type: value
+                    value: >
+                      // Each line's Rillet product: the one ACTIVE product
+                      carrying its SKU in the SKU field. Never guesses: every
+                      SKU that
+
+                      // fails is listed, with its lines and why, in one
+                      PRODUCT_NOT_MAPPED, so the admin maps them all before one
+                      resync.
+
+                      // { resolved: false, response: { error } } feeds "Return
+                      Product Error".
+
+                      module.exports = async ({ logger, configVars },
+                      stepResults) => {
+                        const number = stepResults.getInvoicePayload.results.invoice.invoiceNumber;
+                        const { skus, lines } = stepResults.checkLines.results;
+                        const found = stepResults.findProducts.results;
+                        const adding = stepResults.addFieldValues?.results; // absent when no SKU was new
+                        const fieldName = String(configVars["Rillet SKU Field"] || "").trim();
+
+                        const stop = (error) => ({ data: { resolved: false, response: { error } } });
+                        if (!found.fieldFound) {
+                          return stop(
+                            `MAPPING_INCOMPLETE: Rillet has no field named "${fieldName}" (config var "Rillet SKU Field"): create it in Rillet, visible on Product.`,
+                          );
+                        }
+
+                        const productBySku = new Map();
+                        const failures = [];
+                        for (const sku of skus) {
+                          const result = found.results.find((candidate) => candidate.value === sku);
+                          const outcome = resolveSku(sku, result, adding, fieldName);
+                          if (outcome.productId) productBySku.set(sku, outcome.productId);
+                          else failures.push(`SKU "${sku}" on ${linesOf(lines, sku)}: ${outcome.reason}`);
+                        }
+                        if (failures.length > 0) return stop(`PRODUCT_NOT_MAPPED: invoice ${number}: ${failures.join("; ")}.`);
+
+                        const productByLine = Object.fromEntries(lines.map((line) => [line.id, productBySku.get(line.sku)]));
+                        return { data: { resolved: true, productByLine } };
+                      };
+
+
+                      function resolveSku(sku, result, adding, fieldName) {
+                        const clash = adding?.clashes.find((candidate) => candidate.value === sku);
+                        if (clash) {
+                          return {
+                            reason: `Rillet refused it as a duplicate of an existing value (${clash.detail}): change the SKU in DealHub or rename the Rillet value`,
+                          };
+                        }
+                        if (adding?.added.some((candidate) => candidate.value === sku)) {
+                          return { reason: `added to Rillet's "${fieldName}" field: choose it on a Rillet product, then resync` };
+                        }
+                        if (result?.deactivated) return { reason: `deactivated in Rillet's "${fieldName}" field` };
+
+                        const products = result?.products || [];
+                        const active = products.filter((product) => product.status === "ACTIVE");
+                        if (active.length === 1) return { productId: active[0].id };
+                        if (active.length > 1) {
+                          const names = active.map((product) => product.name).join(", ");
+                          return { reason: `${active.length} active Rillet products carry it (${names})` };
+                        }
+                        if (products.length > 0) return { reason: `its Rillet product ${products[0].name} is inactive` };
+                        return { reason: `no Rillet product carries it in "${fieldName}": choose it on a product, then resync` };
+                      }
+
+
+                      function linesOf(lines, sku) {
+                        return lines
+                          .filter((line) => line.sku === sku)
+                          .map((line) => (line.charge ? `line ${line.lineNo} (${line.charge})` : `line ${line.lineNo}`))
+                          .join(", ");
+                      }
+                name: Resolve Products
+              - action:
+                  component:
+                    isPublic: true
+                    key: branch
+                    version: 7
+                  key: branchOnExpression
+                branches:
+                  - name: 'Yes'
+                    steps: []
+                  - name: Else
+                    steps:
+                      - action:
+                          component:
+                            isPublic: true
+                            key: stop-execution
+                            version: 5
+                          key: stopExecution
+                        description: ''
+                        inputs:
+                          contentType:
+                            type: value
+                            value: application/json
+                          headers:
+                            type: complex
+                            value: []
+                          jsonBody:
+                            type: reference
+                            value: resolveProducts.results.response
+                          statusCode:
+                            type: value
+                            value: '400'
+                        name: Return Product Error
+                description: ''
+                inputs:
+                  conditions:
+                    type: complex
+                    value:
+                      - name: 'Yes'
+                        type: complex
+                        value:
+                          - and
+                          - - isTrue
+                            - name: ''
+                              type: reference
+                              value: resolveProducts.results.resolved
+                name: Products Resolved
+              - action:
+                  component:
+                    isPublic: true
                     key: loop
                     version: 6
                   key: loopOverItems
@@ -474,110 +848,6 @@ flows:
                       code:
                         type: value
                         value: >
-                          // The first failed check wins; { valid: false,
-                          response: { error } } feeds "Return Line Error" (the
-                          router reads
-
-                          // `error` as FAILURE). Subskribe sends numbers.
-                          Rillet needs a quantity of zero or more, and both
-                          period dates or neither.
-
-                          const REQUIRED_NUMBERS = ["amount", "quantity"];
-
-                          const OPTIONAL_NUMBERS = ["taxAmount",
-                          "periodStartDate", "periodEndDate"];
-
-
-                          module.exports = async ({ logger, configVars },
-                          stepResults) => {
-                            const { currentItem: line, index } = stepResults.loopOverItems;
-                            const number = stepResults.getInvoicePayload.results.invoice.invoiceNumber;
-                            const lineNo = line.invoiceLineNumber || String(index + 1);
-
-                            const stop = (error) => ({ data: { valid: false, response: { error } } });
-                            const invalid = firstInvalidField(line);
-                            if (invalid) return stop(`MAPPING_INCOMPLETE: line ${lineNo} of invoice ${number} has no valid ${invalid}.`);
-                            if (line.quantity < 0) {
-                              return stop(
-                                `VALIDATION_ERROR: line ${lineNo} of invoice ${number} has a negative quantity (${line.quantity}); Rillet needs zero or more.`,
-                              );
-                            }
-                            return { data: { valid: true } };
-                          };
-
-
-                          function firstInvalidField(line) {
-                            if (!line.id) return "id";
-                            const required = REQUIRED_NUMBERS.find((field) => !isNumber(line[field]));
-                            if (required) return required;
-                            const optional = OPTIONAL_NUMBERS.find((field) => line[field] != null && !isNumber(line[field]));
-                            if (optional) return optional;
-                            if ((line.periodStartDate == null) !== (line.periodEndDate == null)) return "period";
-                            return null;
-                          }
-
-
-                          function isNumber(value) {
-                            return typeof value === "number" && Number.isFinite(value);
-                          }
-                    name: Validate Line
-                  - action:
-                      component:
-                        isPublic: true
-                        key: branch
-                        version: 7
-                      key: branchOnExpression
-                    branches:
-                      - name: 'Yes'
-                        steps: []
-                      - name: Else
-                        steps:
-                          - action:
-                              component:
-                                isPublic: true
-                                key: stop-execution
-                                version: 5
-                              key: stopExecution
-                            description: ''
-                            inputs:
-                              contentType:
-                                type: value
-                                value: application/json
-                              headers:
-                                type: complex
-                                value: []
-                              jsonBody:
-                                type: reference
-                                value: validateLine.results.response
-                              statusCode:
-                                type: value
-                                value: '400'
-                            name: Return Line Error
-                    description: ''
-                    inputs:
-                      conditions:
-                        type: complex
-                        value:
-                          - name: 'Yes'
-                            type: complex
-                            value:
-                              - and
-                              - - isTrue
-                                - name: ''
-                                  type: reference
-                                  value: validateLine.results.valid
-                    name: Line Valid
-                  - action:
-                      component:
-                        isPublic: true
-                        key: code
-                        version: 11
-                      key: runCode
-                    description: ''
-                    inputs:
-                      code:
-                        type: value
-                        value: >
                           // One CUSTOMER_CUSTOM reference per line (Rillet
                           rejects other types here). Tax goes on the lines only:
                           Rillet sums
@@ -586,8 +856,9 @@ flows:
                           twice. Period ends are exclusive in Subskribe and
                           inclusive in
 
-                          // Rillet, so one day is taken off. toDate, configVar
-                          and assert are copies of build-invoice.cjs's.
+                          // Rillet, so one day is taken off. The product comes
+                          from Resolve Products. toDate and assert: copies of
+                          build-invoice.cjs's.
 
                           const REFERENCE_TYPE = "CUSTOMER_CUSTOM";
 
@@ -602,8 +873,14 @@ flows:
                             assert(currency, `MAPPING_INCOMPLETE: invoice ${invoice.invoiceNumber} has no currency.`);
                             const lineNo = line.invoiceLineNumber || String(index + 1);
 
+                            const { productByLine } = stepResults.resolveProducts.results;
+                            assert(
+                              Object.hasOwn(productByLine, line.id),
+                              `MAPPING_INCOMPLETE: line ${lineNo} of invoice ${invoice.invoiceNumber} has no resolved product.`,
+                            );
+
                             const item = {
-                              product_id: configVar(configVars, "Rillet Product Id"),
+                              product_id: productByLine[line.id],
                               description: charges?.[line.chargeId] || `Line ${lineNo}`,
                               quantity: line.quantity,
                               total_amount: money(line.amount, currency), // after discount, before tax
@@ -617,13 +894,6 @@ flows:
                             item.external_references = [{ type: REFERENCE_TYPE, id: line.id }];
                             return { data: item };
                           };
-
-
-                          function configVar(configVars, name) {
-                            const value = String(configVars[name] || "").trim();
-                            assert(value, `MAPPING_INCOMPLETE: config var "${name}" is empty.`);
-                            return value;
-                          }
 
 
                           // Rillet money: { amount: "1234.50", currency },
@@ -758,7 +1028,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 21
+                    version: 22
                   key: createInvoice
                 description: ''
                 inputs:
@@ -992,7 +1262,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 21
+            version: 22
           key: findCustomerByExternalReference
         description: ''
         errorConfig:
@@ -1131,7 +1401,7 @@ flows:
                           component:
                             isPublic: false
                             key: rillet
-                            version: 21
+                            version: 22
                           key: createCustomer
                         description: ''
                         errorConfig:
@@ -1533,7 +1803,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 21
+            version: 22
           key: rilletWebhook
         description: ''
         inputs:
@@ -1778,7 +2048,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 21
+            version: 22
           key: getInvoice
         description: ''
         inputs:
@@ -1879,7 +2149,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 21
+            version: 22
           key: listInvoicePayments
         description: ''
         inputs:
@@ -2401,7 +2671,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 21
+            version: 22
           key: getCustomer
         description: ''
         inputs:
@@ -2757,7 +3027,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 21
+                    version: 22
                   key: getCustomer
                 description: ''
                 errorConfig:
@@ -2780,7 +3050,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 21
+                    version: 22
                   key: findCustomerByExternalReference
                 description: ''
                 errorConfig:
@@ -2925,7 +3195,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 21
+                    version: 22
                   key: createCustomer
                 description: ''
                 errorConfig:
@@ -2958,7 +3228,7 @@ flows:
                           component:
                             isPublic: false
                             key: rillet
-                            version: 21
+                            version: 22
                           key: findCustomerByExternalReference
                         description: ''
                         errorConfig:
@@ -3000,7 +3270,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 21
+                    version: 22
                   key: updateCustomerFields
                 description: ''
                 errorConfig:
@@ -3373,7 +3643,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 21
+                    version: 22
                   key: listPaymentsUpdatedSince
                 description: ''
                 inputs:
@@ -3485,7 +3755,7 @@ requiredConfigVars:
       component:
         isPublic: false
         key: rillet
-        version: 21
+        version: 22
       key: rilletApiKey
     dataType: connection
     inputs:
@@ -3517,9 +3787,11 @@ requiredConfigVars:
     onPremiseConnectionConfig: disallowed
     orgOnly: false
   - dataType: string
-    defaultValue: ''
-    description: Rillet product id (UUID). Every invoice line uses this product.
-    key: Rillet Product Id
+    defaultValue: DealHub SKU
+    description: >-
+      Name of the Rillet product custom field that holds the DealHub SKU. Create
+      it in Rillet, visible on Product; new SKUs are added to it as values.
+    key: Rillet SKU Field
     orgOnly: false
   - dataType: string
     defaultValue: dealhub
