@@ -1,7 +1,7 @@
 {
   "source": "external/prismatic/components/rillet",
   "orgs": { "dev": { "profile": "dealhub-dev" } },
-  "surface": { "actions": ["healthCheck", "findCustomerByExternalReference", "getCustomer", "updateCustomerFields", "createCustomer", "findInvoiceByExternalReference", "getInvoice", "listInvoicePayments", "listPaymentsUpdatedSince", "listBankAccounts", "createInvoice", "createInvoicePayment"], "dataSources": ["subsidiaryMapping"], "triggers": ["rilletWebhook"] },
+  "surface": { "actions": ["healthCheck", "findCustomerByExternalReference", "getCustomer", "updateCustomerFields", "createCustomer", "findInvoiceByExternalReference", "getInvoice", "listInvoicePayments", "listPaymentsUpdatedSince", "listBankAccounts", "findProductsByFieldValues", "createInvoice", "createInvoicePayment"], "dataSources": ["subsidiaryMapping"], "triggers": ["rilletWebhook"] },
   "allow": [
     { "rule": "probe-incomplete", "item": "dataSource:subsidiaryMapping", "reason": "Never throws on a Rillet error by design: the wizard page must open, so the error becomes form text (method, path and status only, no body). Its probe's API-error case runs as a success case" },
     { "rule": "dist:assigned-secret", "item": "index.js#assigned-secret#14d2edd6", "reason": "Spectral testing.js JSDoc example key; Spectral's entry re-exports testing, so it is bundled" },
