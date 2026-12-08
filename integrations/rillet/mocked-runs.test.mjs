@@ -14,7 +14,7 @@ const parseCallback = loadStep('parse-callback.cjs');
 const invoicePayload = async (b) => run(getInvoicePayload, { invoicePostedTrigger: { results: { body: { data: b } } } });
 const validate = async (b) => run(checkLines, { getInvoicePayload: { results: await invoicePayload(b) } });
 
-test('runs lists runs 1 to 9, each with its flow and what to check', () => {
+test('runs lists runs 1 to 10, each with its flow and what to check', () => {
   assert.deepEqual(runs().map((r) => [r.run, r.flow]), [
     [1, 'Account Sync'],
     [2, 'Account Sync'],
@@ -25,6 +25,7 @@ test('runs lists runs 1 to 9, each with its flow and what to check', () => {
     [7, 'Update Invoice Payments'],
     [8, 'Update Invoice Payments'],
     [9, 'Account Sync'],
+    [10, 'Invoice Posted'],
   ]);
   for (const r of runs()) assert.ok(r.title && r.check, `run ${r.run}`);
 });
@@ -41,6 +42,16 @@ test('run 3 posts a fresh invoice whose lines pass Check Lines', async () => {
 
 test('run 4 re-sends run 3', async () => {
   assert.deepEqual(await body(4, { tag: '7' }), await body(3, { tag: '7' }));
+});
+
+// Product mapping (design 2026-12-08): run 3 with a SKU no Rillet product carries, on its own invoice.
+test('run 10 is run 3 with a new SKU on its own invoice', async () => {
+  const b = await body(10, { tag: '7' });
+  assert.equal(b.entityId, 'INV-ID-7-sku');
+  assert.equal(b.dataPayload.invoice.invoiceNumber, 'INV-TEST-7-sku');
+  assert.deepEqual(b.dataPayload.invoice.invoiceItems.map((l) => l.id), ['LINE-1-7-sku', 'LINE-2-7-sku']);
+  const checked = await validate(b);
+  assert.deepEqual([checked.valid, checked.skus], [true, ['TEST-SKU-7']]);
 });
 
 test('run 6 reuses run 3\'s account and stops on line 1 without an amount', async () => {
@@ -81,8 +92,8 @@ test('run 5 is the router callback for run 3\'s invoice', async () => {
   assert.equal((await body(5, { tag: '7' })).payload.internalId, '<Rillet invoice id>');
 });
 
-test('body needs a run from 1 to 9 and a plain tag', async () => {
-  await assert.rejects(body(10, { tag: '7' }), /run/);
+test('body needs a run from 1 to 10 and a plain tag', async () => {
+  await assert.rejects(body(11, { tag: '7' }), /run/);
   await assert.rejects(body(3, {}), /tag/);
   await assert.rejects(body(3, { tag: '../x' }), /tag/);
 });
@@ -97,7 +108,7 @@ test('the command prints the body on stdout and the checks on stderr', () => {
 test('the command lists the runs, and exits 2 on bad usage', () => {
   assert.match(execFileSync(process.execPath, [CLI, '--list'], { encoding: 'utf8' }), /^6\s+Invoice Posted/m);
   assert.equal(spawnSync(process.execPath, [CLI, '3'], { encoding: 'utf8' }).status, 2);
-  assert.equal(spawnSync(process.execPath, [CLI, '10', '--tag', '1'], { encoding: 'utf8' }).status, 2);
+  assert.equal(spawnSync(process.execPath, [CLI, '11', '--tag', '1'], { encoding: 'utf8' }).status, 2);
   assert.equal(spawnSync(process.execPath, [CLI, '--help'], { encoding: 'utf8' }).status, 0);
 });
 

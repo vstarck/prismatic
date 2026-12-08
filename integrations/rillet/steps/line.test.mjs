@@ -141,15 +141,20 @@ test('checkLines reports the first failing line in line order', async () => {
 });
 
 // Build Line's mapping is tested through the loop in invoice.test.mjs; these are its own failures.
-const lineInput = (invoice = { invoiceNumber: 'INV-1001', currency: 'USD' }) => ({
+const lineInput = (invoice = { invoiceNumber: 'INV-1001', currency: 'USD' }, productByLine = { 'LINE-1': 'RP-1' }) => ({
   getInvoicePayload: { results: { invoice, charges: {} } },
+  resolveProducts: { results: { resolved: true, productByLine } },
   loopOverItems: { currentItem: fixture('invoice-posted').dataPayload.invoice.invoiceItems[0], index: 0 },
 });
 
-test('buildLine fails on an empty product config var', async () => {
+test('buildLine takes its product from Resolve Products', async () => {
+  assert.equal((await run(buildLine, lineInput())).product_id, 'RP-1');
+});
+
+test('buildLine fails without a resolved product', async () => {
   await assert.rejects(
-    run(buildLine, lineInput(), { ...CONFIG_VARS, 'Rillet Product Id': ' ' }),
-    /^Error: MAPPING_INCOMPLETE:.*Rillet Product Id/,
+    run(buildLine, lineInput(undefined, {})),
+    /^Error: MAPPING_INCOMPLETE: line 1 of invoice INV-1001 has no resolved product\./,
   );
 });
 

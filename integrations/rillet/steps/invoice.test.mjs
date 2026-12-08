@@ -92,10 +92,13 @@ const buildViaLoop = async ({ p, change, customerId = 'CUS-1', configVars = CONF
   const results = p ?? (await payload(change));
   const checked = await run(checkLines, { getInvoicePayload: { results } }, configVars);
   assert.equal(checked.valid, true, JSON.stringify(checked));
+  const productByLine = Object.fromEntries(checked.lines.map((line) => [line.id, 'RP-1']));
+  const resolveProducts = { results: { resolved: true, productByLine } };
   const items = await runLoop(results.invoice.invoiceItems, async (loopOverItems) => {
-    const stepResults = { getInvoicePayload: { results }, loopOverItems };
+    const stepResults = { getInvoicePayload: { results }, resolveProducts, loopOverItems };
     return run(buildLine, stepResults, configVars);
   });
+  for (const item of items) assert.equal(item.product_id, 'RP-1');
   return run(buildInvoice, {
     getInvoicePayload: { results },
     getSubsidiary: { results: { subsidiaryId: 'SUB-1' } },
@@ -116,7 +119,7 @@ test('buildInvoice maps the fixture', async () => {
   assert.equal('tax_amount' in body, false);
   assert.equal(body.items.length, 2);
   assert.deepEqual(body.items[0], {
-    product_id: 'PROD-1',
+    product_id: 'RP-1',
     description: 'Enterprise Plan',
     quantity: 1,
     total_amount: { amount: '1200.00', currency: 'USD' },

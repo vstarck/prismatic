@@ -33,7 +33,7 @@ written: they set the step ids the code reads (`Get Account Input` → `getAccou
 | External Reference Type | string | org | `dealhub` | customers only; must exist in the customer's Rillet org |
 | DealHub API Key | string | org (hidden from the customer) | empty | **demo/dev only** (2026-12-03): the tenant's DealHub API key (`X-API-Key`), read by the Subsidiaries form to list `GET https://service-eu3-billy.dealhub.io/entities` (the DEV tenant's host, a constant in the form). Empty: entities are typed. A long-lived credential (never expires): set it on the instance, never in YAML. A string var is readable by org users who open the instance's configuration; empty it after the demo (TODO) |
 | Entity Subsidiary Mapping | jsonForm (page "Subsidiaries") | customer | — (no default, PRD) | rows DealHub entity → Rillet subsidiary (a dropdown of the connection's `LEGAL_ENTITY` subsidiaries); every invoice goes to its entity's subsidiary. Form: `steps/subsidiary-form.cjs`, a code data source (`runCodeJsonForm`, inputs Rillet Connection and DealHub API Key; since 2026-12-03, back from the rillet component's `subsidiaryMapping`: "Rillet should only know about Rillet"). DealHub entity: a dropdown `name (displayId)` saving the entity id when DealHub API Key is set, else typed (entity id `ENT-…` or display id `ENT-1`). Optional third column **DealHub Bank Account** (`BANK-…`, temporary, design 2026-12-07): Sync Payment's bank account for that subsidiary's invoices |
-| Rillet Product Id | string | customer | — | every line uses this product |
+| Rillet SKU Field | string | customer | `DealHub SKU` | product mapping (design 2026-12-08, replaces "Rillet Product Id"): the name of the Rillet product custom field holding the DealHub SKU. Create it in Rillet, visible on Product; each product gets its SKU from the dropdown. New SKUs from invoices are added as values (then the invoice fails `PRODUCT_NOT_MAPPED` until mapped) |
 | Payment Sync | picklist (`As DealHub`, `Inbound only (Rillet -> DealHub)`, `Outbound only (DealHub -> Rillet)`, `Off`; arrows in the labels since v11) | org | `As DealHub` | instance lever (2026-11-27): switches a payment direction off here, never on. `As DealHub` (and empty) gates nothing: DealHub's direction routes. Off for Rillet → DealHub: Update Invoice Payments logs and stops at Return Switched Off. An unknown value fails the run |
 | Dealhub Billy Connection | connection, `dealhub-billy` | hidden, scoped, on no page | — | select the existing scoped var, as in Xero |
 
@@ -79,13 +79,20 @@ and ignores the status code. No stop step name may contain "account" (the router
 | 8 | Invoice Exists | branch → If Condition is Met | branch "Yes": `isTrue(ref findInvoice.results.found)`; else branch "Else" |
 | 8.Yes.1 | Build Existing Invoice Response | code | `steps/build-invoice-response.cjs`; an invoice found by number in another subsidiary fails (`INVOICE_CREATE_FAILED`) instead of being linked (DealHub numbers per entity) |
 | 8.Yes.2 | Return Existing Invoice | stop-execution → Stop Execution | `statusCode` `200` · `jsonBody` = ref `buildExistingInvoiceResponse.results.response` (`{ id, tranId }`) |
-| 8.Else.1 | Loop Over Items | loop → Loop Over Items (Repeat for Each) | `items` = ref `getInvoicePayload.results.invoice.invoiceItems`. DealHub's shape (Xero, ns-billy), without their saved state (design 2026-11-19). The loop's results = Build Line's result per line, in order, not wrapped (verified, mocked run 3, 2026-11-19) |
-| 8.Else.1.1 | Validate Line | code | `steps/validate-line.cjs` (reads `loopOverItems.currentItem` / `.index`): id, numeric amount and quantity, quantity zero or more (Rillet's spec; a negative one stops with `VALIDATION_ERROR` and the value), both period dates or neither |
-| 8.Else.1.2 | Line Valid | branch → If Condition is Met | branch "Yes": `isTrue(ref validateLine.results.valid)`; else branch "Else" |
-| 8.Else.1.2.Else.1 | Return Line Error | stop-execution → Stop Execution | `statusCode` `400` · `jsonBody` = ref `validateLine.results.response` (`{ error: "MAPPING_INCOMPLETE: line <n> of invoice <number> has no <field>." }`) |
-| 8.Else.1.3 | Build Line | code | `steps/build-line.cjs` (last body step: its result is the loop's result) |
-| 8.Else.2 | Build Invoice | code | `steps/build-invoice.cjs` (items = `loopOverItems.results`; `INVOICE_CREATE_FAILED` when their count differs from the lines) |
-| 8.Else.3 | Create Invoice | rillet → Create Invoice | `connection` = cv Rillet Connection · `invoice` = ref `buildInvoice.results` · `idempotencyKey` = ref `getInvoicePayload.results.idempotencyKey` (`dealhub:invoice:<number>`): rillet v7 sends it as its UUID v8, SHA-256 of the string, no namespace (Rillet requires a UUID, any version). TARGET §4, maintainer 2026-11-17: Find Invoice can't see proposals, so this stops a re-sent event for a held invoice from creating a second one |
+| 8.Else.1 | Check Lines | code | `steps/check-lines.cjs`, every line before any Rillet call (a bad or forged event writes nothing): id, numeric amount and quantity, quantity zero or more (Rillet's spec; a negative one stops with `VALIDATION_ERROR` and the value), both period dates or neither; then the SKU: `planId` → plan → product `sku` from `getInvoicePayload.results.catalog` (own keys only), trimmed, 1–100 characters, no control characters. Returns `{ valid, skus, lines: [{ id, lineNo, charge, sku }] }` |
+| 8.Else.2 | Lines Valid | branch → If Condition is Met | branch "Yes": `isTrue(ref checkLines.results.valid)`; else → 8.Else.2.Else.1 |
+| 8.Else.2.Else.1 | Return Line Error | stop-execution → Stop Execution | `statusCode` `400` · `jsonBody` = ref `checkLines.results.response` (`{ error: "MAPPING_INCOMPLETE: line <n> of invoice <number> …" }`) |
+| 8.Else.3 | Find Products | rillet → Find Products by Field Values (v22) | `connection` = cv Rillet Connection · `fieldName` = cv Rillet SKU Field · `values` = ref `checkLines.results.skus` |
+| 8.Else.4 | Get New SKUs | code | `steps/get-new-skus.cjs`: the SKUs the field lacks (`valueId: null`); none when the field is missing |
+| 8.Else.5 | Has New SKUs | branch → If Condition is Met | branch "Yes": `isTrue(ref getNewSkus.results.hasNewSkus)` → 8.Else.5.Yes.1; else nothing |
+| 8.Else.5.Yes.1 | Add Field Values | rillet → Add Field Values (v22) | `connection` = cv Rillet Connection · `fieldName` = cv Rillet SKU Field · `values` = ref `getNewSkus.results.newSkus` |
+| 8.Else.6 | Resolve Products | code | `steps/resolve-products.cjs`: each line's one ACTIVE product carrying its SKU; else one `PRODUCT_NOT_MAPPED` listing every failing SKU with its lines and reason (added to the field, no product, several active, only inactive, value deactivated, clash with an existing value); a missing field → `MAPPING_INCOMPLETE` |
+| 8.Else.7 | Products Resolved | branch → If Condition is Met | branch "Yes": `isTrue(ref resolveProducts.results.resolved)`; else → 8.Else.7.Else.1 |
+| 8.Else.7.Else.1 | Return Product Error | stop-execution → Stop Execution | `statusCode` `400` · `jsonBody` = ref `resolveProducts.results.response` |
+| 8.Else.8 | Loop Over Items | loop → Loop Over Items (Repeat for Each) | `items` = ref `getInvoicePayload.results.invoice.invoiceItems`. DealHub's shape (Xero, ns-billy), without their saved state (design 2026-11-19). The loop's results = Build Line's result per line, in order, not wrapped (verified, mocked run 3, 2026-11-19) |
+| 8.Else.8.1 | Build Line | code | `steps/build-line.cjs` (the only body step: its result is the loop's result); `product_id` from `resolveProducts.results.productByLine` |
+| 8.Else.9 | Build Invoice | code | `steps/build-invoice.cjs` (items = `loopOverItems.results`; `INVOICE_CREATE_FAILED` when their count differs from the lines) |
+| 8.Else.10 | Create Invoice | rillet → Create Invoice | `connection` = cv Rillet Connection · `invoice` = ref `buildInvoice.results` · `idempotencyKey` = ref `getInvoicePayload.results.idempotencyKey` (`dealhub:invoice:<number>`): rillet v7 sends it as its UUID v8, SHA-256 of the string, no namespace (Rillet requires a UUID, any version). TARGET §4, maintainer 2026-11-17: Find Invoice can't see proposals, so this stops a re-sent event for a held invoice from creating a second one |
 | 9 | Build Invoice Response | code | `steps/build-invoice-response.cjs` |
 | 10 | Held For Approval | branch → If Condition is Met | branch "Yes": `isTrue(ref buildInvoiceResponse.results.held)`; else branch "Else" |
 | 10.Yes.1 | Return Approval Pending | stop-execution → Stop Execution | `statusCode` `202` · `jsonBody` = ref `buildInvoiceResponse.results.response` (`{ error: "INVOICE_PENDING_APPROVAL_IN_ERP: …" }`) |
@@ -226,8 +233,8 @@ Update Invoice Payments run, which skips invoices that aren't ours or that DealH
 
 ## Mocked runs (designer test config)
 
-Test config: Rillet sandbox connection, Entity Subsidiary Mapping `ENT-WNKGYB2` → `01a10f22-87ae-77a6-b339-e91fe501ab05` (US), `Rillet Product Id`
-`01a10f29-39f9-72e8-92b1-75b34d7338fc`. The Billy connection may stay empty: the account callbacks fail, are ignored and logged at error level; a Dealhub Callback run fails.
+Test config: Rillet sandbox connection, Entity Subsidiary Mapping `ENT-WNKGYB2` → `01a10f22-87ae-77a6-b339-e91fe501ab05` (US), `Rillet SKU Field`
+`DealHub SKU` (sandbox: Enterprise Platform carries `RH-ENTERPISE`, the fixture's SKU). The Billy connection may stay empty: the account callbacks fail, are ignored and logged at error level; a Dealhub Callback run fails.
 
 Payloads: `npm run rillet:mocked -- <run> --tag <N>` prints a run's trigger body (from `fixtures/invoice-posted.json`,
 invented data) on stdout and what to check on stderr; `--list` shows the runs. A new tag means fresh records in Rillet
@@ -271,7 +278,7 @@ five since v1, so an update needs no reconfiguration; adding or renaming a confi
 - **Only the Rillet instance live on the test customer.** The router sends each event to every live instance of the customer
   whose `externalId` = `CustomerExternalId`, and each instance's callback overwrites DealHub's sync status.
 - The scoped **"Dealhub Billy Connection"** set for that customer (or every callback fails: account callbacks are logged at error level, Dealhub Callback runs fail).
-- The **Rillet connection** (environment + key), **Entity Subsidiary Mapping** (every DealHub entity that invoices) and **Rillet Product Id** filled in; each Subsidiaries row's **DealHub
+- The **Rillet connection** (environment + key), **Entity Subsidiary Mapping** (every DealHub entity that invoices) and **Rillet SKU Field** filled in (the field created in Rillet, visible on Product, and every invoiced DealHub SKU chosen on one active product); each Subsidiaries row's **DealHub
   Bank Account** too while DealHub requires a bank account on payments (TARGET Q22).
 - The **`dealhub`** external reference type created in their Rillet org (Settings; slug `dealhub`). `CUSTOMER_CUSTOM` needs nothing.
 - Success = the invoice in Rillet, and DealHub shows SUCCESS with ERP ids on the invoice and on the account.

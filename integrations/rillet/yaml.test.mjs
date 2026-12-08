@@ -32,7 +32,9 @@ const CODES = [
   ['Invoice Posted', 'Get Invoice Payload', 'get-invoice-payload.cjs'],
   ['Invoice Posted', 'Get Subsidiary', 'get-subsidiary.cjs'],
   ['Invoice Posted', 'Check Total', 'check-total.cjs'],
-  ['Invoice Posted', 'Validate Line', 'validate-line.cjs'],
+  ['Invoice Posted', 'Check Lines', 'check-lines.cjs'],
+  ['Invoice Posted', 'Get New SKUs', 'get-new-skus.cjs'],
+  ['Invoice Posted', 'Resolve Products', 'resolve-products.cjs'],
   ['Invoice Posted', 'Build Line', 'build-line.cjs'],
   ['Invoice Posted', 'Build Invoice', 'build-invoice.cjs'],
   ['Invoice Posted', 'Build Existing Invoice Response', 'build-invoice-response.cjs'],
@@ -88,7 +90,7 @@ test('steps use the latest public component versions', () => {
     'webhook-triggers': 9,
     code: 11,
     'cross-flow': 4,
-    rillet: 21,
+    rillet: 22,
     branch: 7,
     'stop-execution': 5,
     'dealhub-billy': 5,
@@ -102,7 +104,7 @@ test('branch names stay strings under YAML 1.1', () => {
     ...(s.branches ?? []).map((b) => b.name),
     ...(s.inputs.conditions?.value ?? []).map((c) => c.name),
   ]));
-  assert.equal(names.length, 58);
+  assert.equal(names.length, 64);
   assert.ok(names.every((n) => ['Yes', 'Else', 'Payments', 'Account', 'Create', 'Update'].includes(n)), names.join());
   // The same trap for picklist values: an unquoted Off would reach Prismatic as false.
   const lever = parse(render(), { version: '1.1' }).requiredConfigVars.find((v) => v.key === 'Payment Sync');
@@ -136,7 +138,10 @@ test('Invoice Posted gets its customer from Account Sync', () => {
   assert.deepEqual(synced, ['and', ['isTrue', { name: '', type: 'reference', value: 'syncAccount.results.accountSynced' }]]);
   assert.deepEqual(branch('Invoice Posted', 'Account Synced', 'Else'), ['Return Customer Error']);
   assert.deepEqual(branch('Invoice Posted', 'Invoice Exists', 'Yes'), ['Build Existing Invoice Response', 'Return Existing Invoice']);
-  assert.deepEqual(branch('Invoice Posted', 'Invoice Exists', 'Else'), ['Loop Over Items', 'Build Invoice', 'Create Invoice']);
+  assert.deepEqual(branch('Invoice Posted', 'Invoice Exists', 'Else'), [
+    'Check Lines', 'Lines Valid', 'Find Products', 'Get New SKUs', 'Has New SKUs', 'Resolve Products', 'Products Resolved',
+    'Loop Over Items', 'Build Invoice', 'Create Invoice',
+  ]);
 });
 
 // PRD Story 2: account errors show on the account. Rillet errors are ignored by their steps and reported in the
@@ -168,13 +173,31 @@ test('Dealhub Callback no longer ignores a failed callback', () => {
   assert.equal(find('Dealhub Callback', 'Dealhub Callback').errorConfig, undefined);
 });
 
-// DealHub's shape (Xero, ns-billy): a loop over the invoice lines, a per-line check that stops on a bad line.
-test('Invoice Posted validates and maps each line in a loop', () => {
+// DealHub's shape (Xero, ns-billy): a loop over the invoice lines. Every line is checked before any Rillet call (design
+// 2026-12-08), so the loop only builds.
+test('Invoice Posted checks every line first, then maps each line in a loop', () => {
   const loop = find('Invoice Posted', 'Loop Over Items');
   assert.equal(loop.action.key, 'loopOverItems');
   assert.deepEqual(loop.inputs.items, { type: 'reference', value: 'getInvoicePayload.results.invoice.invoiceItems' });
-  assert.deepEqual(loopBody('Invoice Posted', 'Loop Over Items'), ['Validate Line', 'Line Valid', 'Build Line']);
-  assert.deepEqual(branch('Invoice Posted', 'Line Valid', 'Yes'), []);
+  assert.deepEqual(loopBody('Invoice Posted', 'Loop Over Items'), ['Build Line']);
+  assert.deepEqual(branch('Invoice Posted', 'Lines Valid', 'Yes'), []);
+});
+
+// Product mapping (design 2026-12-08): the SKUs' products, new SKUs added to the field, then one product per line.
+test('Invoice Posted finds the products, adds new SKUs, resolves each line', () => {
+  const connection = { type: 'configVar', value: 'Rillet Connection' };
+  const fieldName = { type: 'configVar', value: 'Rillet SKU Field' };
+  const findProducts = find('Invoice Posted', 'Find Products');
+  assert.equal(findProducts.action.key, 'findProductsByFieldValues');
+  assert.deepEqual(findProducts.inputs, { connection, fieldName, values: { type: 'reference', value: 'checkLines.results.skus' } });
+  const hasNew = find('Invoice Posted', 'Has New SKUs').inputs.conditions.value[0].value;
+  assert.deepEqual(hasNew, ['and', ['isTrue', { name: '', type: 'reference', value: 'getNewSkus.results.hasNewSkus' }]]);
+  assert.deepEqual(branch('Invoice Posted', 'Has New SKUs', 'Yes'), ['Add Field Values']);
+  assert.deepEqual(branch('Invoice Posted', 'Has New SKUs', 'Else'), []);
+  const addValues = find('Invoice Posted', 'Add Field Values');
+  assert.equal(addValues.action.key, 'addFieldValues');
+  assert.deepEqual(addValues.inputs, { connection, fieldName, values: { type: 'reference', value: 'getNewSkus.results.newSkus' } });
+  assert.deepEqual(branch('Invoice Posted', 'Products Resolved', 'Yes'), []);
 });
 
 // Anti-goal (design 2026-11-19): Xero collects lines in flow-level saved state, shared by concurrent runs.
@@ -190,8 +213,10 @@ const stop = (flowName, stepName) => {
 };
 
 test('early returns stop with a status per case', () => {
-  assert.deepEqual(branch('Invoice Posted', 'Line Valid', 'Else'), ['Return Line Error']);
-  assert.deepEqual(stop('Invoice Posted', 'Return Line Error'), ['400', 'validateLine.results.response']);
+  assert.deepEqual(branch('Invoice Posted', 'Lines Valid', 'Else'), ['Return Line Error']);
+  assert.deepEqual(stop('Invoice Posted', 'Return Line Error'), ['400', 'checkLines.results.response']);
+  assert.deepEqual(branch('Invoice Posted', 'Products Resolved', 'Else'), ['Return Product Error']);
+  assert.deepEqual(stop('Invoice Posted', 'Return Product Error'), ['400', 'resolveProducts.results.response']);
   assert.deepEqual(stop('Invoice Posted', 'Return Customer Error'), ['200', 'syncAccount.results.failure']);
   assert.deepEqual(stop('Invoice Posted', 'Return Existing Invoice'), ['200', 'buildExistingInvoiceResponse.results.response']);
   assert.deepEqual(branch('Invoice Posted', 'Held For Approval', 'Yes'), ['Return Approval Pending']);
@@ -206,7 +231,7 @@ test('early returns stop with a status per case', () => {
 // The router labels the event "account" when the last step's name contains "account" (Subskribe Generic Router).
 test('no Invoice Posted stop step has "account" in its name', () => {
   const stops = allSteps(flow('Invoice Posted')).filter((s) => s.action.key === 'stopExecution').map((s) => s.name);
-  assert.equal(stops.length, 6);
+  assert.equal(stops.length, 7);
   for (const name of stops) assert.doesNotMatch(name, /account/i);
 });
 
@@ -346,10 +371,10 @@ test('Update Invoice Payments: async; Is Ours Else = Return Skipped; loop body =
   }
 });
 
-test('every rillet step pins version 21', () => {
+test('every rillet step pins version 22', () => {
   const rillet = doc.flows.flatMap((f) => allSteps(f.steps)).filter((s) => s.action.component.key === 'rillet');
-  assert.equal(rillet.length, 14); // Invoice Posted 2, Create Account Rillet 2, Account Sync 5, trigger, Get Invoice, List Invoice Payments, Get Customer, List Payments
-  for (const s of rillet) assert.equal(s.action.component.version, 21, s.name);
+  assert.equal(rillet.length, 16); // Invoice Posted 4, Create Account Rillet 2, Account Sync 5, trigger, Get Invoice, List Invoice Payments, Get Customer, List Payments
+  for (const s of rillet) assert.equal(s.action.component.version, 22, s.name);
 });
 
 // Phase 1 (design 2026-12-07): on demand. { since? } lists the payments updated since; { invoiceIds } skips the listing.
@@ -403,11 +428,22 @@ test('no DealHub Bank Account Id config var; the Configuration page', () => {
   assert.equal(doc.requiredConfigVars.find((v) => v.key === 'DealHub Bank Account Id'), undefined);
   assert.deepEqual(doc.configPages[0].elements.map((e) => e.value), [
     'Rillet Connection',
-    'Rillet Product Id',
+    'Rillet SKU Field',
     'External Reference Type',
     'DealHub API Key',
     'Payment Sync',
   ]);
+});
+
+// Product mapping (design 2026-12-08): the field's name replaces the fixed product.
+test('Rillet SKU Field replaces Rillet Product Id', () => {
+  assert.equal(doc.requiredConfigVars.find((v) => v.key === 'Rillet Product Id'), undefined);
+  const cv = doc.requiredConfigVars.find((v) => v.key === 'Rillet SKU Field');
+  assert.deepEqual([cv.dataType, cv.defaultValue, cv.orgOnly, cv.meta], ['string', 'DealHub SKU', false, undefined]);
+  assert.equal(
+    cv.description,
+    'Name of the Rillet product custom field that holds the DealHub SKU. Create it in Rillet, visible on Product; new SKUs are added to it as values.',
+  );
 });
 
 // Org-only lever: hidden from customers, so it needs its default; the default gates nothing (DealHub routes).

@@ -29,13 +29,15 @@ const RUNS = [
   { run: 5, flow: 'Dealhub Callback', title: "router callback for run 3's invoice",
     check: 'Parse Callback output right; the Billy step fails and so does the run (no connection in the test config)' },
   { run: 6, flow: 'Invoice Posted', title: "bad line (line 1 has no amount), run 3's account",
-    check: '400 { error: "MAPPING_INCOMPLETE: line 1 of invoice INV-TEST-<tag>-bad has no amount." }; "Return Line Error" ended last (after Loop Over Items); no invoice in Rillet' },
+    check: '400 { error: "MAPPING_INCOMPLETE: line 1 of invoice INV-TEST-<tag>-bad has no valid amount." }; "Return Line Error" ended last, right after Check Lines; no Rillet call' },
   { run: 7, flow: 'Update Invoice Payments', title: 'a Rillet invoice of ours (--rillet-id)',
     check: 'the payments DealHub lacks are synced ({ id, tranId }); run it again: Get Missing Payments returns none' },
   { run: 8, flow: 'Update Invoice Payments', title: 'an invoice Rillet does not have',
     check: 'fails at "Check Invoice": "Rillet invoice … not found: the Rillet Connection may point at another Rillet org or environment than the webhook"; DealHub not called' },
   { run: 9, flow: 'Account Sync', title: "run 1's account renamed (after run 1, same tag)",
     check: 'Decide Account Sync: update, changed [name]; Update Customer Fields updated: true; "Success. Rillet updated these fields: name."; Rillet Account Sync logs the echo' },
+  { run: 10, flow: 'Invoice Posted', title: "new SKU (run 3's account, a product SKU no Rillet product carries)",
+    check: '400 { error: "PRODUCT_NOT_MAPPED: invoice INV-TEST-<tag>-sku: SKU "TEST-SKU-<tag>" on line 1 (Enterprise Plan), line 2 (CHRG-UNKNOWN): added to Rillet\'s "DealHub SKU" field: …" }; the value is now in the field (delete it after the test); no invoice in Rillet' },
 ];
 
 /** The runs, with their flow and what to check. */
@@ -53,6 +55,7 @@ export const body = async (run, { tag, rilletId } = {}) => {
   if (run === 6) return withoutFirstAmount(invoicePosted(tag, `${tag}-bad`));
   if (run === 5) return callback(tag, rilletId);
   if (run === 3 || run === 4) return invoicePosted(tag, tag);
+  if (run === 10) return withSku(invoicePosted(tag, `${tag}-sku`), `TEST-SKU-${tag}`);
   if (run === 9) return renamed(await body(1, { tag }));
   // Runs 1 and 2: what Invoice Posted sends to "Account Sync" through Invoke Flow ("Sync Account").
   const trigger = { invoicePostedTrigger: { results: { body: { data: invoicePosted(tag, tag) } } } };
@@ -77,6 +80,11 @@ function invoicePosted(account, invoice) {
   return b;
 }
 
+function withSku(b, sku) {
+  for (const product of Object.values(b.dataPayload.products)) product.sku = sku;
+  return b;
+}
+
 function withoutFirstAmount(b) {
   delete b.dataPayload.invoice.invoiceItems[0].amount;
   return b;
@@ -94,7 +102,7 @@ function callback(tag, rilletId = '<Rillet invoice id>') {
   };
 }
 
-const USAGE = `usage: mocked-runs.mjs <run 1-9> [--tag <N>] [--rillet-id <id>]
+const USAGE = `usage: mocked-runs.mjs <run 1-10> [--tag <N>] [--rillet-id <id>]
        mocked-runs.mjs --list
 Prints a mocked run's trigger body (JSON) on stdout, its flow and what to check on stderr.
 `;

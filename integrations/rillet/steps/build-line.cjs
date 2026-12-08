@@ -1,6 +1,6 @@
 // One CUSTOMER_CUSTOM reference per line (Rillet rejects other types here). Tax goes on the lines only: Rillet sums
 // them, so an invoice-level tax_amount would count it twice. Period ends are exclusive in Subskribe and inclusive in
-// Rillet, so one day is taken off. toDate, configVar and assert are copies of build-invoice.cjs's.
+// Rillet, so one day is taken off. The product comes from Resolve Products. toDate and assert: copies of build-invoice.cjs's.
 const REFERENCE_TYPE = "CUSTOMER_CUSTOM";
 const DAY = 86400;
 
@@ -11,8 +11,14 @@ module.exports = async ({ logger, configVars }, stepResults) => {
   assert(currency, `MAPPING_INCOMPLETE: invoice ${invoice.invoiceNumber} has no currency.`);
   const lineNo = line.invoiceLineNumber || String(index + 1);
 
+  const { productByLine } = stepResults.resolveProducts.results;
+  assert(
+    Object.hasOwn(productByLine, line.id),
+    `MAPPING_INCOMPLETE: line ${lineNo} of invoice ${invoice.invoiceNumber} has no resolved product.`,
+  );
+
   const item = {
-    product_id: configVar(configVars, "Rillet Product Id"),
+    product_id: productByLine[line.id],
     description: charges?.[line.chargeId] || `Line ${lineNo}`,
     quantity: line.quantity,
     total_amount: money(line.amount, currency), // after discount, before tax
@@ -26,12 +32,6 @@ module.exports = async ({ logger, configVars }, stepResults) => {
   item.external_references = [{ type: REFERENCE_TYPE, id: line.id }];
   return { data: item };
 };
-
-function configVar(configVars, name) {
-  const value = String(configVars[name] || "").trim();
-  assert(value, `MAPPING_INCOMPLETE: config var "${name}" is empty.`);
-  return value;
-}
 
 // Rillet money: { amount: "1234.50", currency }, rounded to the currency's decimals (2 for USD, 0 for JPY).
 function money(value, currency) {

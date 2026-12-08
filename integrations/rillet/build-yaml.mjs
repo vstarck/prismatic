@@ -24,7 +24,7 @@ const C = {
   branch: { isPublic: true, key: 'branch', version: 7 },
   crossFlow: { isPublic: true, key: 'cross-flow', version: 4 },
   stop: { isPublic: true, key: 'stop-execution', version: 5 },
-  rillet: { isPublic: false, key: 'rillet', version: 21 },
+  rillet: { isPublic: false, key: 'rillet', version: 22 },
   billy: { isPublic: false, key: 'dealhub-billy', version: 5 },
   loop: { isPublic: true, key: 'loop', version: 6 },
 };
@@ -128,12 +128,27 @@ const invoicePosted = flow('Invoice Posted', 'Subskribe Generic Router event: re
     code('Build Existing Invoice Response', 'build-invoice-response.cjs'),
     respond('Return Existing Invoice', 'buildExistingInvoiceResponse.results.response'),
   ], [
-    // DealHub's shape (Xero, ns-billy): loop over the lines, stop on a bad one. No saved state (design 2026-11-19).
-    loopOver('Loop Over Items', 'getInvoicePayload.results.invoice.invoiceItems', [
-      code('Validate Line', 'validate-line.cjs'),
-      ifTrue('Line Valid', 'validateLine.results.valid', [], [respond('Return Line Error', 'validateLine.results.response', '400')]),
-      code('Build Line', 'build-line.cjs'),
-    ]),
+    // Every line checked before any Rillet call (design 2026-12-08): a bad or forged event writes nothing.
+    code('Check Lines', 'check-lines.cjs'),
+    ifTrue('Lines Valid', 'checkLines.results.valid', [], [respond('Return Line Error', 'checkLines.results.response', '400')]),
+    // Product mapping: the products carrying the SKUs in the field; new SKUs added to it; one active product per line.
+    step(C.rillet, 'findProductsByFieldValues', 'Find Products', {
+      connection: cv('Rillet Connection'),
+      fieldName: cv('Rillet SKU Field'),
+      values: ref('checkLines.results.skus'),
+    }),
+    code('Get New SKUs', 'get-new-skus.cjs'),
+    ifTrue('Has New SKUs', 'getNewSkus.results.hasNewSkus', [
+      step(C.rillet, 'addFieldValues', 'Add Field Values', {
+        connection: cv('Rillet Connection'),
+        fieldName: cv('Rillet SKU Field'),
+        values: ref('getNewSkus.results.newSkus'),
+      }),
+    ], []),
+    code('Resolve Products', 'resolve-products.cjs'),
+    ifTrue('Products Resolved', 'resolveProducts.results.resolved', [], [respond('Return Product Error', 'resolveProducts.results.response', '400')]),
+    // DealHub's shape (Xero, ns-billy): loop over the lines. No saved state (design 2026-11-19).
+    loopOver('Loop Over Items', 'getInvoicePayload.results.invoice.invoiceItems', [code('Build Line', 'build-line.cjs')]),
     code('Build Invoice', 'build-invoice.cjs'),
     step(C.rillet, 'createInvoice', 'Create Invoice', {
       connection: cv('Rillet Connection'),
@@ -329,11 +344,12 @@ const requiredConfigVars = [
     onPremiseConnectionConfig: 'disallowed',
     orgOnly: false,
   },
+  // Product mapping (design 2026-12-08): replaces the fixed "Rillet Product Id".
   {
     dataType: 'string',
-    defaultValue: '',
-    description: 'Rillet product id (UUID). Every invoice line uses this product.',
-    key: 'Rillet Product Id',
+    defaultValue: 'DealHub SKU',
+    description: 'Name of the Rillet product custom field that holds the DealHub SKU. Create it in Rillet, visible on Product; new SKUs are added to it as values.',
+    key: 'Rillet SKU Field',
     orgOnly: false,
   },
   {
@@ -378,7 +394,7 @@ export function integration() {
     category: 'Accounting & Finance',
     configPages: [
       {
-        elements: ['Rillet Connection', 'Rillet Product Id', 'External Reference Type', 'DealHub API Key', 'Payment Sync'].map((v) => ({ type: 'configVar', value: v })),
+        elements: ['Rillet Connection', 'Rillet SKU Field', 'External Reference Type', 'DealHub API Key', 'Payment Sync'].map((v) => ({ type: 'configVar', value: v })),
         name: 'Configuration',
         tagline: '',
         userLevelConfigured: false,
