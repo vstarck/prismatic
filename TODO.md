@@ -40,6 +40,7 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 - [ ] Same idempotency key after a rejected proposal; two copies of one event at once with approvals off · 0005
 
 ## Later
+- [ ] rillet v22 deferred minors (final review 2026-12-08): test the "answer does not list the added value" branch; throw when the field is gone on Add's re-read; `present` in input order; a blank Field Name test; `.env.example`/README: live tests now include a field-values write test; docs/apps/rillet.md: GET /fields doesn't page, no visibility filter · 0005 · @us
 - [ ] Subsidiaries form calls Rillet `/subsidiaries` directly from `steps/subsidiary-form.cjs`: move the Rillet part back into a `rillet` component data source (rule 2026-12-07: every Rillet interaction through the component); the DealHub entities part stays in the integration until a `dealhub-billy` data source · 0005 · @us
 - [ ] Inbound payments catch-up, phase 2: schedule "Rillet Payments Sync" (v29, on demand) with a Schedule config var (PRD Story 12's polling interval; Never = off); schedule-trigger YAML keys need a designer round-trip first. Deferred minors of phase 1: strict ISO check for since, RilletApiError on the page cap, since+invoiceIds precedence · 0007 · @us
 - [ ] When DealHub removes the `Order Executed` → Account Sync remap (temporary, Slack 2026-12-03) and adds a sales-order flow: add a skip flow with that event's name (Rillet has no sales orders), or it lands in our first flow · 0008 · @us
