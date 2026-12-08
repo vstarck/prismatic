@@ -3546,5 +3546,9 @@ requiredConfigVars:
         meta: *a11
         type: value
         value: DealHub Entity
+      keyDescription:
+        meta: *a11
+        type: value
+        value: The DealHub entity id (ENT-…) or display id (ENT-1).
     key: Entity Subsidiary Mapping
     orgOnly: false

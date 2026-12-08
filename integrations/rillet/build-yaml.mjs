@@ -357,6 +357,7 @@ const rilletForm = (key) => ({
     connection: { meta: HIDDEN, ...cv('Rillet Connection') },
     contextValue: { meta: HIDDEN, ...value('') },
     keyColumn: { meta: HIDDEN, ...value('DealHub Entity') },
+    keyDescription: { meta: HIDDEN, ...value('The DealHub entity id (ENT-…) or display id (ENT-1).') }, // Prismatic fills it anyway
     extraColumns: { meta: HIDDEN, ...value(JSON.stringify([DEALHUB_BANK_COLUMN])) },
   },
   key,

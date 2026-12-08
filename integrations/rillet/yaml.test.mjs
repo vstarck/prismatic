@@ -516,6 +516,8 @@ test('Entity Subsidiary Mapping: the rillet component form (v23), entity typed, 
     connection: { meta: hidden, type: 'configVar', value: 'Rillet Connection' },
     contextValue: { meta: hidden, type: 'value', value: '' },
     keyColumn: { meta: hidden, type: 'value', value: 'DealHub Entity' },
+    // Prismatic fills the component's default on import (2026-12-08): set it, hidden, so the re-export round-trips.
+    keyDescription: { meta: hidden, type: 'value', value: 'The DealHub entity id (ENT-…) or display id (ENT-1).' },
     extraColumns: {
       meta: hidden,
       type: 'value',
