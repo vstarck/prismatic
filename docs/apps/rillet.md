@@ -127,6 +127,8 @@ Storage keeps `dealhub` = `Add On` as the maintainer's UI example).
 - **A product's field values are copied onto every invoice line on it** (sandbox, 2026-12-07, two API invoices on Data
   Storage, then deleted): even with the field's Invoice visibility off, and even when the line is sent with
   `fields: []`. Using a field as the DealHub SKU puts the SKU on every invoice line as a dimension.
+- `GET /fields` returns every custom field in one response (no pagination: OpenAPI `FieldsResponse` has only `fields`)
+  and has no filter by entity or visibility; a field is found by its exact `name`.
 - **Adding a value to a field:** `POST /fields/{id}/values` `{ "name" }` → 200 with the whole field (every value, the
   new one first). The same name again → 400 `DuplicatedFieldValue` (`Value "<name>" already exists.`), so two
   concurrent adds of one SKU leave one value; the loser should re-read the field. The duplicate check **ignores case and

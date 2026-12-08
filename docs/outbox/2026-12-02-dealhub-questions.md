@@ -1,8 +1,8 @@
 # DealHub × Rillet: open questions and requests (2026-12-02)
 
 Consolidates everything we're waiting on, so it can be answered item by item. Numbers are stable: answer as "B3: …".
-Already answered points are left out. Live context: Rillet integration v16 on the DEV instance, invoices, accounts and
-Rillet → DealHub payments working end to end.
+Already answered points are left out. Live context (updated 2026-12-08): Rillet integration v31 on the DEV instance,
+invoices (lines mapped to Rillet products by DealHub SKU), accounts and Rillet → DealHub payments working end to end.
 
 ## A. Decisions (product)
 
@@ -31,6 +31,10 @@ Rillet → DealHub payments working end to end.
 7. **Pre-existing Rillet customers** (TARGET Q6). Customers created in Rillet before the integration (by hand or
    migration) don't carry our reference, so we'd create a duplicate. Match by name, email, a backfill, or by
    `accountSyncData.erpInternalId` when DealHub already holds it?
+8. **"Not synced" charges** (PRD Story 9). The PRD lets the admin mark a charge Not synced: its line is skipped and the
+   message gives the number of lines and the total difference. Rillet (v31) maps every line by its product SKU, as Xero
+   and NetSuite do, and can't skip one. Does any tenant need it? If so, the Rillet total is lower than DealHub's, which
+   collides with `syncPayment`'s balance check (D4): what should payments on such invoices do?
 
 ## B. Endpoints and API (engineering)
 
@@ -103,3 +107,7 @@ Additive changes only: existing callers (Xero, NetSuite) must not break.
 10. Line quantity "must be above zero" (Story 9): Rillet's current spec accepts zero on revenue-recognition-only items
     (usage lines with no usage); negative quantities are refused. Does Subskribe send negative quantities (e.g. seat
     reductions on an amendment)?
+11. Product mapping (Story 9: "the Rillet product id on the charge, then the mapping by charge, then by SKU"): Rillet
+    (v31) follows Xero and NetSuite instead: the line's product `sku` is matched to a product custom field in Rillet,
+    and new SKUs are added to it (client, 2026-12-08: "Yes custom field is ok"). The charge route exists in the event
+    (a product's "ERP ID" arrives as the charge's `erpId`) but no DealHub integration reads it; not used.
