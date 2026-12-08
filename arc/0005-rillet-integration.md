@@ -150,4 +150,5 @@ Bills, vendors, journal entries, reports (unless the target doc changes).
 - 2026-12-08: rillet v22 published (record `a7cf396`). Integration part built (plan `…-product-mapping-integration.md`,
   `c99aee8`..): Invoice Posted checks every line first (Check Lines, replaces Validate Line), then Find Products, Add
   Field Values for new SKUs, Resolve Products (one PRODUCT_NOT_MAPPED listing every failing SKU); config var "Rillet SKU
-  Field" (default `DealHub SKU`) replaces "Rillet Product Id"; mocked run 10 (new SKU). Not released yet.
+  Field" (default `DealHub SKU`) replaces "Rillet Product Id"; mocked run 10 (new SKU). Released as v31 (2026-12-08):
+  backup `af42801`, designer runs 6, 3, 10 passed, published from `c5d5544`; instance update pending.
