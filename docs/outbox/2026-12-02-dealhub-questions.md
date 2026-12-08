@@ -1,5 +1,7 @@
 # DealHub × Rillet: open questions and requests (2026-12-02)
 
+> **Replaced by `2026-12-08-dealhub-questions.md`** (boiled down; not sent). Kept as the record.
+
 Consolidates everything we're waiting on, so it can be answered item by item. Numbers are stable: answer as "B3: …".
 Already answered points are left out. Live context (updated 2026-12-08): Rillet integration v31 on the DEV instance,
 invoices (lines mapped to Rillet products by DealHub SKU), accounts and Rillet → DealHub payments working end to end.
