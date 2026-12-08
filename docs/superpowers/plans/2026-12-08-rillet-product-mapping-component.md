@@ -47,18 +47,18 @@ design).
 ### Task 1: Shared field helpers + "Find Products by Field Values"
 
 **Files (DealHub repo `external/prismatic/components/rillet`):**
-- Create: `src/endpoints/field.ts` (`FIELDS: "/fields"`, `fieldValues(id)` → `/fields/${id}/values`), `src/endpoints/product.ts` (`LIST: "/products"`)
+- Create: `src/endpoints/field.ts` (`export const fieldEndpoints = { LIST: "/fields", values: (id: string) => `/fields/${id}/values` }`), `src/endpoints/product.ts` (`export const productEndpoints = { LIST: "/products" } as const`)
 - Create: `src/util/stringList.ts`, `src/util/field.ts`
 - Create: `src/inputs/field/fieldValues.ts` (inputs `fieldName`, `values`)
 - Create: `src/actions/product/findProductsByFieldValues.ts`, `src/actions/product/index.ts`, `src/actions/product/examplePayloads.ts`; Modify: `src/actions/index.ts`
-- Test: `src/tests/util/stringList.test.ts`, `src/tests/actions/product/findProductsByFieldValues.test.ts`, Modify `src/tests/live/` (new `product.live.test.ts`, read-only)
+- Test: `src/tests/util/stringList.test.ts`, `src/tests/actions/product/findProductsByFieldValues.test.ts`, Create `src/tests/live/product.live.test.ts` (read-only)
 - Docs: `README.md` action table: new row after List Bank Accounts
 - Our repo: `components/rillet/builder.json` (`surface.actions` += `findProductsByFieldValues`), Create `components/rillet/probes/action.findProductsByFieldValues.json` (cases `field and two product pages` success, `api error echoes the request` error, as the List Payments probe)
 
 **Interfaces:**
 - Produces:
   - `toStringList(value: unknown, label: string): string[]` (`src/util/stringList.ts`): parses a JSON string, requires an array of strings, trims, drops blanks, de-duplicates keeping order; 0 or > 100 items, a non-array or a non-string item → `invalidInput` naming `label`.
-  - `interface RilletField { id: string; name: string; values: { id: string; name: string; deactivated: boolean }[] }` and `findFieldByName(client: AxiosInstance, name: string): Promise<RilletField | null>` (`src/util/field.ts`): `GET /fields`, exact name; several → `invalidInput("Several Rillet fields have the given Field Name.")`.
+  - `interface RilletField { id: string; name: string; values: { id: string; name: string; deactivated: boolean }[] }` and `findFieldByName(client: HttpClient, name: string): Promise<RilletField | null>` (`src/util/field.ts`; `HttpClient` from `@prismatic-io/spectral/http`, as `src/client.ts`): `GET /fields`, exact name; several → `invalidInput("Several Rillet fields have the given Field Name.")`.
   - Action `findProductsByFieldValues({ connection, fieldName, values })` → `{ data: { fieldFound: boolean, field: { id, name } | null, results: { value: string, valueId: string | null, deactivated: boolean, products: { id: string, name: string, status: string }[] }[] } }`; results in the order of the cleaned values.
 
 - [ ] **Step 1: Write the failing tests**
@@ -87,7 +87,7 @@ design).
 - Our repo: `builder.json` (+= `addFieldValues`), Create `components/rillet/probes/action.addFieldValues.json` (cases `adds one, one already present` success, `api error echoes the request` error)
 
 **Interfaces:**
-- Consumes: Task 1's `toStringList`, `findFieldByName`, `fieldValues` inputs, `fieldEndpoints.fieldValues(id)`.
+- Consumes: Task 1's `toStringList`, `findFieldByName`, the `fieldName`/`values` inputs from `src/inputs/field/fieldValues.ts`, `fieldEndpoints.values(id)`.
 - Produces: action `addFieldValues({ connection, fieldName, values })` → `{ data: { field: { id, name }, added: { value: string, valueId: string }[], present: string[], clashes: { value: string, detail: string }[] } }`. Each input value lands in exactly one of the three lists.
 
 - [ ] **Step 1: Write the failing tests** (nock; field F1 with `Add On` (active) and `Support` (deactivated)):
