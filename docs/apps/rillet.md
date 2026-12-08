@@ -127,6 +127,10 @@ Storage keeps `dealhub` = `Add On` as the maintainer's UI example).
 - **A product's field values are copied onto every invoice line on it** (sandbox, 2026-12-07, two API invoices on Data
   Storage, then deleted): even with the field's Invoice visibility off, and even when the line is sent with
   `fields: []`. Using a field as the DealHub SKU puts the SKU on every invoice line as a dimension.
+- **Adding a value to a field:** `POST /fields/{id}/values` `{ "name" }` → 200 with the whole field (every value, the
+  new one first). The same name again → 400 `DuplicatedFieldValue` (`Value "<name>" already exists.`), so two
+  concurrent adds of one SKU leave one value; the loser should re-read the field. Case-sensitivity of the duplicate check
+  untested. _(sandbox, 2026-12-08, value `TEST-SKU-1796738159` on "DealHub SKU")_
 - Deactivating a product stops new transactions on it (Rillet's AI agent from the user manual; the API error unverified).
 
 ## Customers
