@@ -40,6 +40,14 @@ test('run 3 posts a fresh invoice whose lines pass Check Lines', async () => {
   assert.equal((await validate(b)).valid, true);
 });
 
+// The designer test config maps DealHub DEV's real entity (README, Mocked runs), not the fixture's invented one.
+test('mocked invoices come from DEV entity ENT-WNKGYB2 (ENT-1)', async () => {
+  for (const run of [3, 6, 10]) {
+    const entity = (await body(run, { tag: '7' })).dataPayload.entity;
+    assert.deepEqual([entity.entityId, entity.displayId], ['ENT-WNKGYB2', 'ENT-1'], `run ${run}`);
+  }
+});
+
 test('run 4 re-sends run 3', async () => {
   assert.deepEqual(await body(4, { tag: '7' }), await body(3, { tag: '7' }));
 });

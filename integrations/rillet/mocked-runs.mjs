@@ -76,6 +76,7 @@ function invoicePosted(account, invoice) {
   b.account.id = `ACCT-${account}`;
   b.dataPayload.account.id = `ACCT-${account}`;
   b.dataPayload.invoice.invoiceNumber = `INV-TEST-${invoice}`;
+  b.dataPayload.entity.entityId = 'ENT-WNKGYB2'; // DealHub DEV's ENT-1, mapped to Rillet US in the test config
   for (const line of b.dataPayload.invoice.invoiceItems) line.id = `${line.id}-${invoice}`;
   return b;
 }
