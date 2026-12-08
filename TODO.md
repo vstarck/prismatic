@@ -6,7 +6,6 @@ One list across all arcs: what's open, who it waits on, and where the details li
 Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision or a UI action) · **@DealHub** (client).
 
 ## Now
-- [ ] **Publish rillet v23** (Subsidiary Mapping: key options, extra columns, Rillet Bank Account; DealHub `316da76`, `acc042c`, `8b1e8e2`): push `DEV-51920`, `builder publish rillet --org dev --confirm dev`; then we record it and write the integration plan (Payment Sync, direction setting, Subsidiaries form from the component) · 0007 · @maintainer
 - [ ] Payment date sent to DealHub: `sync-payment.cjs` sends `<date>T12:00:00Z`, in the future for a same-day Rillet payment synced before 12:00 UTC; Campfire clamps it to the past, citing a DealHub rule ("date must be in the past", unverified). Check: did a same-day sync before noon ever fail? Else clamp to `min(noon, now)` · 0007 · @us
 - [ ] Send DealHub the Campfire review `docs/outbox/2026-12-08-campfire-review.md` (2 security, 9 behavior, 1 maintenance) · @maintainer
 - [ ] Test invoice in the DealHub sandbox with a discount, tax and quantity > 1 (replaces the quantity/amount questions): settles whether line `amount` is after discount, how tax arrives, `quantity` vs `precisionQuantity` (we send `quantity`, NetSuite's default) · 0005 · @maintainer (create) + @us (read the event)
@@ -60,6 +59,7 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 - [ ] `rillet` Find Customer / Create Customer return the whole Rillet customer, but the flows read only `id` (personal data only where used, 2026-12-02): return less, or a slimmer action · 0005 · @us
 
 ## Done
+- [x] 2026-12-08: rillet v23 published to DEV (Subsidiary Mapping: key options, extra columns, Rillet Bank Account; from DealHub `8b1e8e2`) · 0007
 - [x] 2026-12-08: Product mapping verified end to end on the instance (v31): INV-000012 → Add On; DH-UK0000000004 → Add On + Enterprise Package (UK subsidiary) · 0005
 - [x] 2026-12-08: v31 published from `c5d5544` (product mapping by the "DealHub SKU" custom field; backup `af42801`; designer runs 6, 3, 10 passed) · 0005
 - [x] 2026-12-08: rillet v22 published to DEV (Find Products by Field Values, Add Field Values; from DealHub `8d09187`); live write test passed · 0005
