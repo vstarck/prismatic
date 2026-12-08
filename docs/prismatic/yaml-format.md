@@ -162,3 +162,7 @@ failed `validate-yaml` with `name: 'True' is not a str`. Exports quote such name
 - Whether `isAgentFlow`, `defaultInstanceProfile` and `documentation` change import behavior.
 - Which fields are server-generated, and whether export → import → export is byte-identical.
 - Whether exports from a production org include real connection secrets (assume yes).
+
+- **Data source inputs get their defaults on import** (2026-12-08, rillet `subsidiaryMapping`): an input the YAML omits but
+  the component declares with a default (`keyDescription`) is written into the definition with that default and no
+  `meta`, so the re-export differs. Set such inputs explicitly to keep the round trip exact.
