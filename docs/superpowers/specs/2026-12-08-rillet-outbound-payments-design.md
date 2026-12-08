@@ -1,6 +1,6 @@
 # Rillet: DealHub → Rillet payments (Phase 2) and the Subsidiaries form in the component — design
 
-Date: 2026-12-08 · Arcs 0007 (Phase 2) and 0005 (form) · Status: draft for approval
+Date: 2026-12-08 · Arcs 0007 (Phase 2) and 0005 (form) · Status: approved (maintainer, 2026-12-08)
 
 ## Why
 
@@ -23,7 +23,9 @@ Rillet interaction through the component). "If someone is copying our homework t
 
 ## Non-goals
 
-- Voids and reversals (PRD's void; arc 0007 out of scope), bidirectional echo protection, credit memo applications.
+- Voids and reversals (PRD's void; arc 0007 out of scope), credit memo applications.
+- Bidirectional tenants and echo detection: a tenant runs one direction (DealHub's dev, taken as truth; maintainer
+  2026-12-08), and the instance says which (below).
 - PRD's general "lost callback" match (link an existing Rillet payment with the same amount and date): it would merge
   two real same-day payments of the same amount. Used only when the payment no longer fits the amount due (see Check
   Payment). Known gap: a partial payment re-sent after Rillet's Idempotency Key window (24 h, Rillet's guide,
@@ -65,6 +67,18 @@ Form location (maintainer picked the component): the integration's code form plu
 
 ## Design
 
+### Payment direction: the instance setting "Payment Sync" (maintainer, 2026-12-08)
+
+Replaces today's lever (`As DealHub` / `Inbound only …` / `Outbound only …` / `Off`, "switches off, never on").
+- Picklist **`None`** (default), **`Outbound (DealHub -> Rillet)`**, **`Inbound (Rillet -> DealHub)`**; org-only, on the
+  Configuration page. Description: the one payment direction this instance runs; None until someone sets it on purpose.
+- **Inbound** flows (Rillet Webhook's payment route → Update Invoice Payments, Rillet Payments Sync) run only on
+  `Inbound`; otherwise they log and stop as today ("Return Switched Off"). **Payment Sync** (outbound) runs only on
+  `Outbound`; otherwise `PAYMENT_SYNC_OFF` (FAILURE, so DealHub shows it and Resync works once set).
+- So an outbound tenant never echoes its own Rillet payments back to DealHub, and nothing syncs until the direction is
+  chosen: a forced, intentional setup step (instance checklist in the README). An unknown value (e.g. `As DealHub` left
+  from v32 or earlier) fails the run naming the expected values: the upgrade forces the choice too.
+
 ### Component `rillet` v23: data source "Subsidiary Mapping" (`subsidiaryMapping`)
 
 Builds the whole table, Rillet-generic; the integration passes the DealHub-specific parts as inputs.
@@ -92,8 +106,8 @@ doesn't reach the form (to verify first, in the designer), Key Options is left u
 whether the router copes with a queued flow is unverified; two simultaneous deliveries are covered by the Idempotency
 Key, and the component retries a keyed POST on Rillet's 409; builder check, my call):
 1. Trigger.
-2. **Get Payment Input** (code): the instance setting "Payment Sync" `Inbound only …` or `Off` → `PAYMENT_SYNC_OFF`
-   (TARGET's lever rule); `applicationType` must be `PAYMENT` and `payment.state` `SUCCEED`, else `VALIDATION_ERROR`
+2. **Get Payment Input** (code): the instance setting "Payment Sync" other than `Outbound (DealHub -> Rillet)` →
+   `PAYMENT_SYNC_OFF` (unknown value: named, with the expected values); `applicationType` must be `PAYMENT` and `payment.state` `SUCCEED`, else `VALIDATION_ERROR`
    naming the value; required: `invoiceSyncData.erpInternalId` (else `INVOICE_NOT_FOUND_IN_ERP`: the invoice isn't in
    Rillet yet), application `id`, `amount` > 0, `currencyCode`, `appliedOn`, `entityId`. Output: Rillet invoice id,
    DealHub invoice number, amount, currency, date (`appliedOn` → `YYYY-MM-DD` as invoice dates), DealHub entity,
@@ -124,11 +138,14 @@ Key, and the component retries a keyed POST on Rillet's 409; builder check, my c
 
 ### Docs and release
 
-Component README/card, integration README build sheet, TARGET (Q22 note, change log), arc 0007, docs/apps notes.
+Component README/card, integration README build sheet and instance checklist (set "Payment Sync" on purpose),
+TARGET (config var table, Q22 note, change log), arc 0007, docs/apps notes.
 Component first (v23, maintainer publishes); then backup, replace-import, the Subsidiaries page checked in the
-designer (saved rows intact; bank dropdown; entity dropdown with the key), designer tests of Payment Sync (mocked bodies
+designer (saved rows intact; bank dropdown; entity dropdown with the key), designer tests of Payment Sync with the test
+config's "Payment Sync" = Outbound (mocked bodies
 from the real event, sanitized: a payment on a synced invoice; wrong currency; over the amount due; no bank account),
-publish, instance update and Subsidiaries rows' Rillet Bank Account filled (US → Mercury Checking US 11111, UK → Mercury
+publish, instance update with "Payment Sync" set on purpose (`Inbound` while DealHub's tenant is inbound, `Outbound`
+once switched) and Subsidiaries rows' Rillet Bank Account filled (US → Mercury Checking US 11111, UK → Mercury
 Checking UK 11112: maintainer's choice), then the end-to-end payment with DealHub's tenant on outbound.
 
 ## Left to the builder
