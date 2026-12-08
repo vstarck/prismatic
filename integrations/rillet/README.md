@@ -234,7 +234,7 @@ Update Invoice Payments run, which skips invoices that aren't ours or that DealH
 ## Mocked runs (designer test config)
 
 Test config: Rillet sandbox connection, Entity Subsidiary Mapping `ENT-WNKGYB2` → `01a10f22-87ae-77a6-b339-e91fe501ab05` (US), `Rillet SKU Field`
-`DealHub SKU` (sandbox: Enterprise Platform carries `RH-ENTERPISE`, the fixture's SKU). The Billy connection may stay empty: the account callbacks fail, are ignored and logged at error level; a Dealhub Callback run fails.
+`DealHub SKU` (sandbox, 2026-12-08: products Enterprise Package `RH-ENTERPISE` (the fixture's SKU), Add On, Support, test mirror DealHub's catalog). The Billy connection may stay empty: the account callbacks fail, are ignored and logged at error level; a Dealhub Callback run fails.
 
 Payloads: `npm run rillet:mocked -- <run> --tag <N>` prints a run's trigger body (from `fixtures/invoice-posted.json`,
 invented data) on stdout and what to check on stderr; `--list` shows the runs. A new tag means fresh records in Rillet
