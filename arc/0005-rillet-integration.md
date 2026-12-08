@@ -135,3 +135,9 @@ Bills, vendors, journal entries, reports (unless the target doc changes).
 - 2026-12-03: Entity dropdown released: main merged, backup `7d5756b` (== v20 source), replace-import (re-export == rillet.yml, 6 test URLs unchanged), integration v21 published from `7d5756b`. Next: instance update, key on the instance, Subsidiaries page check.
 - 2026-12-03: v21 verified on the instance (maintainer screenshot): the DealHub Entity column is a dropdown of DHUS, DHUK and ENT-1 with the key set; the saved ENT-WNKGYB2 → US row still selected.
 - 2026-12-03: Invoice Posted gets its customer from "Account Sync" (arc 0008, NetSuite's way); Get Customer Id removed, Create Account Rillet no longer called. Not released yet.
+- 2026-12-07: Product mapping review (DealHub asked to replace the fixed "Rillet Product Id" with a catalog and a
+  mapping like the other integrations). NetSuite/Xero match the event's product `sku` to an ERP item field. Rillet
+  sandbox tests: product external references settable only by API (shown read-only in the UI, one per type, duplicates
+  allowed, exact case-sensitive lookup); a product-only custom field is UI-editable and API-readable but copied onto
+  every invoice line (hidden on the invoice). Maintainer proposed the custom field to DealHub; waiting. DealHub's public
+  API (X-API-Key) is for Subskribe platform customers only: demo/dev use only.

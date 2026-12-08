@@ -400,3 +400,10 @@ Send to DealHub's developers (maintainer: they will make reasonable changes). R1
 - 2026-12-01: Pushed (maintainer), `rillet` v15 published to DEV from `19686a3` (approved; surface: + createInvoicePayment
   input idempotencyKey). Live write tests on INV-TEST-1 passed: 2 payments created (one per test, the keyed repeat
   made none), both deleted (204); invoice back to 1203.25 due.
+- 2026-12-07: Sync payment failures on the instance: UK payments refused ("Payment bank account entity does not match
+  invoice entity": the one configured account, Test1, belongs to ENT-1); getPaymentsByInvoiceInternalId 400 = an invoice
+  DealHub doesn't know ("No synced Billy invoice found…": INV-TEST-1, or a payment before DealHub's callback linked it).
+- 2026-12-07: v27 (unknown invoice: warn with DealHub's reason, Return Unknown Invoice), v28 (DealHub bank account per
+  subsidiary on the Subsidiaries page; DHUK account `BANK-1X6X9NM` created by the maintainer; all UK payments synced),
+  v29 (flow "Rillet Payments Sync", on-demand catch-up, `rillet` v21 List Payments Updated Since), v30 ("DealHub Bank
+  Account Id" removed). Gap behind v29: webhook-only retries; PRD Story 12 and NetSuite poll. Phase 2 (schedule) open.
