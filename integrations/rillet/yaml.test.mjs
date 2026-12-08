@@ -109,7 +109,7 @@ test('branch names stay strings under YAML 1.1', () => {
   assert.ok(names.every((n) => ['Yes', 'Else', 'Payments', 'Account', 'Create', 'Update'].includes(n)), names.join());
   // The same trap for picklist values: an unquoted Off would reach Prismatic as false.
   const lever = parse(render(), { version: '1.1' }).requiredConfigVars.find((v) => v.key === 'Payment Sync');
-  assert.deepEqual([lever.defaultValue, lever.pickList], ['As DealHub', ['As DealHub', 'Inbound only (Rillet -> DealHub)', 'Outbound only (DealHub -> Rillet)', 'Off']]);
+  assert.deepEqual([lever.defaultValue, lever.pickList], ['None', ['None', 'Outbound (DealHub -> Rillet)', 'Inbound (Rillet -> DealHub)']]);
 });
 
 // NetSuite's way (design 2026-12-03): Invoice Posted asks Account Sync for its customer, after the checks and the
@@ -457,13 +457,16 @@ test('Rillet SKU Field replaces Rillet Product Id', () => {
 });
 
 // Org-only lever: hidden from customers, so it needs its default; the default gates nothing (DealHub routes).
-test('Payment Sync: org-only picklist, default As DealHub, on the Configuration page', () => {
+test('Payment Sync: org-only picklist None / Outbound / Inbound, default None, on the Configuration page', () => {
   const cv = doc.requiredConfigVars.find((v) => v.key === 'Payment Sync');
   assert.deepEqual(
     [cv.dataType, cv.defaultValue, cv.pickList, cv.orgOnly, cv.meta],
-    ['picklist', 'As DealHub', ['As DealHub', 'Inbound only (Rillet -> DealHub)', 'Outbound only (DealHub -> Rillet)', 'Off'], true, { visibleToCustomerDeployer: false, visibleToOrgDeployer: true }],
+    ['picklist', 'None', ['None', 'Outbound (DealHub -> Rillet)', 'Inbound (Rillet -> DealHub)'], true, { visibleToCustomerDeployer: false, visibleToOrgDeployer: true }],
   );
-  assert.match(cv.description, /switch/i);
+  assert.equal(
+    cv.description,
+    'The one payment direction this instance runs. None (default): no payment syncs until someone sets it on purpose. A tenant runs one direction.',
+  );
 });
 
 // An input the connection config var doesn't list is missing from the wizard and the Test Runner credentials (observed 2026-11-26).

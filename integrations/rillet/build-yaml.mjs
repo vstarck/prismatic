@@ -377,15 +377,16 @@ const requiredConfigVars = [
     meta: { visibleToCustomerDeployer: false, visibleToOrgDeployer: true },
     orgOnly: true,
   },
-  // Instance lever (2026-11-27): switches a payment direction off for testing or support; the default gates nothing.
+  // The instance's one payment direction (design 2026-12-08): None until someone sets it on purpose. "As DealHub" comes
+  // back once DealHub lets Prismatic read the tenant's direction.
   {
     dataType: 'picklist',
-    defaultValue: 'As DealHub',
-    description: "Payment directions this instance runs. As DealHub: every payment DealHub's direction sends. The others switch a direction off here (logged), never on.",
+    defaultValue: 'None',
+    description: 'The one payment direction this instance runs. None (default): no payment syncs until someone sets it on purpose. A tenant runs one direction.',
     key: 'Payment Sync',
     meta: { visibleToCustomerDeployer: false, visibleToOrgDeployer: true },
     orgOnly: true,
-    pickList: ['As DealHub', 'Inbound only (Rillet -> DealHub)', 'Outbound only (DealHub -> Rillet)', 'Off'],
+    pickList: ['None', 'Outbound (DealHub -> Rillet)', 'Inbound (Rillet -> DealHub)'],
   },
   {
     dataType: 'connection',
