@@ -1,5 +1,10 @@
 {
-  "connection": { "key": "rilletApiKey", "values": { "environment": "sandbox" } },
+  "connection": {
+    "key": "rilletApiKey",
+    "values": {
+      "environment": "sandbox"
+    }
+  },
   "cases": [
     {
       "name": "lists legal entities",
@@ -10,7 +15,77 @@
           "method": "GET",
           "url": "https://sandbox.api.rillet.com/subsidiaries",
           "status": 200,
-          "body": { "subsidiaries": [{ "id": "0199e21a-14c2-7abc-9d3e-000000000001", "legal_name": "{{PII}} Ltd", "trade_name": null, "currency": "USD", "type": "LEGAL_ENTITY" }] }
+          "body": {
+            "subsidiaries": [
+              {
+                "id": "0199e21a-14c2-7abc-9d3e-000000000001",
+                "legal_name": "{{PII}} Ltd",
+                "trade_name": null,
+                "currency": "USD",
+                "type": "LEGAL_ENTITY"
+              }
+            ]
+          }
+        },
+        {
+          "method": "GET",
+          "url": "https://sandbox.api.rillet.com/bank-accounts",
+          "status": 200,
+          "body": {
+            "accounts": [
+              {
+                "id": "0199e21a-14c2-7abc-9d3e-000000000009",
+                "name": "{{PII}} Checking",
+                "currency": "USD",
+                "subsidiary_id": "0199e21a-14c2-7abc-9d3e-000000000001",
+                "account_code": "11111",
+                "status": "ACTIVE"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "with key options and extra columns",
+      "expect": "success",
+      "inputs": {
+        "keyOptions": "[{\"value\":\"ENT-1\",\"label\":\"US (ENT-1)\"}]",
+        "extraColumns": "[{\"title\":\"DealHub Bank Account\",\"description\":\"BANK-…\"}]"
+      },
+      "http": [
+        {
+          "method": "GET",
+          "url": "https://sandbox.api.rillet.com/subsidiaries",
+          "status": 200,
+          "body": {
+            "subsidiaries": [
+              {
+                "id": "0199e21a-14c2-7abc-9d3e-000000000001",
+                "legal_name": "{{PII}} Ltd",
+                "trade_name": null,
+                "currency": "USD",
+                "type": "LEGAL_ENTITY"
+              }
+            ]
+          }
+        },
+        {
+          "method": "GET",
+          "url": "https://sandbox.api.rillet.com/bank-accounts",
+          "status": 200,
+          "body": {
+            "accounts": [
+              {
+                "id": "0199e21a-14c2-7abc-9d3e-000000000009",
+                "name": "{{PII}} Checking",
+                "currency": "USD",
+                "subsidiary_id": "0199e21a-14c2-7abc-9d3e-000000000001",
+                "account_code": "11111",
+                "status": "ACTIVE"
+              }
+            ]
+          }
         }
       ]
     },
@@ -23,7 +98,26 @@
           "method": "GET",
           "url": "https://sandbox.api.rillet.com/subsidiaries",
           "status": 422,
-          "body": { "detail": "Unprocessable request for {{PII}}" }
+          "body": {
+            "detail": "Unprocessable request for {{PII}}"
+          }
+        },
+        {
+          "method": "GET",
+          "url": "https://sandbox.api.rillet.com/bank-accounts",
+          "status": 200,
+          "body": {
+            "accounts": [
+              {
+                "id": "0199e21a-14c2-7abc-9d3e-000000000009",
+                "name": "{{PII}} Checking",
+                "currency": "USD",
+                "subsidiary_id": "0199e21a-14c2-7abc-9d3e-000000000001",
+                "account_code": "11111",
+                "status": "ACTIVE"
+              }
+            ]
+          }
         }
       ]
     }
