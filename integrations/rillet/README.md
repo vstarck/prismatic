@@ -31,10 +31,9 @@ written: they set the step ids the code reads (`Get Account Input` → `getAccou
 |---|---|---|---|---|
 | Rillet Connection | connection, `rillet` → "Rillet API Key" (`rilletApiKey`) | customer | — | environment + API key; Webhook Token (optional, rillet v11): the token of this instance's Rillet webhook, needed by "Rillet Webhook" |
 | External Reference Type | string | org | `dealhub` | customers only; must exist in the customer's Rillet org |
-| DealHub API Key | string | org (hidden from the customer) | empty | **demo/dev only** (2026-12-03): the tenant's DealHub API key (`X-API-Key`), read by the Subsidiaries form to list `GET https://service-eu3-billy.dealhub.io/entities` (the DEV tenant's host, a constant in the form). Empty: entities are typed. A long-lived credential (never expires): set it on the instance, never in YAML. A string var is readable by org users who open the instance's configuration; empty it after the demo (TODO) |
-| Entity Subsidiary Mapping | jsonForm (page "Subsidiaries") | customer | — (no default, PRD) | rows DealHub entity → Rillet subsidiary (a dropdown of the connection's `LEGAL_ENTITY` subsidiaries); every invoice goes to its entity's subsidiary. Form: `steps/subsidiary-form.cjs`, a code data source (`runCodeJsonForm`, inputs Rillet Connection and DealHub API Key; since 2026-12-03, back from the rillet component's `subsidiaryMapping`: "Rillet should only know about Rillet"). DealHub entity: a dropdown `name (displayId)` saving the entity id when DealHub API Key is set, else typed (entity id `ENT-…` or display id `ENT-1`). Optional third column **DealHub Bank Account** (`BANK-…`, temporary, design 2026-12-07): Sync Payment's bank account for that subsidiary's invoices |
+| Entity Subsidiary Mapping | jsonForm (page "Subsidiaries") | customer | — (no default, PRD) | rows DealHub entity → Rillet subsidiary → DealHub Bank Account → Rillet Bank Account. Form: the rillet component's data source `subsidiaryMapping` (v23, design 2026-12-08): Rillet Subsidiary (a dropdown of `LEGAL_ENTITY` subsidiaries) and **Rillet Bank Account** (a dropdown of active bank accounts, `name · subsidiary · currency · code`, saved as the `account_code`: Payment Sync's cash account) from Rillet; **DealHub Entity typed** (entity id `ENT-…` or display id `ENT-1`; the demo dropdown and its DealHub API Key were removed 2026-12-08: no production API access); **DealHub Bank Account** (`BANK-…`, optional, passed as an Extra Column: inbound Sync Payment's bank account, temporary, TARGET Q22). Saved rows keep their keys |
 | Rillet SKU Field | string | customer | `DealHub SKU` | product mapping (design 2026-12-08, replaces "Rillet Product Id"): the name of the Rillet product custom field holding the DealHub SKU. Create it in Rillet, visible on Product; each product gets its SKU from the dropdown. New SKUs from invoices are added as values (then the invoice fails `PRODUCT_NOT_MAPPED` until mapped) |
-| Payment Sync | picklist (`As DealHub`, `Inbound only (Rillet -> DealHub)`, `Outbound only (DealHub -> Rillet)`, `Off`; arrows in the labels since v11) | org | `As DealHub` | instance lever (2026-11-27): switches a payment direction off here, never on. `As DealHub` (and empty) gates nothing: DealHub's direction routes. Off for Rillet → DealHub: Update Invoice Payments logs and stops at Return Switched Off. An unknown value fails the run |
+| Payment Sync | picklist (`None`, `Outbound (DealHub -> Rillet)`, `Inbound (Rillet -> DealHub)`) | org | `None` | the instance's **one payment direction** (design 2026-12-08; a tenant runs one direction, DealHub). None: no payment syncs until someone sets it **on purpose**. Inbound: Rillet Webhook → Update Invoice Payments and Rillet Payments Sync run; Payment Sync refuses (`PAYMENT_SYNC_OFF`). Outbound: Payment Sync runs; the inbound flows log and stop. An unknown value (e.g. `As DealHub` from v32 or earlier) fails, naming the three. "As DealHub" returns once DealHub exposes the tenant's direction |
 | Dealhub Billy Connection | connection, `dealhub-billy` | hidden, scoped, on no page | — | select the existing scoped var, as in Xero |
 
 ## Flow "Create Account Rillet"
@@ -141,7 +140,7 @@ No router input yet (R8).
 | # | Step name | Component → action | Inputs |
 |---|---|---|---|
 | 1 | Update Invoice Payments Trigger | webhook-triggers → Universal Webhook | defaults |
-| 2 | Get Input | code | `steps/get-payments-input.cjs` (`{ invoiceId }` only, else throws; then the Payment Sync lever: `shouldContinue`, `reason` `inbound_switched_off` when off, an unknown value throws) |
+| 2 | Get Input | code | `steps/get-payments-input.cjs` (`{ invoiceId }` only, else throws; then the instance direction "Payment Sync": `shouldContinue` only on Inbound, else `reason` `inbound_switched_off`, an unknown value throws) |
 | 3 | Inbound On | branch → If Condition is Met | branch "Yes": `isTrue(ref getInput.results.shouldContinue)`; else branch "Else" |
 | 3.Else.1 | Return Switched Off | stop-execution → Stop Execution | `statusCode` `200` · `jsonBody` = ref `getInput.results` (`{ invoiceId, shouldContinue: false, reason: "inbound_switched_off" }`) |
 | 4 | Get Invoice | rillet → Get Invoice | `connection` = cv Rillet Connection · `invoiceId` = ref `getInput.results.invoiceId` |
@@ -231,17 +230,29 @@ Update Invoice Payments run, which skips invoices that aren't ours or that DealH
 | 5.1 | Sync Invoice | cross-flow → Invoke Flow | `flowName` `Update Invoice Payments` · `data` = ref `loopOverInvoices.currentItem` |
 | 6 | Return Dispatched | stop-execution → Stop Execution | `statusCode` `200` · `jsonBody` = ref `getInvoices.results` |
 
-## Flow "Payment Sync" (placeholder, Phase 2)
+## Flow "Payment Sync" (DealHub → Rillet, Phase 2)
 
-DealHub's outbound payment event (router flow name `Payment Sync`, as Xero and NetSuite), answered with a FAILURE until
-Phase 2 is built (design `docs/superpowers/specs/2026-12-08-rillet-payment-sync-placeholder-design.md`). Async, last flow.
-Without it the router would send the event to the instance's first flow (Account Sync). Calls nothing.
+DealHub's outbound payment event (router flow name `Payment Sync`; real shape in `docs/apps/dealhub-billy.md`), design
+`docs/superpowers/specs/2026-12-08-rillet-outbound-payments-design.md`. Async, no queue (the Idempotency Key covers two
+deliveries), last flow (v32's placeholder name: same URL). Every check runs before any Rillet write; a refusal answers
+**200** `{ error }` (PRD Story 11 codes).
 
 | # | Step | Component → action | Inputs |
 |---|---|---|---|
-| 1 | Payment Sync Trigger | webhook-triggers → Webhook | — (the body stays on the run: read it with `prism executions step-result get … -s "Payment Sync Trigger"`) |
-| 2 | Not Built | code | `steps/payment-sync-placeholder.cjs`: logs the body's keys (never values), returns `{ response: { error: "PAYMENT_SYNC_NOT_BUILT: …" } }` |
-| 3 | Return Not Built | stop-execution → Stop Execution | `statusCode` `200` · `jsonBody` = ref `notBuilt.results.response` (the router reads `error` as FAILURE) |
+| 1 | Payment Sync Trigger | webhook-triggers → Webhook | — |
+| 2 | Get Payment Input | code | `steps/payment-sync-input.cjs`: "Payment Sync" must be Outbound (`PAYMENT_SYNC_OFF`); `applicationType` PAYMENT and `payment.state` SUCCEED (`VALIDATION_ERROR`); `invoiceSyncData.erpInternalId` (else `INVOICE_NOT_FOUND_IN_ERP`: sync the invoice first); the **applied** `amount` (rounded to the currency), `currencyCode`, `appliedOn` → date, the entity; Idempotency Key `dealhub:payment:<settlementApplication.id>` |
+| 3 | Input Valid | branch → If Condition is Met | "Yes": `isTrue(ref getPaymentInput.results.valid)`; else → 3.Else.1 |
+| 3.Else.1 | Return Input Error | stop-execution → Stop Execution | `200` · ref `getPaymentInput.results.response` |
+| 4 | Get Invoice | rillet → Get Invoice | `invoiceId` = ref `getPaymentInput.results.invoiceId` |
+| 5 | List Banks | rillet → List Bank Accounts | — (named without "account": the router reads the last-ended step's name) |
+| 6 | List Invoice Payments | rillet → List Invoice Payments | `invoiceId` as step 4 |
+| 7 | Check Payment | code | `steps/check-payment.cjs`: our invoice (`CUSTOMER_CUSTOM` = the DealHub number, else `INVOICE_NOT_FOUND_IN_ERP`), same currency (`CURRENCY_MISMATCH`), amount ≤ Rillet `amount_due` (else an existing Rillet payment with the same amount and date = **already recorded**, or `AMOUNT_MISMATCH`), the cash account: the Subsidiaries row of the entity (or, for rows typed by display id, the row of the invoice's subsidiary) whose Rillet Bank Account is an active account of that subsidiary (`CASH_ACCOUNT_NOT_MAPPED`) |
+| 8 | Payment OK | branch → If Condition is Met | "Yes": `isTrue(ref checkPayment.results.ok)`; else → 8.Else.1 |
+| 8.Else.1 | Return Payment Error | stop-execution → Stop Execution | `200` · ref `checkPayment.results.response` |
+| 9 | Already Recorded | branch → If Condition is Met | "Yes": `isTrue(ref checkPayment.results.alreadyRecorded)` (nothing); else → 9.Else.1 |
+| 9.Else.1 | Create Invoice Payment | rillet → Create Invoice Payment | `invoiceId`, `amount`, `currency`, `date`, `accountCode`, `idempotencyKey` = refs `checkPayment.results.create.*` |
+| 10 | Build Payment Response | code | `steps/payment-sync-response.cjs`: `{ id, tranId }` = the Rillet payment id, message `Success. Rillet recorded the payment on <invoice>. Rillet invoice status: PAID|PARTIALLY_PAID.` (or `… already had this payment …`); no payment id → `PAYMENT_CREATE_FAILED` |
+| 11 | Return Payment Response | stop-execution → Stop Execution | `200` · ref `buildPaymentResponse.results.response` |
 
 ## Mocked runs (designer test config)
 
@@ -290,7 +301,8 @@ five since v1, so an update needs no reconfiguration; adding or renaming a confi
 - **Only the Rillet instance live on the test customer.** The router sends each event to every live instance of the customer
   whose `externalId` = `CustomerExternalId`, and each instance's callback overwrites DealHub's sync status.
 - The scoped **"Dealhub Billy Connection"** set for that customer (or every callback fails: account callbacks are logged at error level, Dealhub Callback runs fail).
-- The **Rillet connection** (environment + key), **Entity Subsidiary Mapping** (every DealHub entity that invoices) and **Rillet SKU Field** filled in (the field created in Rillet, visible on Product, and every invoiced DealHub SKU chosen on one active product); each Subsidiaries row's **DealHub
+- **"Payment Sync" set on purpose** (the instance's one direction: Inbound or Outbound; None syncs no payment).
+- The **Rillet connection** (environment + key), **Entity Subsidiary Mapping** (every DealHub entity that invoices; its **Rillet Bank Account** for an Outbound tenant) and **Rillet SKU Field** filled in (the field created in Rillet, visible on Product, and every invoiced DealHub SKU chosen on one active product); each Subsidiaries row's **DealHub
   Bank Account** too while DealHub requires a bank account on payments (TARGET Q22).
 - The **`dealhub`** external reference type created in their Rillet org (Settings; slug `dealhub`). `CUSTOMER_CUSTOM` needs nothing.
 - Success = the invoice in Rillet, and DealHub shows SUCCESS with ERP ids on the invoice and on the account.

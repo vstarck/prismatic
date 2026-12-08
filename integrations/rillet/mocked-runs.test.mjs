@@ -14,7 +14,7 @@ const parseCallback = loadStep('parse-callback.cjs');
 const invoicePayload = async (b) => run(getInvoicePayload, { invoicePostedTrigger: { results: { body: { data: b } } } });
 const validate = async (b) => run(checkLines, { getInvoicePayload: { results: await invoicePayload(b) } });
 
-test('runs lists runs 1 to 10, each with its flow and what to check', () => {
+test('runs lists runs 1 to 13, each with its flow and what to check', () => {
   assert.deepEqual(runs().map((r) => [r.run, r.flow]), [
     [1, 'Account Sync'],
     [2, 'Account Sync'],
@@ -26,6 +26,9 @@ test('runs lists runs 1 to 10, each with its flow and what to check', () => {
     [8, 'Update Invoice Payments'],
     [9, 'Account Sync'],
     [10, 'Invoice Posted'],
+    [11, 'Payment Sync'],
+    [12, 'Payment Sync'],
+    [13, 'Payment Sync'],
   ]);
   for (const r of runs()) assert.ok(r.title && r.check, `run ${r.run}`);
 });
@@ -46,6 +49,22 @@ test('mocked invoices come from DEV entity ENT-WNKGYB2 (ENT-1)', async () => {
     const entity = (await body(run, { tag: '7' })).dataPayload.entity;
     assert.deepEqual([entity.entityId, entity.displayId], ['ENT-WNKGYB2', 'ENT-1'], `run ${run}`);
   }
+});
+
+// DealHub → Rillet payments (design 2026-12-08): the real event's shape on a synced Rillet invoice.
+test('run 11 is a payment on a given Rillet invoice; 12 is it in EUR, 13 over the amount due', async () => {
+  const options = { tag: '7', rilletId: ' RIN-REAL ', invoice: 'INV-000012', amount: '25.5' };
+  const b = await body(11, options);
+  assert.equal(b.entity, 'PAYMENT');
+  assert.equal(b.dataPayload.invoiceSyncData.erpInternalId, 'RIN-REAL');
+  assert.equal(b.dataPayload.settlementApplication.invoiceNumber, 'INV-000012');
+  assert.equal(b.dataPayload.settlementApplication.entityId, 'ENT-WNKGYB2');
+  assert.equal(b.dataPayload.settlementApplication.id, 'APP-7');
+  assert.deepEqual([b.dataPayload.payment.amount, b.dataPayload.settlementApplication.amount], [25.5, 25.5]);
+  assert.equal((await body(12, options)).dataPayload.payment.currencyCode, 'EUR');
+  assert.equal((await body(13, options)).dataPayload.settlementApplication.amount, 999999);
+  await assert.rejects(body(11, { tag: '7' }), /--rillet-id/);
+  await assert.rejects(body(11, { tag: '7', rilletId: 'R', invoice: 'INV-1', amount: 'x' }), /--amount/);
 });
 
 test('run 4 re-sends run 3', async () => {
@@ -100,8 +119,8 @@ test('run 5 is the router callback for run 3\'s invoice', async () => {
   assert.equal((await body(5, { tag: '7' })).payload.internalId, '<Rillet invoice id>');
 });
 
-test('body needs a run from 1 to 10 and a plain tag', async () => {
-  await assert.rejects(body(11, { tag: '7' }), /run/);
+test('body needs a run from 1 to 13 and a plain tag', async () => {
+  await assert.rejects(body(14, { tag: '7' }), /run/);
   await assert.rejects(body(3, {}), /tag/);
   await assert.rejects(body(3, { tag: '../x' }), /tag/);
 });
@@ -116,7 +135,7 @@ test('the command prints the body on stdout and the checks on stderr', () => {
 test('the command lists the runs, and exits 2 on bad usage', () => {
   assert.match(execFileSync(process.execPath, [CLI, '--list'], { encoding: 'utf8' }), /^6\s+Invoice Posted/m);
   assert.equal(spawnSync(process.execPath, [CLI, '3'], { encoding: 'utf8' }).status, 2);
-  assert.equal(spawnSync(process.execPath, [CLI, '11', '--tag', '1'], { encoding: 'utf8' }).status, 2);
+  assert.equal(spawnSync(process.execPath, [CLI, '14', '--tag', '1'], { encoding: 'utf8' }).status, 2);
   assert.equal(spawnSync(process.execPath, [CLI, '--help'], { encoding: 'utf8' }).status, 0);
 });
 

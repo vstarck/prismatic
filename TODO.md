@@ -30,7 +30,7 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 - [ ] Payments: sign of VOID_PAYMENT / UNAPPLY_CREDIT amounts, or an invoice balance (outbox Q3); the rest of the wished API (typed errors, idempotent `syncPayment`) dropped as nice-to-have · 0007 · @DealHub
 
 ## Not yet verified (Rillet MVP)
-- [ ] After the demo: empty "DealHub API Key" on the DEV instance, and ask DealHub to revoke or rotate the key (never expires, full tenant access?), or for a read-only one. Until then org users who open the instance wizard can read it · 0005 · @maintainer
+- [ ] Ask DealHub to revoke or rotate the DEV DealHub API key (never expires, full tenant access). The "DealHub API Key" config var is gone from v33 (no longer stored on the instance); our `.env` copy (`DEALHUB_API_TOKEN`) serves local probes only · 0005 · @maintainer
 - [ ] v20 leftovers: designer run 5 (does the Dealhub Callback run show as failed? its step showed `{ error }`); the account-failure test now goes through Account Sync (v23): External Reference Type set to an unknown slug on the instance, an invoice for a new DealHub account → account FAILURE `VALIDATION_ERROR`, invoice FAILURE `CUSTOMER_NOT_FOUND_IN_ERP: invoice <n>: the account did not sync…`; restore, resync (needs approval) · 0005 · @maintainer
 - [ ] A bad invoice line through the real router: DealHub shows FAILURE (designer run 6 ends at "Return Line Error"; the router reads the last-ended step) · 0005
 - [ ] A failure end to end (e.g. wrong Product Id): what DealHub shows · 0005
@@ -40,6 +40,7 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 - [ ] Same idempotency key after a rejected proposal; two copies of one event at once with approvals off · 0005
 
 ## Later
+- [ ] DealHub entity dropdown on the Subsidiaries page: back once DealHub offers proper API access to its entities (e.g. a `dealhub-billy` data source; the Billy connection is production-safe, the public X-API-Key API isn't). v34 types entities (maintainer, 2026-12-08: "I don't like losing the dropdown"). Note: a hidden `runCodeString` var can't feed the component form (Prismatic parses its JSON result: `[object Object],…`, spike 2026-12-08) · 0005 · @DealHub
 - [ ] rillet v23 deferred minors (final review 2026-12-08): keep the key description on the dropdown key column; an emptied Key Description shouldn't fall back to DealHub text for other key titles; dedupe bank accounts by `account_code`; live test: assert no INACTIVE account. Integration plan must pass Extra Columns `[{ title: "DealHub Bank Account", … }]` so saved rows keep that column · 0007 · @us
 - [ ] "Payment Sync" option `As DealHub` (follow the tenant's payment direction): bring it back once DealHub lets Prismatic read the direction (outbox Q9); until then the instance setting is None / Outbound / Inbound, set by hand · 0007 · @DealHub
 - [ ] Ideas from DealHub's Campfire integration (review 2026-12-08), for the next Invoice Posted / Account Sync work: fail when a non-DealHub invoice already has the number in Rillet; search again after a create that failed (timeout but created) for invoices and customers; write our reference back on a customer found by ERP id without it; 400 messages naming the rejected fields (never values); separate 401 ("wrong key") from 403 ("role lacks access"); account/invoice/line custom-field mapping if a client asks · 0005/0008 · @us
@@ -55,7 +56,6 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 - [ ] Use `accountSyncData.erpInternalId` to skip Find Customer · 0005
 - [ ] Delete the old "DEV Rillet" integration (`SW5…YTNhMjc5`) in DEV · 0005 · @maintainer
 - [ ] Report Error steps (rillet-dev) still use step-id constants · 0005
-- [ ] DealHub entities in the wizard belong in a `dealhub-billy` data source (maintainer, 2026-12-03: "Rillet should only know about Rillet"); the integration's demo form (DealHub API Key, design 2026-12-03) is the stopgap · 0005 · @maintainer
 - [ ] `rillet` Find Customer / Create Customer return the whole Rillet customer, but the flows read only `id` (personal data only where used, 2026-12-02): return less, or a slimmer action · 0005 · @us
 
 ## Done

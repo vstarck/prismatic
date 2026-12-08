@@ -3042,7 +3042,7 @@ flows:
             type: value
             value: "200"
         name: Return Dispatched
-  - description: "DealHub → Rillet payments (Phase 2), not built yet: answers the router with a FAILURE and calls nothing."
+  - description: "DealHub → Rillet: records a DealHub payment on its Rillet invoice (Payment Sync = Outbound)."
     endpointSecurityType: customer_optional
     isAgentFlow: false
     isSynchronous: false
@@ -3075,22 +3075,361 @@ flows:
           code:
             type: value
             value: |
-              // DealHub's outbound "Payment Sync" event (Phase 2) until the flow is built: answers the router with a FAILURE and
-              // calls nothing. The trigger body stays on the run; the log shows only its shape (keys), never values.
-              const NOT_BUILT =
-                "PAYMENT_SYNC_NOT_BUILT: DealHub → Rillet payments are not supported yet; nothing was recorded in Rillet.";
+              // DealHub's "Payment Sync" event (real shape: docs/apps/dealhub-billy.md): one payment application on one invoice. Runs
+              // only when this instance's direction is Outbound (design 2026-12-08). A refusal is { valid: false, response: { error } }
+              // for "Return Input Error" (the router reads `error`); the amount is the one applied to this invoice.
+              const DIRECTIONS = { none: "None", outbound: "Outbound (DealHub -> Rillet)", inbound: "Inbound (Rillet -> DealHub)" };
+              const DAY = 86400;
 
               module.exports = async ({ logger, configVars }, stepResults) => {
                 const data = stepResults.paymentSyncTrigger.results.body.data;
-                logger.warn(`Payment Sync not built yet. Event keys: ${keysOf(data)}; dataPayload keys: ${keysOf(data?.dataPayload)}.`);
-                return { data: { response: { error: NOT_BUILT } } };
+                const dataPayload = (data && data.dataPayload) || {};
+                const payment = dataPayload.payment || {};
+                const application = dataPayload.settlementApplication || {};
+                const paymentNumber = String(payment.paymentId || data?.entityId || payment.id || "unknown");
+                const invoiceNumber = String(application.invoiceNumber || dataPayload.invoiceSyncData?.erpExternalId || "unknown");
+
+                const stop = (error) => ({ data: { valid: false, response: { error } } });
+                const direction = configVars["Payment Sync"] || DIRECTIONS.none;
+                if (direction !== DIRECTIONS.outbound) {
+                  const known = Object.values(DIRECTIONS).includes(direction);
+                  return stop(
+                    known
+                      ? `PAYMENT_SYNC_OFF: DealHub → Rillet payments are off in this instance (Payment Sync = ${direction}).`
+                      : `PAYMENT_SYNC_OFF: Payment Sync has an unknown value (${direction}): expected ${Object.values(DIRECTIONS).join(", ").replace(/, ([^,]*)$/, " or $1")}.`,
+                  );
+                }
+                if (application.applicationType !== "PAYMENT") {
+                  return stop(`VALIDATION_ERROR: payment ${paymentNumber}: application type ${application.applicationType} is not supported.`);
+                }
+                if (payment.state !== "SUCCEED") {
+                  return stop(`VALIDATION_ERROR: payment ${paymentNumber} is ${payment.state}, not SUCCEED.`);
+                }
+                const invoiceId = String(dataPayload.invoiceSyncData?.erpInternalId ?? "").trim();
+                if (!invoiceId) {
+                  return stop(
+                    `INVOICE_NOT_FOUND_IN_ERP: invoice ${invoiceNumber} is not in Rillet yet: sync the invoice, then resync the payment.`,
+                  );
+                }
+
+                const currency = typeof payment.currencyCode === "string" ? payment.currencyCode.trim().toUpperCase() : "";
+                const fields = {
+                  amount: Number.isFinite(application.amount) && application.amount > 0,
+                  currency: /^[A-Z]{3}$/.test(currency),
+                  date: Number.isFinite(application.appliedOn),
+                  entity: typeof application.entityId === "string" && application.entityId.trim() !== "",
+                  "application id": typeof application.id === "string" && application.id.trim() !== "",
+                };
+                const invalid = Object.keys(fields).find((field) => !fields[field]);
+                if (invalid) return stop(`VALIDATION_ERROR: payment ${paymentNumber} has no valid ${invalid}.`);
+
+                logger.info(`Payment Sync: payment ${paymentNumber} on invoice ${invoiceNumber} (${invoiceId}).`);
+                return {
+                  data: {
+                    valid: true,
+                    invoiceId,
+                    invoiceNumber,
+                    amount: money(application.amount, currency),
+                    currency,
+                    date: toDate(application.appliedOn),
+                    entityId: application.entityId.trim(),
+                    paymentNumber,
+                    idempotencyKey: `dealhub:payment:${application.id.trim()}`,
+                  },
+                };
               };
 
-              function keysOf(value) {
-                if (!value || typeof value !== "object" || Array.isArray(value)) return "(none)";
-                return Object.keys(value).sort().join(", ");
+              // "1234.50", rounded to the currency's decimals (2 for USD, 0 for JPY). Copy of build-line.cjs's, as a string.
+              function money(value, currency) {
+                const decimals = new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits;
+                return (Math.round(Number(value) * 10 ** decimals) / 10 ** decimals).toFixed(decimals);
               }
-        name: Not Built
+
+              // Unix seconds at a local midnight → "YYYY-MM-DD": the nearest UTC midnight's date (as invoice dates).
+              function toDate(seconds) {
+                return new Date(Math.round(seconds / DAY) * DAY * 1000).toISOString().slice(0, 10);
+              }
+        name: Get Payment Input
+      - action:
+          component: *a2
+          key: branchOnExpression
+        branches:
+          - name: "Yes"
+            steps: []
+          - name: Else
+            steps:
+              - action:
+                  component: *a3
+                  key: stopExecution
+                description: ""
+                inputs:
+                  contentType:
+                    type: value
+                    value: application/json
+                  headers:
+                    type: complex
+                    value: []
+                  jsonBody:
+                    type: reference
+                    value: getPaymentInput.results.response
+                  statusCode:
+                    type: value
+                    value: "200"
+                name: Return Input Error
+        description: ""
+        inputs:
+          conditions:
+            type: complex
+            value:
+              - name: "Yes"
+                type: complex
+                value:
+                  - and
+                  - - isTrue
+                    - name: ""
+                      type: reference
+                      value: getPaymentInput.results.valid
+        name: Input Valid
+      - action:
+          component: *a4
+          key: getInvoice
+        description: ""
+        inputs:
+          connection:
+            type: configVar
+            value: Rillet Connection
+          invoiceId:
+            type: reference
+            value: getPaymentInput.results.invoiceId
+        name: Get Invoice
+      - action:
+          component: *a4
+          key: listBankAccounts
+        description: ""
+        inputs:
+          connection:
+            type: configVar
+            value: Rillet Connection
+        name: List Banks
+      - action:
+          component: *a4
+          key: listInvoicePayments
+        description: ""
+        inputs:
+          connection:
+            type: configVar
+            value: Rillet Connection
+          invoiceId:
+            type: reference
+            value: getPaymentInput.results.invoiceId
+        name: List Invoice Payments
+      - action:
+          component: *a1
+          key: runCode
+        description: ""
+        inputs:
+          code:
+            type: value
+            value: |
+              // Every check before Rillet is written (PRD Story 11 codes): our invoice, its currency, the amount due (Rillet allows no
+              // overpayment), and the subsidiary's cash account. A payment that no longer fits but is already on the invoice (same
+              // amount and date: a re-sent event) is answered as recorded. First failure wins: { ok: false, response: { error } }.
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                const input = stepResults.getPaymentInput.results;
+                const { found, invoice } = stepResults.getInvoice.results;
+                const accounts = stepResults.listBanks.results.accounts || [];
+                const payments = stepResults.listInvoicePayments.results.payments || [];
+                const { invoiceNumber, paymentNumber } = input;
+
+                const stop = (error) => ({ data: { ok: false, response: { error } } });
+                const ours = (invoice?.external_references || []).some(
+                  (r) => r?.type?.toUpperCase() === "CUSTOMER_CUSTOM" && r.id === invoiceNumber,
+                );
+                if (!found || !invoice || !ours) {
+                  return stop(`INVOICE_NOT_FOUND_IN_ERP: Rillet invoice ${input.invoiceId} is not invoice ${invoiceNumber} of this integration.`);
+                }
+
+                const due = invoice.amount_due || {};
+                if (due.currency !== input.currency) {
+                  return stop(`CURRENCY_MISMATCH: payment ${paymentNumber} is in ${input.currency}, Rillet invoice ${invoiceNumber} in ${due.currency}.`);
+                }
+                const decimals = input.amount.split(".")[1]?.length ?? 0;
+                const minor = (value) => Math.round(Number(value) * 10 ** decimals);
+                if (minor(input.amount) > minor(due.amount)) {
+                  const existing = payments.find((p) => minor(p?.amount?.amount) === minor(input.amount) && p.date === input.date);
+                  if (existing) {
+                    logger.info(`Payment Sync: payment ${paymentNumber} is already on Rillet invoice ${invoiceNumber} (${existing.id}).`);
+                    return { data: { ok: true, alreadyRecorded: true, payment: existing, invoiceNumber } };
+                  }
+                  const dueText = `${(minor(due.amount) / 10 ** decimals).toFixed(decimals)} ${due.currency}`;
+                  return stop(
+                    `AMOUNT_MISMATCH: payment ${paymentNumber} (${input.amount} ${input.currency}) is more than Rillet's amount due on ${invoiceNumber} (${dueText}).`,
+                  );
+                }
+
+                const accountCode = cashAccount(configVars, input.entityId, invoice.subsidiary_id, accounts);
+                if (!accountCode) {
+                  return stop(
+                    `CASH_ACCOUNT_NOT_MAPPED: no active Rillet bank account of the invoice's subsidiary is set for entity ${input.entityId} (Subsidiaries page, column Rillet Bank Account).`,
+                  );
+                }
+
+                const status = minor(input.amount) === minor(due.amount) ? "PAID" : "PARTIALLY_PAID";
+                const { invoiceId, amount, currency, date, idempotencyKey } = input;
+                return {
+                  data: {
+                    ok: true,
+                    alreadyRecorded: false,
+                    create: { invoiceId, amount, currency, date, accountCode, idempotencyKey },
+                    invoiceNumber,
+                    status,
+                  },
+                };
+              };
+
+              // The row of the event's entity (by entity id), else the single row of the invoice's subsidiary (rows typed by display
+              // id, as Sync Payment); its bank account must be an ACTIVE account of that subsidiary.
+              function cashAccount(configVars, entityId, subsidiaryId, accounts) {
+                const all = rows(configVars["Entity Subsidiary Mapping"]);
+                let candidates = all.filter((row) => normalize(row?.["DealHub Entity"]) === normalize(entityId));
+                if (candidates.length === 0) {
+                  candidates = all.filter((row) => String(row?.["Rillet Subsidiary"] ?? "").trim() === subsidiaryId);
+                }
+                const codes = [...new Set(candidates.map((row) => String(row?.["Rillet Bank Account"] ?? "").trim()).filter(Boolean))];
+                if (codes.length !== 1) return null;
+                const account = accounts.find(
+                  (a) => a?.account_code === codes[0] && a.subsidiary_id === subsidiaryId && a.status === "ACTIVE",
+                );
+                return account ? codes[0] : null;
+              }
+
+              function rows(mapping) {
+                let value = mapping;
+                if (typeof value === "string") {
+                  try {
+                    value = JSON.parse(value);
+                  } catch {
+                    return [];
+                  }
+                }
+                return Array.isArray(value) ? value : [];
+              }
+
+              function normalize(value) {
+                return String(value ?? "").trim().toUpperCase();
+              }
+        name: Check Payment
+      - action:
+          component: *a2
+          key: branchOnExpression
+        branches:
+          - name: "Yes"
+            steps: []
+          - name: Else
+            steps:
+              - action:
+                  component: *a3
+                  key: stopExecution
+                description: ""
+                inputs:
+                  contentType:
+                    type: value
+                    value: application/json
+                  headers:
+                    type: complex
+                    value: []
+                  jsonBody:
+                    type: reference
+                    value: checkPayment.results.response
+                  statusCode:
+                    type: value
+                    value: "200"
+                name: Return Payment Error
+        description: ""
+        inputs:
+          conditions:
+            type: complex
+            value:
+              - name: "Yes"
+                type: complex
+                value:
+                  - and
+                  - - isTrue
+                    - name: ""
+                      type: reference
+                      value: checkPayment.results.ok
+        name: Payment OK
+      - action:
+          component: *a2
+          key: branchOnExpression
+        branches:
+          - name: "Yes"
+            steps: []
+          - name: Else
+            steps:
+              - action:
+                  component: *a4
+                  key: createInvoicePayment
+                description: ""
+                inputs:
+                  accountCode:
+                    type: reference
+                    value: checkPayment.results.create.accountCode
+                  amount:
+                    type: reference
+                    value: checkPayment.results.create.amount
+                  connection:
+                    type: configVar
+                    value: Rillet Connection
+                  currency:
+                    type: reference
+                    value: checkPayment.results.create.currency
+                  date:
+                    type: reference
+                    value: checkPayment.results.create.date
+                  idempotencyKey:
+                    type: reference
+                    value: checkPayment.results.create.idempotencyKey
+                  invoiceId:
+                    type: reference
+                    value: checkPayment.results.create.invoiceId
+                name: Create Invoice Payment
+        description: ""
+        inputs:
+          conditions:
+            type: complex
+            value:
+              - name: "Yes"
+                type: complex
+                value:
+                  - and
+                  - - isTrue
+                    - name: ""
+                      type: reference
+                      value: checkPayment.results.alreadyRecorded
+        name: Already Recorded
+      - action:
+          component: *a1
+          key: runCode
+        description: ""
+        inputs:
+          code:
+            type: value
+            value: |
+              // The router's answer: { id, tranId } = the Rillet payment id (DealHub stores it on its payment), and PRD Story 11's
+              // message. A created payment without an id fails the run (the router reports FAILURE).
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                const checked = stepResults.checkPayment.results;
+                const payment = checked.alreadyRecorded ? checked.payment : stepResults.createInvoicePayment?.results?.payment;
+                const id = payment?.id;
+                if (!id) throw new Error(`PAYMENT_CREATE_FAILED: Rillet returned no payment for invoice ${checked.invoiceNumber}.`);
+
+                const message = checked.alreadyRecorded
+                  ? `Success. Rillet already had this payment on ${checked.invoiceNumber}.`
+                  : `Success. Rillet recorded the payment on ${checked.invoiceNumber}. Rillet invoice status: ${checked.status}.`;
+                return { data: { response: { id, tranId: id, message } } };
+              };
+        name: Build Payment Response
       - action:
           component: *a3
           key: stopExecution
@@ -3104,11 +3443,11 @@ flows:
             value: []
           jsonBody:
             type: reference
-            value: notBuilt.results.response
+            value: buildPaymentResponse.results.response
           statusCode:
             type: value
             value: "200"
-        name: Return Not Built
+        name: Return Payment Response
 labels:
   - revhub
 name: Rillet

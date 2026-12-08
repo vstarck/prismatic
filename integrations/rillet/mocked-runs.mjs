@@ -38,13 +38,17 @@ const RUNS = [
     check: 'Decide Account Sync: update, changed [name]; Update Customer Fields updated: true; "Success. Rillet updated these fields: name."; Rillet Account Sync logs the echo' },
   { run: 10, flow: 'Invoice Posted', title: "new SKU (run 3's account, a product SKU no Rillet product carries)",
     check: '400 { error: "PRODUCT_NOT_MAPPED: invoice INV-TEST-<tag>-sku: SKU "TEST-SKU-<tag>" on line 1 (Enterprise Plan), line 2 (CHRG-UNKNOWN): added to Rillet\'s "DealHub SKU" field: …" }; the value is now in the field (delete it after the test); no invoice in Rillet' },
+  { run: 11, flow: 'Payment Sync', title: 'a DealHub payment on a synced Rillet invoice (--rillet-id, --invoice, --amount)',
+    check: '200 { id, tranId: <Rillet payment id>, message: "Success. Rillet recorded the payment on <invoice>. …" }; one UNCLEARED payment on the Rillet invoice; run it again: "already had this payment" or the same payment (Idempotency Key)' },
+  { run: 12, flow: 'Payment Sync', title: 'run 11 in EUR', check: '200 { error: "CURRENCY_MISMATCH: payment PAY-TEST-<tag> is in EUR, …" }; Create Invoice Payment never ran' },
+  { run: 13, flow: 'Payment Sync', title: 'run 11 for 999999', check: "200 { error: \"AMOUNT_MISMATCH: payment PAY-TEST-<tag> (999999.00 …) is more than Rillet's amount due …\" }; Create Invoice Payment never ran" },
 ];
 
 /** The runs, with their flow and what to check. */
 export const runs = () => RUNS.map((r) => ({ ...r }));
 
 /** The trigger body of run `run`. `tag` tells runs apart; `rilletId` is the Rillet invoice id for runs 5 and 7. */
-export const body = async (run, { tag, rilletId } = {}) => {
+export const body = async (run, { tag, rilletId, invoice, amount } = {}) => {
   if (!RUNS.some((r) => r.run === run)) throw new Error(`run must be 1 to ${RUNS.length}, got ${run}`);
   if (run === 7) {
     if (!String(rilletId ?? '').trim()) throw new Error('run 7 needs --rillet-id <Rillet invoice id>');
@@ -54,6 +58,7 @@ export const body = async (run, { tag, rilletId } = {}) => {
   if (!/^[A-Za-z0-9]+$/.test(String(tag ?? ''))) throw new Error('tag must be letters and digits, e.g. --tag 7');
   if (run === 6) return withoutFirstAmount(invoicePosted(tag, `${tag}-bad`));
   if (run === 5) return callback(tag, rilletId);
+  if (run >= 11 && run <= 13) return paymentSync(run, tag, { rilletId, invoice, amount });
   if (run === 3 || run === 4) return invoicePosted(tag, tag);
   if (run === 10) return withSku(invoicePosted(tag, `${tag}-sku`), `TEST-SKU-${tag}`);
   if (run === 9) return renamed(await body(1, { tag }));
@@ -86,6 +91,25 @@ function withSku(b, sku) {
   return b;
 }
 
+// The real Payment Sync event's shape (fixtures/payment-sync.json) on a synced Rillet invoice of DEV entity ENT-1.
+function paymentSync(run, tag, { rilletId, invoice, amount }) {
+  const id = String(rilletId ?? '').trim();
+  const number = String(invoice ?? '').trim();
+  if (!id || !number) throw new Error('runs 11-13 need --rillet-id <Rillet invoice id> and --invoice <invoice number>');
+  const value = Number(amount);
+  if (!(value > 0)) throw new Error('runs 11-13 need --amount <a positive number>');
+  const b = JSON.parse(readFileSync(new URL('./fixtures/payment-sync.json', import.meta.url), 'utf8'));
+  const { payment, settlementApplication: application, invoiceSyncData } = b.dataPayload;
+  b.entityId = payment.paymentId = application.paymentId = `PAY-TEST-${tag}`;
+  application.id = `APP-${tag}`;
+  application.entityId = 'ENT-WNKGYB2'; // DealHub DEV's ENT-1, mapped in the test config
+  application.invoiceNumber = invoiceSyncData.objectId = invoiceSyncData.erpExternalId = number;
+  invoiceSyncData.erpInternalId = id;
+  payment.amount = application.amount = run === 13 ? 999999 : value;
+  if (run === 12) payment.currencyCode = 'EUR';
+  return b;
+}
+
 function withoutFirstAmount(b) {
   delete b.dataPayload.invoice.invoiceItems[0].amount;
   return b;
@@ -103,7 +127,7 @@ function callback(tag, rilletId = '<Rillet invoice id>') {
   };
 }
 
-const USAGE = `usage: mocked-runs.mjs <run 1-10> [--tag <N>] [--rillet-id <id>]
+const USAGE = `usage: mocked-runs.mjs <run 1-13> [--tag <N>] [--rillet-id <id>] [--invoice <number>] [--amount <n>]
        mocked-runs.mjs --list
 Prints a mocked run's trigger body (JSON) on stdout, its flow and what to check on stderr.
 `;
@@ -118,7 +142,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   } else {
     const run = Number(args[0]);
     try {
-      const out = await body(run, { tag: flag('--tag'), rilletId: flag('--rillet-id') });
+      const out = await body(run, { tag: flag('--tag'), rilletId: flag('--rillet-id'), invoice: flag('--invoice'), amount: flag('--amount') });
       const r = RUNS.find((x) => x.run === run);
       process.stderr.write(`run ${run}: flow "${r.flow}" (${r.title})\ncheck: ${r.check.replaceAll('<tag>', flag('--tag') ?? '<tag>')}\n`);
       process.stdout.write(`${JSON.stringify(out, null, 2)}\n`);

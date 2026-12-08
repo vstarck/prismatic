@@ -57,7 +57,9 @@ const CODES = [
   ['Account Sync', 'Check Account Callback', 'check-account-callback.cjs'],
   ['Rillet Payments Sync', 'Get Input', 'payments-sync-input.cjs'],
   ['Rillet Payments Sync', 'Get Invoices', 'payments-sync-invoices.cjs'],
-  ['Payment Sync', 'Not Built', 'payment-sync-placeholder.cjs'],
+  ['Payment Sync', 'Get Payment Input', 'payment-sync-input.cjs'],
+  ['Payment Sync', 'Check Payment', 'check-payment.cjs'],
+  ['Payment Sync', 'Build Payment Response', 'payment-sync-response.cjs'],
 ];
 
 // Maintainer, 2026-11-23: a DealHub developer will maintain these blocks, so they ship as written, comments included
@@ -105,7 +107,7 @@ test('branch names stay strings under YAML 1.1', () => {
     ...(s.branches ?? []).map((b) => b.name),
     ...(s.inputs.conditions?.value ?? []).map((c) => c.name),
   ]));
-  assert.equal(names.length, 64);
+  assert.equal(names.length, 73);
   assert.ok(names.every((n) => ['Yes', 'Else', 'Payments', 'Account', 'Create', 'Update'].includes(n)), names.join());
   // The same trap for picklist values: an unquoted Off would reach Prismatic as false.
   const lever = parse(render(), { version: '1.1' }).requiredConfigVars.find((v) => v.key === 'Payment Sync');
@@ -289,10 +291,33 @@ test('flow order: the existing three first, then Rillet Webhook, Update Invoice 
 });
 
 // Phase 2 capture (design 2026-12-08): DealHub's flow name; answers FAILURE until built, calls nothing.
-test('Payment Sync is a placeholder: trigger, Not Built, Return Not Built', () => {
-  assert.deepEqual(flow('Payment Sync').map((s) => s.name), ['Payment Sync Trigger', 'Not Built', 'Return Not Built']);
-  assert.equal(find('Payment Sync', 'Payment Sync Trigger').action.key, 'webhook');
-  assert.deepEqual(stop('Payment Sync', 'Return Not Built'), ['200', 'notBuilt.results.response']);
+// DealHub → Rillet payments (design 2026-12-08): checks before any write; refusals answer 200 { error }; no queue.
+test('Payment Sync: input, Rillet reads, checks, then the payment unless already recorded', () => {
+  assert.deepEqual(flow('Payment Sync').map((s) => s.name), [
+    'Payment Sync Trigger', 'Get Payment Input', 'Input Valid', 'Get Invoice', 'List Banks', 'List Invoice Payments',
+    'Check Payment', 'Payment OK', 'Already Recorded', 'Build Payment Response', 'Return Payment Response',
+  ]);
+  assert.equal(doc.flows.find((f) => f.name === 'Payment Sync').queueConfig, undefined);
+  assert.deepEqual(branch('Payment Sync', 'Input Valid', 'Else'), ['Return Input Error']);
+  assert.deepEqual(stop('Payment Sync', 'Return Input Error'), ['200', 'getPaymentInput.results.response']);
+  assert.deepEqual(branch('Payment Sync', 'Payment OK', 'Else'), ['Return Payment Error']);
+  assert.deepEqual(stop('Payment Sync', 'Return Payment Error'), ['200', 'checkPayment.results.response']);
+  assert.deepEqual(branch('Payment Sync', 'Already Recorded', 'Yes'), []);
+  assert.deepEqual(branch('Payment Sync', 'Already Recorded', 'Else'), ['Create Invoice Payment']);
+  assert.deepEqual(stop('Payment Sync', 'Return Payment Response'), ['200', 'buildPaymentResponse.results.response']);
+  const connection = { type: 'configVar', value: 'Rillet Connection' };
+  const invoiceId = { type: 'reference', value: 'getPaymentInput.results.invoiceId' };
+  assert.deepEqual(find('Payment Sync', 'Get Invoice').inputs, { connection, invoiceId });
+  assert.deepEqual(find('Payment Sync', 'List Banks').inputs, { connection });
+  assert.deepEqual(find('Payment Sync', 'List Invoice Payments').inputs, { connection, invoiceId });
+  const create = find('Payment Sync', 'Create Invoice Payment');
+  assert.equal(create.action.key, 'createInvoicePayment');
+  assert.deepEqual(create.inputs, {
+    connection,
+    ...Object.fromEntries(['invoiceId', 'amount', 'currency', 'date', 'accountCode', 'idempotencyKey']
+      .map((k) => [k, { type: 'reference', value: `checkPayment.results.create.${k}` }])),
+  });
+  for (const s of allSteps(flow('Payment Sync'))) assert.doesNotMatch(s.name, /account/i, s.name);
 });
 
 test('Rillet Webhook trigger is rillet/rilletWebhook on the Rillet Connection', () => {
@@ -383,7 +408,7 @@ test('Update Invoice Payments: async; Is Ours Else = Return Skipped; loop body =
 
 test('every rillet step pins version 23', () => {
   const rillet = doc.flows.flatMap((f) => allSteps(f.steps)).filter((s) => s.action.component.key === 'rillet');
-  assert.equal(rillet.length, 16); // Invoice Posted 4, Create Account Rillet 2, Account Sync 5, trigger, Get Invoice, List Invoice Payments, Get Customer, List Payments
+  assert.equal(rillet.length, 20); // Invoice Posted 4, Create Account Rillet 2, Account Sync 5, trigger, Get Invoice, List Invoice Payments, Get Customer, List Payments, Payment Sync 4
   for (const s of rillet) assert.equal(s.action.component.version, 23, s.name);
 });
 

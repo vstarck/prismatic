@@ -4,7 +4,7 @@
 module.exports = async ({ logger, configVars }, stepResults) => {
   const input = stepResults.getPaymentInput.results;
   const { found, invoice } = stepResults.getInvoice.results;
-  const accounts = stepResults.listBankAccounts.results.accounts || [];
+  const accounts = stepResults.listBanks.results.accounts || [];
   const payments = stepResults.listInvoicePayments.results.payments || [];
   const { invoiceNumber, paymentNumber } = input;
 

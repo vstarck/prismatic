@@ -316,12 +316,28 @@ const paymentsSync = flow('Rillet Payments Sync', 'Rillet → DealHub catch-up: 
   respond('Return Dispatched', 'getInvoices.results'),
 ]);
 
-// Phase 2 capture (design 2026-12-08): DealHub's outbound payment event, answered with a FAILURE until it is built. Without
-// it the router would send the event to the first flow (Account Sync). Same name later, so the URL stays.
-const paymentSync = flow('Payment Sync', 'DealHub → Rillet payments (Phase 2), not built yet: answers the router with a FAILURE and calls nothing.', false, [
+// DealHub → Rillet payments (design 2026-12-08): one payment application on one synced invoice. Every check runs before
+// any write; a refusal answers 200 { error } (the router reads `error`). No queue: whether the router copes with a queued
+// flow is unverified; the Idempotency Key covers two deliveries of one payment. Same name as the v32 placeholder: same URL.
+const paymentSync = flow('Payment Sync', 'DealHub → Rillet: records a DealHub payment on its Rillet invoice (Payment Sync = Outbound).', false, [
   webhookTrigger('Payment Sync Trigger'),
-  code('Not Built', 'payment-sync-placeholder.cjs'),
-  respond('Return Not Built', 'notBuilt.results.response'),
+  code('Get Payment Input', 'payment-sync-input.cjs'),
+  ifTrue('Input Valid', 'getPaymentInput.results.valid', [], [respond('Return Input Error', 'getPaymentInput.results.response')]),
+  step(C.rillet, 'getInvoice', 'Get Invoice', { connection: cv('Rillet Connection'), invoiceId: ref('getPaymentInput.results.invoiceId') }),
+  // "List Banks", not "…Accounts": the router labels an event "account" when the last-ended step's name contains it.
+  step(C.rillet, 'listBankAccounts', 'List Banks', { connection: cv('Rillet Connection') }),
+  step(C.rillet, 'listInvoicePayments', 'List Invoice Payments', { connection: cv('Rillet Connection'), invoiceId: ref('getPaymentInput.results.invoiceId') }),
+  code('Check Payment', 'check-payment.cjs'),
+  ifTrue('Payment OK', 'checkPayment.results.ok', [], [respond('Return Payment Error', 'checkPayment.results.response')]),
+  ifTrue('Already Recorded', 'checkPayment.results.alreadyRecorded', [], [
+    step(C.rillet, 'createInvoicePayment', 'Create Invoice Payment', {
+      connection: cv('Rillet Connection'),
+      ...Object.fromEntries(['invoiceId', 'amount', 'currency', 'date', 'accountCode', 'idempotencyKey']
+        .map((k) => [k, ref(`checkPayment.results.create.${k}`)])),
+    }),
+  ]),
+  code('Build Payment Response', 'payment-sync-response.cjs'),
+  respond('Return Payment Response', 'buildPaymentResponse.results.response'),
 ]);
 
 // A wizard table (jsonForm) whose form a code step builds when the wizard shows the page (shape as Subskribe's "Subsidiary

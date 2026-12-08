@@ -107,7 +107,7 @@ const check = ({ invoice = INVOICE, found = true, accounts = ACCOUNTS, payments 
   run(checkPayment, {
     getPaymentInput: { results: valid },
     getInvoice: { results: { found, invoice: found ? invoice : null } },
-    listBankAccounts: { results: { accounts } },
+    listBanks: { results: { accounts } },
     listInvoicePayments: { results: { payments } },
   }, { ...CONFIG, 'Entity Subsidiary Mapping': rows });
 const stopped = (error) => ({ ok: false, response: { error } });
