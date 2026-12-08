@@ -106,6 +106,7 @@ FX (cross-currency) payments.
       keyed POST on 5xx, dropped connection and 409 (not on timeout). Published as `rillet` v15 to DEV (2026-12-01);
       live write test passed (same key twice → one payment)
 - [ ] Flow, steps, tests, YAML; mocked runs; end-to-end with DealHub
+- [ ] Capture a real "Payment Sync" event: placeholder flow built 2026-12-08 (design `2026-12-08-rillet-payment-sync-placeholder-design.md`); scope outbound only (DealHub: bidirectional not a concern). Next: release v32, instance "Payment Sync" setting → Outbound only, DealHub switches the tenant, one payment
 
 ## Findings (2026-11-19)
 Sources: PRD stories 11–14, the sandbox spike (`docs/apps/rillet.md`, Invoice payments), DealHub's Xero and NetSuite code
