@@ -6,7 +6,6 @@ One list across all arcs: what's open, who it waits on, and where the details li
 Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision or a UI action) · **@DealHub** (client).
 
 ## Now
-- [ ] Product mapping end to end: the next real invoice on the instance (v31 since 2026-12-08) lands its lines on the new Rillet products (Enterprise Package, Add On, Support, test), or shows PRODUCT_NOT_MAPPED with its new SKU added to "DealHub SKU" · 0005 · @maintainer
 - [ ] Find a real "Payment Sync" body: a non-invoice run in the deployed instance's first flow (unmatched events go there; that's Account Sync by API order since 2026-12-03, not Invoice Posted), or a DealHub sandbox payment (DealHub write: approval). Blocked in the UI (2026-11-27): the sandbox tenant has "Payments are managed in the ERP for this tenant" (payment button disabled) · 0007 · @maintainer
 - [ ] A Rillet customer edit still reaches Rillet Account Sync (unchanged since v22; instance now on v23) · 0008 · @maintainer
 - [ ] **Next: update the instance to v30** (Configuration page loses "DealHub Bank Account Id"; Subsidiaries rows already carry ENT-1 → `BANK-9FYFPGN`, DHUK → `BANK-1X6X9NM`); the next payment on either entity confirms it · 0007 · @maintainer
@@ -54,6 +53,7 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 - [ ] `rillet` Find Customer / Create Customer return the whole Rillet customer, but the flows read only `id` (personal data only where used, 2026-12-02): return less, or a slimmer action · 0005 · @us
 
 ## Done
+- [x] 2026-12-08: Product mapping verified end to end on the instance (v31): INV-000012 → Add On; DH-UK0000000004 → Add On + Enterprise Package (UK subsidiary) · 0005
 - [x] 2026-12-08: v31 published from `c5d5544` (product mapping by the "DealHub SKU" custom field; backup `af42801`; designer runs 6, 3, 10 passed) · 0005
 - [x] 2026-12-08: rillet v22 published to DEV (Find Products by Field Values, Add Field Values; from DealHub `8d09187`); live write test passed · 0005
 - [x] 2026-12-08: Product mapping: client accepted the "DealHub SKU" custom field; design approved, component part built (arc 0005) · 0005
