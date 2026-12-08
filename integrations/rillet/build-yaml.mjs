@@ -24,7 +24,7 @@ const C = {
   branch: { isPublic: true, key: 'branch', version: 7 },
   crossFlow: { isPublic: true, key: 'cross-flow', version: 4 },
   stop: { isPublic: true, key: 'stop-execution', version: 5 },
-  rillet: { isPublic: false, key: 'rillet', version: 22 },
+  rillet: { isPublic: false, key: 'rillet', version: 23 },
   billy: { isPublic: false, key: 'dealhub-billy', version: 5 },
   loop: { isPublic: true, key: 'loop', version: 6 },
 };
@@ -327,14 +327,21 @@ const paymentSync = flow('Payment Sync', 'DealHub → Rillet payments (Phase 2),
 // A wizard table (jsonForm) whose form a code step builds when the wizard shows the page (shape as Subskribe's "Subsidiary
 // Field Mapping"). Its inputs are org-only and hidden; `contextValue` from a config var as NetSuite's "Address Mapping".
 const HIDDEN = { orgOnly: true, visibleToCustomerDeployer: false, visibleToOrgDeployer: false };
-const jsonForm = (key, file, connectionVar, contextVar) => ({
-  dataSource: { component: C.code, key: 'runCodeJsonForm' },
+// The rillet component's Subsidiary Mapping form (v23, design 2026-12-08): Rillet subsidiary and bank account dropdowns;
+// the DealHub entity typed (its dropdown needs DealHub API access: TODO); the DealHub bank account as an extra column.
+const DEALHUB_BANK_COLUMN = {
+  title: 'DealHub Bank Account',
+  description: "BANK-…: the DealHub bank account for payments on this subsidiary's invoices. Empty: none is sent.",
+};
+const rilletForm = (key) => ({
+  dataSource: { component: C.rillet, key: 'subsidiaryMapping' },
   dataType: 'jsonForm',
   defaultValue: '',
   inputs: {
-    code: { meta: HIDDEN, ...value(readFileSync(new URL(`./steps/${file}`, import.meta.url), 'utf8')) },
-    connection: { meta: HIDDEN, ...cv(connectionVar) },
-    contextValue: { meta: HIDDEN, ...cv(contextVar) },
+    connection: { meta: HIDDEN, ...cv('Rillet Connection') },
+    contextValue: { meta: HIDDEN, ...value('') },
+    keyColumn: { meta: HIDDEN, ...value('DealHub Entity') },
+    extraColumns: { meta: HIDDEN, ...value(JSON.stringify([DEALHUB_BANK_COLUMN])) },
   },
   key,
   orgOnly: false,
@@ -368,15 +375,6 @@ const requiredConfigVars = [
     meta: { visibleToCustomerDeployer: false, visibleToOrgDeployer: true },
     orgOnly: true,
   },
-  // Demo/dev only (design 2026-12-03): lists the tenant's DealHub entities in the Subsidiaries form.
-  {
-    dataType: 'string',
-    defaultValue: '',
-    description: "Demo/dev only: the tenant's DealHub API key (X-API-Key). Set: the Subsidiaries page lists the DealHub entities. Empty: entities are typed.",
-    key: 'DealHub API Key',
-    meta: { visibleToCustomerDeployer: false, visibleToOrgDeployer: true },
-    orgOnly: true,
-  },
   // The instance's one payment direction (design 2026-12-08): None until someone sets it on purpose. "As DealHub" comes
   // back once DealHub lets Prismatic read the tenant's direction.
   {
@@ -395,7 +393,7 @@ const requiredConfigVars = [
     useScopedConfigVar: BILLY_SCOPED_VAR,
   },
   // PRD Story 1: DealHub entity → Rillet subsidiary, filled by the admin, no default (design 2026-12-02).
-  jsonForm('Entity Subsidiary Mapping', 'subsidiary-form.cjs', 'Rillet Connection', 'DealHub API Key'),
+  rilletForm('Entity Subsidiary Mapping'),
 ];
 
 export function integration() {
@@ -403,7 +401,7 @@ export function integration() {
     category: 'Accounting & Finance',
     configPages: [
       {
-        elements: ['Rillet Connection', 'Rillet SKU Field', 'External Reference Type', 'DealHub API Key', 'Payment Sync'].map((v) => ({ type: 'configVar', value: v })),
+        elements: ['Rillet Connection', 'Rillet SKU Field', 'External Reference Type', 'Payment Sync'].map((v) => ({ type: 'configVar', value: v })),
         name: 'Configuration',
         tagline: '',
         userLevelConfigured: false,

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { parse } from 'yaml';
 import { OUT_FILE, render, stripComments } from './build-yaml.mjs';
 
@@ -91,7 +91,7 @@ test('steps use the latest public component versions', () => {
     'webhook-triggers': 9,
     code: 11,
     'cross-flow': 4,
-    rillet: 22,
+    rillet: 23,
     branch: 7,
     'stop-execution': 5,
     'dealhub-billy': 5,
@@ -381,10 +381,10 @@ test('Update Invoice Payments: async; Is Ours Else = Return Skipped; loop body =
   }
 });
 
-test('every rillet step pins version 22', () => {
+test('every rillet step pins version 23', () => {
   const rillet = doc.flows.flatMap((f) => allSteps(f.steps)).filter((s) => s.action.component.key === 'rillet');
   assert.equal(rillet.length, 16); // Invoice Posted 4, Create Account Rillet 2, Account Sync 5, trigger, Get Invoice, List Invoice Payments, Get Customer, List Payments
-  for (const s of rillet) assert.equal(s.action.component.version, 22, s.name);
+  for (const s of rillet) assert.equal(s.action.component.version, 23, s.name);
 });
 
 // Phase 1 (design 2026-12-07): on demand. { since? } lists the payments updated since; { invoiceIds } skips the listing.
@@ -440,7 +440,6 @@ test('no DealHub Bank Account Id config var; the Configuration page', () => {
     'Rillet Connection',
     'Rillet SKU Field',
     'External Reference Type',
-    'DealHub API Key',
     'Payment Sync',
   ]);
 });
@@ -480,32 +479,37 @@ test('Rillet Connection lists every rilletApiKey input, Webhook Token included, 
   });
 });
 
-// PRD Story 1: "Mapping tables the admin fills. DealHub entity → Rillet subsidiary", no default. The form comes from the
-// rillet component's data source (shape as "NetSuite old"'s component-backed jsonForm); on its own page after the connection.
-// Demo/dev (design 2026-12-03): the form is the integration's own code again ("Rillet should only know about Rillet"),
-// fed the Rillet Connection and the hidden DealHub API Key.
-test('Entity Subsidiary Mapping: a jsonForm from code, with the Rillet Connection and the DealHub API Key; no default', () => {
+// PRD Story 1: "Mapping tables the admin fills. DealHub entity → Rillet subsidiary", no default. The form is the rillet
+// component's data source again (v23, design 2026-12-08): Rillet subsidiary and bank account dropdowns, the DealHub
+// entity typed, the DealHub bank account as an extra typed column (saved rows keep their keys).
+test('Entity Subsidiary Mapping: the rillet component form (v23), entity typed, DealHub bank account as an extra column', () => {
   const cv = doc.requiredConfigVars.find((v) => v.key === 'Entity Subsidiary Mapping');
   const hidden = { orgOnly: true, visibleToCustomerDeployer: false, visibleToOrgDeployer: false };
   assert.deepEqual([cv.dataType, cv.defaultValue, cv.orgOnly], ['jsonForm', '', false]);
-  assert.deepEqual(cv.dataSource, { component: { isPublic: true, key: 'code', version: 11 }, key: 'runCodeJsonForm' });
+  assert.deepEqual(cv.dataSource, { component: { isPublic: false, key: 'rillet', version: 23 }, key: 'subsidiaryMapping' });
   assert.deepEqual(cv.inputs, {
-    code: { meta: hidden, type: 'value', value: stepFile('subsidiary-form.cjs') },
     connection: { meta: hidden, type: 'configVar', value: 'Rillet Connection' },
-    contextValue: { meta: hidden, type: 'configVar', value: 'DealHub API Key' },
+    contextValue: { meta: hidden, type: 'value', value: '' },
+    keyColumn: { meta: hidden, type: 'value', value: 'DealHub Entity' },
+    extraColumns: {
+      meta: hidden,
+      type: 'value',
+      value: JSON.stringify([{
+        title: 'DealHub Bank Account',
+        description: "BANK-…: the DealHub bank account for payments on this subsidiary's invoices. Empty: none is sent.",
+      }]),
+    },
   });
-  assert.equal(doc.requiredConfigVars.some((v) => v.dataSource?.key === 'subsidiaryMapping'), false);
   assert.deepEqual(doc.configPages.map((p) => p.name), ['Configuration', 'Subsidiaries']);
   assert.deepEqual(doc.configPages[1].elements, [{ type: 'configVar', value: 'Entity Subsidiary Mapping' }]);
 });
 
-test('DealHub API Key: an empty org-only string, hidden from the customer, on the Configuration page (demo/dev)', () => {
-  const key = doc.requiredConfigVars.find((v) => v.key === 'DealHub API Key');
-  assert.deepEqual([key.dataType, key.defaultValue, key.orgOnly], ['string', '', true]);
-  assert.deepEqual(key.meta, { visibleToCustomerDeployer: false, visibleToOrgDeployer: true });
-  assert.match(key.description, /demo/i);
-  const page = doc.configPages[0].elements.map((e) => e.value);
-  assert.equal(page.indexOf('DealHub API Key'), page.indexOf('External Reference Type') + 1);
+// Option A (maintainer, 2026-12-08): the key served only the demo entity dropdown; it can't go to production.
+test('no DealHub API Key or DealHub Entities config var, and no form code', () => {
+  for (const key of ['DealHub API Key', 'DealHub Entities']) {
+    assert.equal(doc.requiredConfigVars.find((v) => v.key === key), undefined, key);
+  }
+  assert.equal(existsSync(new URL('./steps/subsidiary-form.cjs', import.meta.url)), false);
 });
 
 // DealHub → Rillet (design 2026-12-03): NetSuite's Account Sync, small. Called by DealHub's router (today Order Executed)
