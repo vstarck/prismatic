@@ -6,7 +6,7 @@ One list across all arcs: what's open, who it waits on, and where the details li
 Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision or a UI action) · **@DealHub** (client).
 
 ## Now
-- [ ] **Release Phase 2 (integration v33)**, each step with approval: backup (draft == v32 source), replace-import, re-export == `rillet.yml`, 9 test URLs unchanged; designer: Subsidiaries page (saved rows intact, Rillet Bank Account US → 11111, UK → 11112), "Payment Sync" = Outbound in the test config, mocked runs 12 and 13 (no write), run 11 on a real synced invoice (one Rillet payment: approval; re-run → same payment); publish v33; instance: "Payment Sync" = Inbound while DealHub's tenant is inbound, Rillet Bank Account per row; when DealHub switches the tenant: Outbound, one real DealHub payment end to end · 0007 · @us + @maintainer
+- [ ] **Instance to v33**: "Payment Sync" = `Inbound (Rillet -> DealHub)` while DealHub's tenant is inbound (the old "As DealHub" fails until set), Subsidiaries rows' Rillet Bank Account (ENT-1 → 11111, DHUK → 11112); when DealHub switches the tenant: `Outbound (DealHub -> Rillet)` and one real DealHub payment end to end (DealHub shows Success with the Rillet payment id) · 0007 · @maintainer + @DealHub
 - [ ] Payment date sent to DealHub: `sync-payment.cjs` sends `<date>T12:00:00Z`, in the future for a same-day Rillet payment synced before 12:00 UTC; Campfire clamps it to the past, citing a DealHub rule ("date must be in the past", unverified). Check: did a same-day sync before noon ever fail? Else clamp to `min(noon, now)` · 0007 · @us
 - [ ] Send DealHub the Campfire review `docs/outbox/2026-12-08-campfire-review.md` (2 security, 9 behavior, 1 maintenance) · @maintainer
 - [ ] Test invoice in the DealHub sandbox with a discount, tax and quantity > 1 (replaces the quantity/amount questions): settles whether line `amount` is after discount, how tax arrives, `quantity` vs `precisionQuantity` (we send `quantity`, NetSuite's default) · 0005 · @maintainer (create) + @us (read the event)
@@ -61,6 +61,7 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 - [ ] `rillet` Find Customer / Create Customer return the whole Rillet customer, but the flows read only `id` (personal data only where used, 2026-12-02): return less, or a slimmer action · 0005 · @us
 
 ## Done
+- [x] 2026-12-08: v33 published (Phase 2: Payment Sync DealHub → Rillet, one direction per instance, Subsidiaries form from rillet v23 with Rillet Bank Account, DealHub API Key removed); designer runs 11–13 passed (run 11: one $10 payment on INV-000012, idempotent re-send) · 0007
 - [x] 2026-12-08: rillet v23 published to DEV (Subsidiary Mapping: key options, extra columns, Rillet Bank Account; from DealHub `8b1e8e2`) · 0007
 - [x] 2026-12-08: Product mapping verified end to end on the instance (v31): INV-000012 → Add On; DH-UK0000000004 → Add On + Enterprise Package (UK subsidiary) · 0005
 - [x] 2026-12-08: v31 published from `c5d5544` (product mapping by the "DealHub SKU" custom field; backup `af42801`; designer runs 6, 3, 10 passed) · 0005
