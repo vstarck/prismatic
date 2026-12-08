@@ -102,6 +102,8 @@ All from the spec. Lists take `limit` and `cursor`. `sort_by` sorts **descending
 
 ## Products
 
+Web app (sandbox): a product's page is `https://sandbox.rillet.io/accounts-receivable/products/<product id>` (maintainer, 2026-12-08).
+
 Observed in the sandbox on 2026-12-07 (Data Storage and API Calls tagged through the API, then API Calls restored; Data
 Storage keeps `dealhub` = `Add On` as the maintainer's UI example).
 
