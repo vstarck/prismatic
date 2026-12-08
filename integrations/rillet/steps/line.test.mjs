@@ -140,6 +140,31 @@ test('checkLines reports the first failing line in line order', async () => {
   );
 });
 
+// Find Products takes 1 to 100 SKUs (rillet v22): say so with a code here, not with the component's input error.
+test('checkLines stops an invoice without lines', async () => {
+  assert.deepEqual(
+    await check(() => {}, 0, (b) => (b.dataPayload.invoice.invoiceItems = [])),
+    stopped('MAPPING_INCOMPLETE: invoice INV-1001 has no lines.'),
+  );
+});
+
+test('checkLines stops an invoice with more than 100 distinct SKUs', async () => {
+  const manySkus = (b) => {
+    const [line] = b.dataPayload.invoice.invoiceItems;
+    b.dataPayload.invoice.invoiceItems = Array.from({ length: 101 }, (_, i) => ({
+      ...line, id: `LINE-${i}`, invoiceLineNumber: String(i + 1), planId: `PLAN-${i}`,
+    }));
+    for (let i = 0; i < 101; i++) {
+      b.dataPayload.plans[`PLAN-${i}`] = { id: `PLAN-${i}`, productId: `PRODUCT-${i}`, charges: [] };
+      b.dataPayload.products[`PRODUCT-${i}`] = { id: `PRODUCT-${i}`, sku: `SKU-${i}` };
+    }
+  };
+  assert.deepEqual(
+    await check(() => {}, 0, manySkus),
+    stopped('VALIDATION_ERROR: invoice INV-1001 has 101 distinct SKUs; Rillet product lookups take at most 100 per invoice.'),
+  );
+});
+
 // Build Line's mapping is tested through the loop in invoice.test.mjs; these are its own failures.
 const lineInput = (invoice = { invoiceNumber: 'INV-1001', currency: 'USD' }, productByLine = { 'LINE-1': 'RP-1' }) => ({
   getInvoicePayload: { results: { invoice, charges: {} } },

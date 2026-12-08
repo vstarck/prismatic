@@ -147,3 +147,7 @@ Bills, vendors, journal entries, reports (unless the target doc changes).
   mapping, a catalog import flow, the cache. Component part built (plan `…-product-mapping-component.md`): rillet actions
   Find Products by Field Values and Add Field Values (DealHub `a38b54a`, `8d09187` on DEV-51920, not pushed). Next:
   maintainer pushes and publishes rillet v22; then the integration plan.
+- 2026-12-08: rillet v22 published (record `a7cf396`). Integration part built (plan `…-product-mapping-integration.md`,
+  `c99aee8`..): Invoice Posted checks every line first (Check Lines, replaces Validate Line), then Find Products, Add
+  Field Values for new SKUs, Resolve Products (one PRODUCT_NOT_MAPPED listing every failing SKU); config var "Rillet SKU
+  Field" (default `DealHub SKU`) replaces "Rillet Product Id"; mocked run 10 (new SKU). Not released yet.

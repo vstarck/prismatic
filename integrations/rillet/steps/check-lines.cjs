@@ -5,6 +5,7 @@ const REQUIRED_NUMBERS = ["amount", "quantity"];
 const OPTIONAL_NUMBERS = ["taxAmount", "periodStartDate", "periodEndDate"];
 const MAX_SKU_LENGTH = 100;
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]/;
+const MAX_SKUS = 100; // Find Products takes 1 to 100 values
 
 module.exports = async ({ logger, configVars }, stepResults) => {
   const { invoice, charges, catalog } = stepResults.getInvoicePayload.results;
@@ -18,7 +19,15 @@ module.exports = async ({ logger, configVars }, stepResults) => {
     const sku = catalog.products[catalog.plans[line.planId]].trim();
     lines.push({ id: line.id, lineNo, charge: charges?.[line.chargeId] || line.chargeId || null, sku });
   }
-  return { data: { valid: true, skus: [...new Set(lines.map((line) => line.sku))], lines } };
+  const skus = [...new Set(lines.map((line) => line.sku))];
+  const stop = (error) => ({ data: { valid: false, response: { error } } });
+  if (lines.length === 0) return stop(`MAPPING_INCOMPLETE: invoice ${number} has no lines.`);
+  if (skus.length > MAX_SKUS) {
+    return stop(
+      `VALIDATION_ERROR: invoice ${number} has ${skus.length} distinct SKUs; Rillet product lookups take at most ${MAX_SKUS} per invoice.`,
+    );
+  }
+  return { data: { valid: true, skus, lines } };
 };
 
 function lineError(line, catalog, name) {
