@@ -161,6 +161,22 @@ test('checkPayment answers already recorded when the payment no longer fits but 
   assert.equal((await check({ invoice: { ...INVOICE, amount_due: { amount: '0', currency: 'USD' } }, payments: [otherDay] })).ok, false);
 });
 
+// Final review: a FAILED Rillet payment is no payment; "already recorded" means a live one.
+test('checkPayment does not count a FAILED Rillet payment as already recorded', async () => {
+  const failed = { id: 'RP-8', amount: { amount: '110', currency: 'USD' }, date: '2026-12-08', status: 'FAILED' };
+  const result = await check({ invoice: { ...INVOICE, amount_due: { amount: '0', currency: 'USD' } }, payments: [failed] });
+  assert.equal(result.ok, false);
+  assert.match(result.response.error, /^AMOUNT_MISMATCH:/);
+});
+
+// Final review: an invoice read without a usable amount due must refuse, never pass the amount check.
+test('checkPayment refuses when Rillet gives no usable amount due', async () => {
+  for (const amountDue of [{ currency: 'USD' }, { amount: 'n/a', currency: 'USD' }]) {
+    const result = await check({ invoice: { ...INVOICE, amount_due: amountDue } });
+    assert.deepEqual(result, stopped("AMOUNT_MISMATCH: Rillet invoice INV-1001 has no readable amount due."), JSON.stringify(amountDue));
+  }
+});
+
 test('checkPayment finds a row typed by display id through the invoice subsidiary', async () => {
   const rows = [{ 'DealHub Entity': 'ENT-1', 'Rillet Subsidiary': 'SUB-1', 'Rillet Bank Account': ' 11111 ' }];
   assert.equal((await check({ rows })).create.accountCode, '11111');

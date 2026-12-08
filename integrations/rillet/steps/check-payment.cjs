@@ -22,8 +22,14 @@ module.exports = async ({ logger, configVars }, stepResults) => {
   }
   const decimals = input.amount.split(".")[1]?.length ?? 0;
   const minor = (value) => Math.round(Number(value) * 10 ** decimals);
+  if (!Number.isFinite(minor(due.amount))) {
+    return stop(`AMOUNT_MISMATCH: Rillet invoice ${invoiceNumber} has no readable amount due.`);
+  }
   if (minor(input.amount) > minor(due.amount)) {
-    const existing = payments.find((p) => minor(p?.amount?.amount) === minor(input.amount) && p.date === input.date);
+    // A live payment only: a FAILED one booked nothing.
+    const existing = payments.find(
+      (p) => p?.status !== "FAILED" && minor(p?.amount?.amount) === minor(input.amount) && p.date === input.date,
+    );
     if (existing) {
       logger.info(`Payment Sync: payment ${paymentNumber} is already on Rillet invoice ${invoiceNumber} (${existing.id}).`);
       return { data: { ok: true, alreadyRecorded: true, payment: existing, invoiceNumber } };

@@ -256,7 +256,7 @@ deliveries), last flow (v32's placeholder name: same URL). Every check runs befo
 
 ## Mocked runs (designer test config)
 
-Test config: Rillet sandbox connection, Entity Subsidiary Mapping `ENT-WNKGYB2` → `01a10f22-87ae-77a6-b339-e91fe501ab05` (US), `Rillet SKU Field`
+Test config: Rillet sandbox connection, Entity Subsidiary Mapping `ENT-WNKGYB2` → `01a10f22-87ae-77a6-b339-e91fe501ab05` (US) with **Rillet Bank Account `11111`** (Mercury Checking US; runs 11–13), "Payment Sync" = Inbound for runs 7–8, Outbound for runs 11–13, `Rillet SKU Field`
 `DealHub SKU` (sandbox, 2026-12-08: products Enterprise Package `RH-ENTERPISE` (the fixture's SKU), Add On, Support, test mirror DealHub's catalog). The Billy connection may stay empty: the account callbacks fail, are ignored and logged at error level; a Dealhub Callback run fails.
 
 Payloads: `npm run rillet:mocked -- <run> --tag <N>` prints a run's trigger body (from `fixtures/invoice-posted.json`,
@@ -272,6 +272,10 @@ invented data) on stdout and what to check on stderr; `--list` shows the runs. A
 | 7 | Update Invoice Payments | `{ invoiceId }` of a Rillet invoice of ours (`--rillet-id <id>`, no tag): syncs what DealHub lacks; a re-run syncs none (needs the Billy connection) |
 | 8 | Update Invoice Payments | an invoice Rillet doesn't have: fails at "Check Invoice" (not found = connection and webhook on different Rillet orgs) |
 | 9 | Account Sync | run 1's request with the account renamed (`Acme Test Inc. (renamed)`): the update path (`updated: true`, the echo in Rillet Account Sync) |
+| 10 | Invoice Posted | run 3 with an unknown product SKU `TEST-SKU-<N>` on invoice `INV-TEST-<N>-sku`: the value is added to "DealHub SKU", `PRODUCT_NOT_MAPPED` |
+| 11 | Payment Sync | the real event's shape on a synced Rillet invoice of ENT-1 (`--rillet-id <Rillet invoice id> --invoice <number> --amount <n>`): one UNCLEARED Rillet payment; a re-run within Rillet's key window returns the same payment; after it settles the invoice: "already had this payment" |
+| 12 | Payment Sync | run 11 in EUR: `CURRENCY_MISMATCH`, nothing created |
+| 13 | Payment Sync | run 11 for 999999: `AMOUNT_MISMATCH`, nothing created |
 
 "Rillet Webhook" can't take a pasted body (the trigger checks the signature): send a signed delivery to its test URL
 with `npm run rillet:webhook -- --url <URL> --invoice-id <Rillet invoice id>` (`RILLET_WEBHOOK_TOKEN` in `.env`, the
