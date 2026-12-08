@@ -1,0 +1,62 @@
+{
+  "dataPayload": {
+    "payment": {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "paymentId": "PAY-0001",
+      "accountId": "ACCT-0001",
+      "paymentMethodId": "00000000-0000-4000-8000-000000000002",
+      "currencyCode": "USD",
+      "state": "SUCCEED",
+      "amount": 110,
+      "paymentDate": 1796716800
+    },
+    "settlementApplication": {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "entityId": "ENT-0001",
+      "customerAccountId": "ACCT-0001",
+      "invoiceNumber": "INV-1001",
+      "paymentId": "PAY-0001",
+      "applicationType": "PAYMENT",
+      "amount": 110,
+      "appliedOn": 1796716800,
+      "createdOn": 1796730913
+    },
+    "invoiceSyncData": {
+      "objectType": "INVOICE",
+      "objectId": "INV-1001",
+      "erpExternalId": "INV-1001",
+      "erpInternalId": "RIN-1",
+      "erpSyncStatus": "SUCCESS",
+      "erpSyncMessage": "Invoice Posted run SUCCESSFULLY.",
+      "erpLastSyncDate": [
+        2026,
+        12,
+        8,
+        11,
+        34,
+        18,
+        260670000
+      ]
+    },
+    "accountSyncData": {
+      "objectType": "ACCOUNT",
+      "objectId": "ACCT-0001",
+      "erpExternalId": "ACCT-0001",
+      "erpInternalId": "CUS-1",
+      "erpSyncStatus": "SUCCESS",
+      "erpSyncMessage": "Success. Rillet customer created.",
+      "erpLastSyncDate": [
+        2026,
+        12,
+        7,
+        12,
+        20,
+        39,
+        722051000
+      ]
+    }
+  },
+  "entityId": "PAY-0001",
+  "entity": "PAYMENT",
+  "customerExternalId": "TENANT-0001"
+}
