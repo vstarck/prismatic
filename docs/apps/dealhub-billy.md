@@ -280,7 +280,22 @@ plus one cent) and an amount exactly equal to the balance.
 Flow name `Payment Sync` (= `eventType`) in Xero and NetSuite. `dataPayload.payment` (`id`, `amount`, …) and
 `dataPayload.invoiceSyncData.erpInternalId` (the ERP invoice id). Xero creates the payment and returns `{ id, tranId }` =
 the Xero `PaymentID`; the router's callback stores it in DealHub, where the inbound check later finds it as
-`paymentInternalId` (inference from both sides). No real payload sample yet.
+`paymentInternalId` (inference from both sides).
+
+**Real event (2026-12-08, DealHub's Campfire instance, flow "Payment Sync"; raw file in `stuff/`, git-ignored):**
+`body.data` = `{ entity: "PAYMENT", entityId: <payment number PAY-…>, customerExternalId, dataPayload }` (no `eventType`
+in the body the flow receives). `dataPayload`:
+- `payment`: `id` (UUID), `paymentId` (`PAY-…`, = `entityId`), `accountId`, `paymentMethodId`, `currencyCode`,
+  `state` (`SUCCEED`), `amount` (number), `paymentDate` (Unix seconds at the tenant's local midnight, here 08:00 UTC).
+- `settlementApplication`: `id`, `entityId` (the DealHub legal entity, `ENT-…`), `customerAccountId`, `invoiceNumber`,
+  `paymentId`, `applicationType` (`PAYMENT`), `amount` (applied to this invoice), `appliedOn`, `createdOn`.
+- `invoiceSyncData`: `objectType` INVOICE, `objectId` / `erpExternalId` (the invoice number), `erpInternalId` (the ERP
+  invoice id), `erpSyncStatus`, `erpSyncMessage`, `erpLastSyncDate`.
+- `accountSyncData`: the same shape for the account (`erpInternalId` = the ERP customer id).
+- **No bank account** on the payment or the application (only `paymentMethodId`), no `paymentInternalId`, no invoice
+  object: Campfire's flow reads those paths, they are empty.
+- The trigger result also carries Prismatic's context: `customer.externalId` (= the body's `customerExternalId`) and
+  `webhookApiKeys` (empty for every flow: no flow keys in use).
 
 Both flows, step by step (read 2026-11-26 from `xero-export.yml` and `netsuite subskribe/ns-billy-export.yml` at
 DealHub `ddd7b81`; not run). Only these two implement it: NetSuite v1/old, QuickBooks, QuickBooks native and Sage have
