@@ -129,8 +129,11 @@ Storage keeps `dealhub` = `Add On` as the maintainer's UI example).
   `fields: []`. Using a field as the DealHub SKU puts the SKU on every invoice line as a dimension.
 - **Adding a value to a field:** `POST /fields/{id}/values` `{ "name" }` → 200 with the whole field (every value, the
   new one first). The same name again → 400 `DuplicatedFieldValue` (`Value "<name>" already exists.`), so two
-  concurrent adds of one SKU leave one value; the loser should re-read the field. Case-sensitivity of the duplicate check
-  untested. _(sandbox, 2026-12-08, value `TEST-SKU-1796738159` on "DealHub SKU")_
+  concurrent adds of one SKU leave one value; the loser should re-read the field. The duplicate check **ignores case and
+  trims**: `test-sku-…` and `TEST-SKU-… ` (trailing space) were refused against `TEST-SKU-…` (the detail quotes the
+  trimmed name); `TEST-SKU-…x` was added. So a field can't hold two values differing only by case.
+  `DELETE /fields/{fieldId}/values/{valueId}` → 200 and the value is gone from `GET /fields` (not deactivated).
+  _(sandbox, 2026-12-08, test values on "DealHub SKU", deleted)_
 - Deactivating a product stops new transactions on it (Rillet's AI agent from the user manual; the API error unverified).
 
 ## Customers

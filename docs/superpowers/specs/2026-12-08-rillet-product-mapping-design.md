@@ -1,6 +1,6 @@
 # Rillet: product mapping by a "DealHub SKU" custom field — design
 
-Date: 2026-12-08 · Arc 0005 · Status: draft for approval
+Date: 2026-12-08 · Arc 0005 · Status: approved (maintainer, 2026-12-08)
 
 ## Why
 
@@ -76,7 +76,7 @@ SKU on each Rillet product from a dropdown.
 - `GET /fields`, same field rule, but a missing field throws (nothing to add to).
 - `POST /fields/{id}/values { name }` for each value the field lacks (a deactivated value counts as present: never
   re-added). 400 `DuplicatedFieldValue` → re-read the field once: the exact value is there → present (a concurrent add
-  won); it isn't → **clash** (Rillet's duplicate check is looser than our exact match, e.g. by case: untested). Other
+  won); it isn't → **clash** (Rillet's duplicate check ignores case and trims; ours is exact). Other
   errors throw.
 - Returns `{ field: { id, name }, added: [{ value, valueId }], present: [value], clashes: [{ value, detail }] }`
   (`detail` = Rillet's message, which names the value).
@@ -121,11 +121,11 @@ holding the DealHub SKU; must exist, visible on Product). Existing invoices are 
   the maintainer's approval. Before the instance update, the sandbox products used by real DealHub SKUs must carry their
   value (maintainer, UI).
 
-## To verify during build
+## Verified during design
 
-- Is Rillet's duplicate-value check case-insensitive (or space/Unicode folding)? Sandbox probe: add a value differing
-  only by case from an existing one, then delete the test values. Writes and deletes: maintainer's approval. The design
-  handles either answer (clash outcome); the probe decides whether clashes are realistic and what the message says.
+- Rillet's duplicate-value check ignores case and trims (sandbox, 2026-12-08, docs/apps/rillet.md): clashes are real
+  (DealHub `add on` when Rillet has `Add On`). Matching stays exact: case-insensitive matching would silently merge two
+  DealHub SKUs differing by case onto one product; a clash fails loudly instead.
 
 ## Left to the builder
 
