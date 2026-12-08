@@ -29,7 +29,7 @@ const RUNS = [
   { run: 5, flow: 'Dealhub Callback', title: "router callback for run 3's invoice",
     check: 'Parse Callback output right; the Billy step fails and so does the run (no connection in the test config)' },
   { run: 6, flow: 'Invoice Posted', title: "bad line (line 1 has no amount), run 3's account",
-    check: '400 { error: "MAPPING_INCOMPLETE: line 1 of invoice INV-TEST-<tag>-bad has no valid amount." }; "Return Line Error" ended last, right after Check Lines; no Rillet call' },
+    check: '400 { error: "MAPPING_INCOMPLETE: line 1 of invoice INV-TEST-<tag>-bad has no valid amount." }; "Return Line Error" ended last, right after Check Lines; Find Products and Add Field Values never ran (Account Sync did, before)' },
   { run: 7, flow: 'Update Invoice Payments', title: 'a Rillet invoice of ours (--rillet-id)',
     check: 'the payments DealHub lacks are synced ({ id, tranId }); run it again: Get Missing Payments returns none' },
   { run: 8, flow: 'Update Invoice Payments', title: 'an invoice Rillet does not have',
