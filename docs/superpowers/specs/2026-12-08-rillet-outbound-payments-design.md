@@ -102,6 +102,11 @@ Builds the whole table, Rillet-generic; the integration passes the DealHub-speci
 `{ value: entityId, label: "<name> (<displayId>)" }`, `"[]"` without a key or on any error. If the hidden var's value
 doesn't reach the form (to verify first, in the designer), Key Options is left unset and entities are typed.
 `steps/subsidiary-form.cjs` is deleted (its DealHub part moves to `dealhub-entities.cjs`).
+**Outcome of the designer check (2026-12-08, maintainer: option A):** Prismatic parses the `runCodeString` result and
+hands the form `[object Object],…`, so the entity dropdown can't be fed this way. Entities are typed; "DealHub Entities",
+`dealhub-entities.cjs` and the "DealHub API Key" var go away (the key served only the demo dropdown, and DealHub's
+public API isn't for production). The dropdown returns once DealHub offers proper API access (e.g. a `dealhub-billy`
+entity list).
 
 **Flow "Payment Sync"** (replaces the placeholder; same name and URL; async; **no FIFO queue**, like Invoice Posted:
 whether the router copes with a queued flow is unverified; two simultaneous deliveries are covered by the Idempotency
