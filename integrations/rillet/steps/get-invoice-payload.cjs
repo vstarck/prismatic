@@ -19,6 +19,15 @@ module.exports = async ({ logger, configVars }, stepResults) => {
     }
   }
 
+  // Product mapping: only plan → product → SKU, own keys only (Check Lines looks them up by the line's planId).
+  const catalog = { plans: {}, products: {} };
+  for (const [planId, plan] of Object.entries(dataPayload.plans || {})) {
+    if (plan && typeof plan === "object") catalog.plans[planId] = plan.productId ?? null;
+  }
+  for (const [productId, product] of Object.entries(dataPayload.products || {})) {
+    if (product && typeof product === "object") catalog.products[productId] = product.sku ?? null;
+  }
+
   return {
     data: {
       invoiceId: data.entityId,
@@ -28,6 +37,7 @@ module.exports = async ({ logger, configVars }, stepResults) => {
       invoice: pick(invoice, ["invoiceNumber", "invoiceDate", "dueDate", "currency", "total", "invoiceItems"]),
       entity: dataPayload.entity ? pick(dataPayload.entity, ["entityId", "displayId", "name"]) : null,
       charges,
+      catalog,
       accountSyncRequest: {
         calledFromInvoicePosted: true,
         eventType: "Invoice Posted",

@@ -8,15 +8,11 @@ import { body, runs } from './mocked-runs.mjs';
 const CLI = fileURLToPath(new URL('./mocked-runs.mjs', import.meta.url));
 const getInvoicePayload = loadStep('get-invoice-payload.cjs');
 const getAccountInput = loadStep('account-sync-input.cjs');
-const validateLine = loadStep('validate-line.cjs');
+const checkLines = loadStep('check-lines.cjs');
 const parseCallback = loadStep('parse-callback.cjs');
 
 const invoicePayload = async (b) => run(getInvoicePayload, { invoicePostedTrigger: { results: { body: { data: b } } } });
-const validate = async (b) => {
-  const p = await invoicePayload(b);
-  return Promise.all(p.invoice.invoiceItems.map((currentItem, index) =>
-    run(validateLine, { getInvoicePayload: { results: p }, loopOverItems: { currentItem, index } })));
-};
+const validate = async (b) => run(checkLines, { getInvoicePayload: { results: await invoicePayload(b) } });
 
 test('runs lists runs 1 to 9, each with its flow and what to check', () => {
   assert.deepEqual(runs().map((r) => [r.run, r.flow]), [
@@ -33,14 +29,14 @@ test('runs lists runs 1 to 9, each with its flow and what to check', () => {
   for (const r of runs()) assert.ok(r.title && r.check, `run ${r.run}`);
 });
 
-test('run 3 posts a fresh invoice whose lines pass Validate Line', async () => {
+test('run 3 posts a fresh invoice whose lines pass Check Lines', async () => {
   const b = await body(3, { tag: '7' });
   assert.equal(b.entityId, 'INV-ID-7');
   assert.equal(b.account.id, 'ACCT-7');
   assert.equal(b.dataPayload.account.id, 'ACCT-7');
   assert.equal(b.dataPayload.invoice.invoiceNumber, 'INV-TEST-7');
   assert.deepEqual(b.dataPayload.invoice.invoiceItems.map((l) => l.id), ['LINE-1-7', 'LINE-2-7']);
-  assert.deepEqual(await validate(b), [{ valid: true }, { valid: true }]);
+  assert.equal((await validate(b)).valid, true);
 });
 
 test('run 4 re-sends run 3', async () => {
@@ -53,7 +49,7 @@ test('run 6 reuses run 3\'s account and stops on line 1 without an amount', asyn
   assert.equal(b.entityId, 'INV-ID-7-bad');
   assert.equal(b.dataPayload.invoice.invoiceNumber, 'INV-TEST-7-bad');
   assert.equal('amount' in b.dataPayload.invoice.invoiceItems[0], false);
-  assert.deepEqual((await validate(b))[0], {
+  assert.deepEqual(await validate(b), {
     valid: false,
     response: { error: 'MAPPING_INCOMPLETE: line 1 of invoice INV-TEST-7-bad has no valid amount.' },
   });

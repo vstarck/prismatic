@@ -4,7 +4,7 @@ import { CONFIG_VARS, fixture, loadStep, run, runLoop } from './_harness.mjs';
 
 const getInvoicePayload = loadStep('get-invoice-payload.cjs');
 const buildInvoice = loadStep('build-invoice.cjs');
-const validateLine = loadStep('validate-line.cjs');
+const checkLines = loadStep('check-lines.cjs');
 const buildLine = loadStep('build-line.cjs');
 const buildInvoiceResponse = loadStep('build-invoice-response.cjs');
 const getSubsidiary = loadStep('get-subsidiary.cjs');
@@ -57,6 +57,20 @@ test('getInvoicePayload passes no billing contact on when the invoice has none',
   assert.deepEqual([p.accountSyncRequest.dataPayload.billingAddress, p.accountSyncRequest.dataPayload.billingEmail], [null, null]);
 });
 
+// Product mapping (design 2026-12-08): only the plan → product → SKU links Check Lines reads.
+test('getInvoicePayload passes the plan → product → SKU catalog', async () => {
+  assert.deepEqual((await payload()).catalog, {
+    plans: { 'PLAN-0001': 'PRODUCT-0001' },
+    products: { 'PRODUCT-0001': 'RH-ENTERPISE' },
+  });
+  const bare = await payload((b) => {
+    delete b.dataPayload.plans;
+    delete b.dataPayload.products;
+    return b;
+  });
+  assert.deepEqual(bare.catalog, { plans: {}, products: {} });
+});
+
 // A self-describing key: Create Invoice (rillet v7) sends it as its UUID v8 (SHA-256), no magic namespace.
 test('getInvoicePayload names the idempotency key after the DealHub invoice', async () => {
   assert.equal((await payload()).idempotencyKey, 'dealhub:invoice:INV-ID-0001');
@@ -72,13 +86,14 @@ test('getInvoicePayload fails without an invoice', async () => {
   );
 });
 
-// Invoice Posted's line loop, as in rillet.yml: per line Validate Line (a valid line must never stop), then Build Line;
-// then Build Invoice with the loop's results. `p` = a Get Invoice Payload result (default: the fixture after `change`).
+// Invoice Posted's line loop, as in rillet.yml: Check Lines first (valid lines must never stop), then Build Line per
+// line; then Build Invoice with the loop's results. `p` = a Get Invoice Payload result (default: the fixture after `change`).
 const buildViaLoop = async ({ p, change, customerId = 'CUS-1', configVars = CONFIG_VARS } = {}) => {
   const results = p ?? (await payload(change));
+  const checked = await run(checkLines, { getInvoicePayload: { results } }, configVars);
+  assert.equal(checked.valid, true, JSON.stringify(checked));
   const items = await runLoop(results.invoice.invoiceItems, async (loopOverItems) => {
     const stepResults = { getInvoicePayload: { results }, loopOverItems };
-    assert.deepEqual(await run(validateLine, stepResults, configVars), { valid: true }, `line ${loopOverItems.index + 1}`);
     return run(buildLine, stepResults, configVars);
   });
   return run(buildInvoice, {

@@ -171,6 +171,9 @@
           }
         ]
       }
+    },
+    "products": {
+      "PRODUCT-0001": { "id": "PRODUCT-0001", "name": "Enterprise Package", "sku": "RH-ENTERPISE", "externalId": "RH-ENTERPISE" }
     }
   },
   "account": {
