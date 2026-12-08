@@ -107,6 +107,7 @@ FX (cross-currency) payments.
       live write test passed (same key twice → one payment)
 - [ ] Flow, steps, tests, YAML; mocked runs; end-to-end with DealHub
 - [ ] Capture a real "Payment Sync" event: placeholder flow built 2026-12-08 (design `2026-12-08-rillet-payment-sync-placeholder-design.md`); scope outbound only (DealHub: bidirectional not a concern). Next: release v32, instance "Payment Sync" setting → Outbound only, DealHub switches the tenant, one payment
+- [ ] Design inputs from DealHub's Campfire Payment Sync (review 2026-12-08; its payload paths are guesses, not a real event): checks before writing (invoice voided, currency mismatch, amount above Rillet's `amount_due`, `payment.state` successful only); book the amount applied to this invoice (SettlementApplication), not the whole payment; a deterministic per-DealHub-payment marker looked up before creating (Rillet payments take none: our Idempotency Key covers retries within its window); never a "first bank account" fallback
 
 ## Findings (2026-11-19)
 Sources: PRD stories 11–14, the sandbox spike (`docs/apps/rillet.md`, Invoice payments), DealHub's Xero and NetSuite code
