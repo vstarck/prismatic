@@ -6,7 +6,7 @@ One list across all arcs: what's open, who it waits on, and where the details li
 Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision or a UI action) · **@DealHub** (client).
 
 ## Now
-- [ ] **Publish rillet v23** (Subsidiary Mapping: key options, extra columns, Rillet Bank Account; DealHub `316da76`, `acc042c`): push `DEV-51920`, `builder publish rillet --org dev --confirm dev`; then we record it and write the integration plan (Payment Sync, direction setting, Subsidiaries form from the component) · 0007 · @maintainer
+- [ ] **Publish rillet v23** (Subsidiary Mapping: key options, extra columns, Rillet Bank Account; DealHub `316da76`, `acc042c`, `8b1e8e2`): push `DEV-51920`, `builder publish rillet --org dev --confirm dev`; then we record it and write the integration plan (Payment Sync, direction setting, Subsidiaries form from the component) · 0007 · @maintainer
 - [ ] Payment date sent to DealHub: `sync-payment.cjs` sends `<date>T12:00:00Z`, in the future for a same-day Rillet payment synced before 12:00 UTC; Campfire clamps it to the past, citing a DealHub rule ("date must be in the past", unverified). Check: did a same-day sync before noon ever fail? Else clamp to `min(noon, now)` · 0007 · @us
 - [ ] Send DealHub the Campfire review `docs/outbox/2026-12-08-campfire-review.md` (2 security, 9 behavior, 1 maintenance) · @maintainer
 - [ ] Test invoice in the DealHub sandbox with a discount, tax and quantity > 1 (replaces the quantity/amount questions): settles whether line `amount` is after discount, how tax arrives, `quantity` vs `precisionQuantity` (we send `quantity`, NetSuite's default) · 0005 · @maintainer (create) + @us (read the event)
@@ -41,6 +41,7 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 - [ ] Same idempotency key after a rejected proposal; two copies of one event at once with approvals off · 0005
 
 ## Later
+- [ ] rillet v23 deferred minors (final review 2026-12-08): keep the key description on the dropdown key column; an emptied Key Description shouldn't fall back to DealHub text for other key titles; dedupe bank accounts by `account_code`; live test: assert no INACTIVE account. Integration plan must pass Extra Columns `[{ title: "DealHub Bank Account", … }]` so saved rows keep that column · 0007 · @us
 - [ ] "Payment Sync" option `As DealHub` (follow the tenant's payment direction): bring it back once DealHub lets Prismatic read the direction (outbox Q9); until then the instance setting is None / Outbound / Inbound, set by hand · 0007 · @DealHub
 - [ ] Ideas from DealHub's Campfire integration (review 2026-12-08), for the next Invoice Posted / Account Sync work: fail when a non-DealHub invoice already has the number in Rillet; search again after a create that failed (timeout but created) for invoices and customers; write our reference back on a customer found by ERP id without it; 400 messages naming the rejected fields (never values); separate 401 ("wrong key") from 403 ("role lacks access"); account/invoice/line custom-field mapping if a client asks · 0005/0008 · @us
 - [ ] Pre-existing Rillet customers (TARGET Q6, old outbox A7): NetSuite matches by a configurable field; copy that (e.g. by name) in Account Sync · 0008 · @us
