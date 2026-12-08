@@ -231,6 +231,18 @@ Update Invoice Payments run, which skips invoices that aren't ours or that DealH
 | 5.1 | Sync Invoice | cross-flow → Invoke Flow | `flowName` `Update Invoice Payments` · `data` = ref `loopOverInvoices.currentItem` |
 | 6 | Return Dispatched | stop-execution → Stop Execution | `statusCode` `200` · `jsonBody` = ref `getInvoices.results` |
 
+## Flow "Payment Sync" (placeholder, Phase 2)
+
+DealHub's outbound payment event (router flow name `Payment Sync`, as Xero and NetSuite), answered with a FAILURE until
+Phase 2 is built (design `docs/superpowers/specs/2026-12-08-rillet-payment-sync-placeholder-design.md`). Async, last flow.
+Without it the router would send the event to the instance's first flow (Account Sync). Calls nothing.
+
+| # | Step | Component → action | Inputs |
+|---|---|---|---|
+| 1 | Payment Sync Trigger | webhook-triggers → Webhook | — (the body stays on the run: read it with `prism executions step-result get … -s "Payment Sync Trigger"`) |
+| 2 | Not Built | code | `steps/payment-sync-placeholder.cjs`: logs the body's keys (never values), returns `{ response: { error: "PAYMENT_SYNC_NOT_BUILT: …" } }` |
+| 3 | Return Not Built | stop-execution → Stop Execution | `statusCode` `200` · `jsonBody` = ref `notBuilt.results.response` (the router reads `error` as FAILURE) |
+
 ## Mocked runs (designer test config)
 
 Test config: Rillet sandbox connection, Entity Subsidiary Mapping `ENT-WNKGYB2` → `01a10f22-87ae-77a6-b339-e91fe501ab05` (US), `Rillet SKU Field`

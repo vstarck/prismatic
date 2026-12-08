@@ -316,6 +316,14 @@ const paymentsSync = flow('Rillet Payments Sync', 'Rillet → DealHub catch-up: 
   respond('Return Dispatched', 'getInvoices.results'),
 ]);
 
+// Phase 2 capture (design 2026-12-08): DealHub's outbound payment event, answered with a FAILURE until it is built. Without
+// it the router would send the event to the first flow (Account Sync). Same name later, so the URL stays.
+const paymentSync = flow('Payment Sync', 'DealHub → Rillet payments (Phase 2), not built yet: answers the router with a FAILURE and calls nothing.', false, [
+  webhookTrigger('Payment Sync Trigger'),
+  code('Not Built', 'payment-sync-placeholder.cjs'),
+  respond('Return Not Built', 'notBuilt.results.response'),
+]);
+
 // A wizard table (jsonForm) whose form a code step builds when the wizard shows the page (shape as Subskribe's "Subsidiary
 // Field Mapping"). Its inputs are org-only and hidden; `contextValue` from a config var as NetSuite's "Address Mapping".
 const HIDDEN = { orgOnly: true, visibleToCustomerDeployer: false, visibleToOrgDeployer: false };
@@ -412,7 +420,7 @@ export function integration() {
     description: 'DealHub (Subskribe) → Rillet: posted invoices and their customers. MVP: happy paths, fixed mapping.',
     documentation: '',
     endpointType: 'flow_specific',
-    flows: [invoicePosted, createAccount, dealhubCallback, rilletWebhook, updateInvoicePayments, accountSync, dealhubAccountSync, paymentsSync],
+    flows: [invoicePosted, createAccount, dealhubCallback, rilletWebhook, updateInvoicePayments, accountSync, dealhubAccountSync, paymentsSync, paymentSync],
     labels: ['revhub'], // DealHub's label on its integrations (Xero has it too)
     name: 'Rillet',
     requiredConfigVars,

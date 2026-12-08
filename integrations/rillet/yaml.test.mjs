@@ -57,6 +57,7 @@ const CODES = [
   ['Account Sync', 'Check Account Callback', 'check-account-callback.cjs'],
   ['Rillet Payments Sync', 'Get Input', 'payments-sync-input.cjs'],
   ['Rillet Payments Sync', 'Get Invoices', 'payments-sync-invoices.cjs'],
+  ['Payment Sync', 'Not Built', 'payment-sync-placeholder.cjs'],
 ];
 
 // Maintainer, 2026-11-23: a DealHub developer will maintain these blocks, so they ship as written, comments included
@@ -261,6 +262,7 @@ test('flows match the router contract', () => {
     ['Rillet Account Sync', false, 'customer_optional'],
     ['Account Sync', true, 'customer_optional'],
     ['Rillet Payments Sync', false, 'customer_optional'],
+    ['Payment Sync', false, 'customer_optional'],
   ]);
   assert.equal(doc.endpointType, 'flow_specific');
 });
@@ -272,7 +274,7 @@ test('the integration carries the revhub label', () => {
 
 // Arc 0007 Phase 1 (design 2026-11-23): new flows come after the existing ones. The router's "first flow" for unknown
 // events is the API's order, not this one (Account Sync came first on DEV, 2026-12-03).
-test('flow order: the existing three first, then Rillet Webhook, Update Invoice Payments, Rillet Account Sync, Account Sync, Rillet Payments Sync', () => {
+test('flow order: the existing three first, then Rillet Webhook, Update Invoice Payments, Rillet Account Sync, Account Sync, Rillet Payments Sync, Payment Sync', () => {
   assert.deepEqual(doc.flows.map((f) => f.name), [
     'Invoice Posted',
     'Create Account Rillet',
@@ -282,7 +284,15 @@ test('flow order: the existing three first, then Rillet Webhook, Update Invoice 
     'Rillet Account Sync',
     'Account Sync',
     'Rillet Payments Sync',
+    'Payment Sync',
   ]);
+});
+
+// Phase 2 capture (design 2026-12-08): DealHub's flow name; answers FAILURE until built, calls nothing.
+test('Payment Sync is a placeholder: trigger, Not Built, Return Not Built', () => {
+  assert.deepEqual(flow('Payment Sync').map((s) => s.name), ['Payment Sync Trigger', 'Not Built', 'Return Not Built']);
+  assert.equal(find('Payment Sync', 'Payment Sync Trigger').action.key, 'webhook');
+  assert.deepEqual(stop('Payment Sync', 'Return Not Built'), ['200', 'notBuilt.results.response']);
 });
 
 test('Rillet Webhook trigger is rillet/rilletWebhook on the Rillet Connection', () => {
