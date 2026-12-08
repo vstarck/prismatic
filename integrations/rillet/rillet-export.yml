@@ -22,7 +22,7 @@ configPages:
     userLevelConfigured: false
 configuration:
   instance:
-    version: af9b92d8-0cae-40d3-96a1-8e0ab141638b
+    version: 58a68c40-1765-4d3f-a6c3-ec39131b2935
 defaultInstanceProfile: Default Instance Profile
 definitionVersion: 7
 description: >-
@@ -3747,6 +3747,89 @@ flows:
             type: value
             value: '200'
         name: Return Dispatched
+  - description: >-
+      DealHub → Rillet payments (Phase 2), not built yet: answers the router
+      with a FAILURE and calls nothing.
+    endpointSecurityType: customer_optional
+    isAgentFlow: false
+    isSynchronous: false
+    name: Payment Sync
+    steps:
+      - action:
+          component:
+            isPublic: true
+            key: webhook-triggers
+            version: 9
+          key: webhook
+        description: ''
+        inputs:
+          body:
+            type: value
+            value: ''
+          contentType:
+            type: value
+            value: ''
+          headers:
+            type: complex
+            value: []
+          statusCode:
+            type: value
+            value: ''
+        isTrigger: true
+        name: Payment Sync Trigger
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 11
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: >
+              // DealHub's outbound "Payment Sync" event (Phase 2) until the
+              flow is built: answers the router with a FAILURE and
+
+              // calls nothing. The trigger body stays on the run; the log shows
+              only its shape (keys), never values.
+
+              const NOT_BUILT =
+                "PAYMENT_SYNC_NOT_BUILT: DealHub → Rillet payments are not supported yet; nothing was recorded in Rillet.";
+
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                const data = stepResults.paymentSyncTrigger.results.body.data;
+                logger.warn(`Payment Sync not built yet. Event keys: ${keysOf(data)}; dataPayload keys: ${keysOf(data?.dataPayload)}.`);
+                return { data: { response: { error: NOT_BUILT } } };
+              };
+
+
+              function keysOf(value) {
+                if (!value || typeof value !== "object" || Array.isArray(value)) return "(none)";
+                return Object.keys(value).sort().join(", ");
+              }
+        name: Not Built
+      - action:
+          component:
+            isPublic: true
+            key: stop-execution
+            version: 5
+          key: stopExecution
+        description: ''
+        inputs:
+          contentType:
+            type: value
+            value: application/json
+          headers:
+            type: complex
+            value: []
+          jsonBody:
+            type: reference
+            value: notBuilt.results.response
+          statusCode:
+            type: value
+            value: '200'
+        name: Return Not Built
 labels:
   - revhub
 name: Rillet
