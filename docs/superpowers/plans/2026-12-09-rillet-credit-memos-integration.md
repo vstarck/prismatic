@@ -38,8 +38,10 @@
   - applied → `{ id: <Rillet application id>, tranId: <settlement id>, message: "Success. Rillet applied <memo> to
     <invoice> (<amount> <currency>). Amount due now <due> <currency>." }`;
   - already applied → `message: "Success. Rillet already had this application of <memo> on <invoice>."`.
-- Memo reference `CUSTOMER_CUSTOM` = the bare DealHub number. Idempotency Key `dealhub:credit-memo:<number>`, wired
-  only if part 1's probe 2 showed it works; otherwise the memo flow gets `FIFO` too (spec).
+- Memo reference: type = config var "External Reference Type" (`dealhub`, as customers), id = the bare DealHub number.
+  Rillet refuses `CUSTOMER_CUSTOM` on memos (probe, 2026-12-09; ledger ruling). Invoices keep `CUSTOMER_CUSTOM`.
+- Idempotency Key `dealhub:credit-memo:<number>` is wired, and the memo flow has no queue (probe 2: the key is
+  honoured). Rillet also refuses a duplicate memo number (`DuplicateExternalCreditMemoNumber`).
 - Amounts are compared in minor units (as `check-payment.cjs`). Rillet amounts are strings with 2 decimals.
 - Step files: header ≤ 3 comment lines; neighbours' helpers (`assert`, `toDate` as `build-invoice.cjs`, money as
   `build-line.cjs`); logs carry ids, amounts and codes only. Never hand-edit `rillet.yml`.
@@ -57,7 +59,8 @@
   test).
 - Amount `0.1 + 0.2`-style floats or numeric strings (`"50"`) → `"0.30"` / `"50.00"`, compared in cents (Task 3 test).
 - A memo whose `remaining_amount` is 0 (already used elsewhere) → `BALANCE_MISMATCH`, no write (Task 3 test).
-- Rillet returns the reference type as `Customer_Custom` → the memo and the invoice still count as ours (Task 3 test).
+- Rillet returns the invoice's reference type as `Customer_Custom`, and the memo's as `dealhub` (any case) → both
+  still count as ours (Task 3 test).
 
 ---
 
@@ -115,7 +118,7 @@
       only.
   - `buildCreditMemo.results` = Rillet's body:
     - `{ credit_memo_number, customer_id: syncAccount.results.id, subsidiary_id: getSubsidiary.results.subsidiaryId,
-      credit_memo_date, external_references: [{ type: "CUSTOMER_CUSTOM", id: number }], items }`;
+      credit_memo_date, external_references: [{ type: <config var "External Reference Type">, id: number }], items }`;
     - each item = `{ description: charge || "Line <n>", price: { product_id, quantity: 1, amount_per_unit: { amount,
       currency } }, revenue: { period: { start, end } } }`;
     - `revenue` is set only when both dates exist; the end is exclusive minus one day and never before the start, as
@@ -182,7 +185,7 @@
 - [ ] **Step 1: Failing tests.** The base case:
   - memo `{ id: "RCM-1", customer_id: "RCU-1", remaining_amount: { amount: "80.00", currency: "USD" }, applications: [{
     id: "RA-9", invoice_id: "RIN-7", amount: { amount: "10.00", currency: "USD" }, application_date: "2026-12-01" }],
-    external_references: [{ type: "Customer_Custom", id: "CM-0001" }] }`;
+    external_references: [{ type: "dealhub", id: "CM-0001" }] }`;
   - invoice `{ id: "RIN-1", customer_id: "RCU-1", amount_due: { amount: "1000.00", currency: "USD" },
     external_references: [{ type: "Customer_Custom", id: "INV-1001" }] }`.
 
@@ -227,7 +230,7 @@
 
 **Interfaces:** Consumes the step ids of Tasks 2–3 and the v26 action keys and inputs (part 1).
 
-- **"Credit Memo Sync"** (async; `FIFO` only per Global Constraints), steps in this order:
+- **"Credit Memo Sync"** (async, no queue), steps in this order:
   1. `Credit Memo Sync Trigger`.
   2. `Get Credit Memo Payload`, then `Payload Valid` (Else: `Return Input Error`, ref `getCreditMemoPayload.results.response`).
   3. `Check Lines`, then `Lines Valid` (Else: `Return Line Error`).
@@ -235,14 +238,14 @@
   5. `Sync Account` (invokeFlow `Account Sync`, data `getCreditMemoPayload.results.accountSyncRequest`), then
      `Account Synced` (Else: `Return Customer Error`, ref `syncAccount.results.failure`).
   6. `Find Credit Memo` (rillet `findCreditMemoByExternalReference`: `customerId` ← `syncAccount.results.id`, type
-     `CUSTOMER_CUSTOM`, id ← `getCreditMemoPayload.results.number`), then `Credit Memo Exists`:
+     cv `External Reference Type`, id ← `getCreditMemoPayload.results.number`), then `Credit Memo Exists`:
      - Yes: none.
      - Else:
        1. `Find Products`, `Get New SKUs`, `Has New SKUs` → `Add Field Values`, all as Invoice Posted.
        2. `Resolve Products`, then `Products Resolved` (Else: `Return Product Error`).
        3. `Build Credit Memo`.
-       4. `Create Credit Memo` (rillet: `creditMemo` ← `buildCreditMemo.results`, plus `idempotencyKey` if probe 2
-          passed).
+       4. `Create Credit Memo` (rillet: `creditMemo` ← `buildCreditMemo.results`, plus `idempotencyKey` ←
+          `getCreditMemoPayload.results.idempotencyKey`).
   7. `Build Credit Memo Response`, then `Return Credit Memo Response`.
 
   All stops answer 200.
