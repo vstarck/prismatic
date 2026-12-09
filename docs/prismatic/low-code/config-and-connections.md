@@ -210,6 +210,11 @@ Sources: https://prismatic.io/docs/components/code ; llms-full #229 Code Compone
   `minLength`/`maxLength`, `pattern`, `formatMinimum`/`formatMaximum`. Custom validation works by
   passing the form data into a later data source. See the JSON Form Validation docs.
 - **Autocomplete** on `oneOf` dropdowns: set `options.autocomplete: true`.
+- **Observed (config wizard, 2026-12-09, rillet Subsidiary Mapping v23 vs v24):** the config var's name and an icon
+  head the form; Prismatic draws them outside the JSON form, so no schema or UI schema setting removes them.
+  `label: false` on a root array Control (`scope: "#"`) changed nothing visible: the add button reads "Add to" with
+  or without it. Column widths follow content: a long `oneOf` title widens its column and squeezes typed text
+  columns; no documented option widens a column (`trim` only narrows).
 - **Data Source Reset** controls what happens on reconfigure when the data source inputs change.
   **Never** (default) keeps the customer's previous data. **Prompt** offers a reset to the data source's `data`.
   **Always** overwrites with it. The YAML key is UNVERIFIED.
