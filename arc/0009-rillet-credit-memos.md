@@ -72,3 +72,4 @@ Rillet invoice once. DealHub stores the Rillet ids, and every refusal is a typed
   - Memo dates are timestamps, not local midnights (real event): a whole hour uses the invoice rule, any other value its
     UTC day.
   - Waiting on the release: backup, replace-import, designer runs, publish v35.
+- 2026-12-09: DEV draft replace-imported (approved) from `ee7e6a4`. Backup `ba2a979` (== the v34 source plus `configuration.instance.version`, the designer test configuration reference Prismatic now exports; kept on import, maintainer). Re-export == `rillet.yml` (0 diffs). The 9 existing test URLs are unchanged, plus Credit Memo Sync and Credit Memo Application Sync.
