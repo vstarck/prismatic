@@ -32,7 +32,7 @@ Rillet invoice once. DealHub stores the Rillet ids, and every refusal is a typed
 ## Tasks
 - [x] Implementation plan (`docs/superpowers/plans/2026-12-09-rillet-credit-memos-{component,integration}.md`)
 - [x] Sandbox probes (each write approved)
-- [ ] Component rillet v26: Create / Find by External Reference / Get Credit Memo, Reconcile Credit Memo Applications (built, DealHub `22bad72`, `da4841d`; to push and publish; opt-in live write test to run)
+- [ ] Component rillet v26: Create / Find by External Reference / Get Credit Memo, Reconcile Credit Memo Applications (built, DealHub `22bad72`, `da4841d`; live write test passed 2026-12-09; to push and publish)
 - [ ] Flow Credit Memo Sync
 - [ ] Flow Credit Memo Application Sync (FIFO queue)
 - [ ] Release: backup, replace-import, designer tests, publish, instance update
@@ -59,3 +59,9 @@ Rillet invoice once. DealHub stores the Rillet ids, and every refusal is a typed
   - The API version matters: v1 has no applications endpoint and ignores `customer_id`. The component sends v4.
 - 2026-12-09: Component actions built (part 1, Tasks 2–3). The four actions have mocked tests and a live read test.
   The builder check passes.
+- 2026-12-09: Opt-in live write test (approved), run once. It passed:
+  - a keyed create twice gave one memo, `LIVE-CM-1796834609260`;
+  - applying it gave `APPLIED` with remaining 0;
+  - INV-TEST-1208's amount due went to 1302.25.
+
+  The memo stays in the sandbox.
