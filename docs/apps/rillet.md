@@ -262,7 +262,8 @@ Inc." `01a25666-…`, US subsidiary, product Enterprise Package, 1.00 USD each.
   - The component always sends `4`. A probe script must send it too.
 - **References:** `CUSTOMER_CUSTOM` is refused, on v1 and v4: 400 `ExternalReferenceTypeNotFound` *"External reference
   type does not exist: CUSTOMER_CUSTOM. Add it under Settings → External References, or register it with
-  POST /external-reference-types on API v4"*. Rillet's restricted types are for revenue-recognition-only invoices.
+  POST /external-reference-types on API v4"*. Inference, not stated by Rillet: its integration types (`CUSTOMER_CUSTOM` among them) exist only for revenue-recognition-only
+  invoices.
   - The org type `dealhub` is accepted, and stored and returned as sent.
   - So memos carry `dealhub` = the DealHub number, like customers.
 - **Create:**

@@ -81,6 +81,15 @@ The memo flow is the same in both approaches.
 
 ## Design
 
+> **Superseded by the probes (2026-12-09, `docs/apps/rillet.md` "Credit memos"):**
+> - Rillet refuses `CUSTOMER_CUSTOM` on credit memos. Every "`CUSTOMER_CUSTOM` = the DealHub number" below means, for
+>   memos, the type in config var "External Reference Type" (`dealhub`, as customers). That holds for Build Credit Memo,
+>   Find Credit Memo, and the "not ours" check of the memo. Invoices keep `CUSTOMER_CUSTOM`.
+> - The Idempotency-Key is honoured, so the memo flow uses it and has no queue.
+> - Rillet also refuses a duplicate memo number.
+>
+> The integration plan carries these changes.
+
 ### Before building: sandbox probes (each write approved by the maintainer)
 
 1. **Create a memo.** `POST /credit-memos` for a sandbox customer:
