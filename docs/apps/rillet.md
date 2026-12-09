@@ -247,6 +247,45 @@ Storage keeps `dealhub` = `Add On` as the maintainer's UI example).
 - `GET /invoices/{id}` returns item `quantity` as a string (`"1.0000000000"`), amounts as Rillet formats them (`"1200.3"`).
 - A deleted payment can't be listed, so polling can't detect deletions (inference: there is no deleted filter or tombstone in the spec).
 
+## Credit memos
+
+Source: a probe script with approved writes (`.tmp/probe-credit-memos.mjs`), sandbox, 2026-12-09. Customer "Acme Test
+Inc." `01a25666-…`, US subsidiary, product Enterprise Package, 1.00 USD each.
+
+- **API version matters.**
+  - Without `X-Rillet-API-Version: 4` (v1), the memo has `invoice_id` and status `UNPAID`, with no `applications` and no
+    `remaining_amount`, and `POST /credit-memos/{id}/applications` is a 404 *"No endpoint POST /public/api/v1/…"*.
+    `GET /credit-memos?customer_id=` ignores the filter.
+  - With `4`, everything is as in the spec: `status` `UNAPPLIED`/`APPLIED`, `applied_amount`, `remaining_amount`,
+    `applications[{ id, credit_memo_id, invoice_id, invoice_number, amount, application_date }]`, and a working
+    `customer_id` filter.
+  - The component always sends `4`. A probe script must send it too.
+- **References:** `CUSTOMER_CUSTOM` is refused, on v1 and v4: 400 `ExternalReferenceTypeNotFound` *"External reference
+  type does not exist: CUSTOMER_CUSTOM. Add it under Settings → External References, or register it with
+  POST /external-reference-types on API v4"*. Rillet's restricted types are for revenue-recognition-only invoices.
+  - The org type `dealhub` is accepted, and stored and returned as sent.
+  - So memos carry `dealhub` = the DealHub number, like customers.
+- **Create:**
+  - 200, `credit_memo_number` kept as sent.
+  - Currency from the line amounts (USD).
+  - `revenue.period` defaults to the memo date, with the product's pattern and account.
+  - The amount comes back normalized (`"1"`).
+- **A duplicate number is refused:** 400 `DuplicateExternalCreditMemoNumber` *"A credit memo with number … already
+  exists"*, on v1 and v4, and nothing is created. Whether the check is org-wide or per subsidiary is not tested.
+- **`Idempotency-Key` is honoured** on `POST /credit-memos`, on v1 and v4: the same key twice gives 200 both times, the
+  same id, and one memo.
+- **Applying to a `REVENUE_RECOGNITION_ONLY` invoice works** (v4, INV-TEST-1208, 1.00 USD).
+  - The memo becomes `APPLIED`, `remaining_amount` 0, one application with its id.
+  - The invoice goes from `UNPAID` to `PARTIALLY_CREDITED`, and `amount_due` from 1304.25 to 1303.25.
+  - **Not a payment:** `GET /invoices/{id}/payments` and `GET /invoice-payments?updated.gt=` stay empty.
+  - Rillet sent webhook `INVOICE` / `UPDATED` for the invoice, one second later, not `PAYMENT_UPDATED`. Our "Rillet
+    Webhook" flow logged `event_not_handled`.
+- Pre-loaded sandbox memos (`CM00000000x`, GBP and USD) show the same outcome: an applied invoice is
+  `PARTIALLY_CREDITED`/`CREDITED`, and its payments list is empty.
+- Probe objects stay in the sandbox:
+  - `PROBE-CM-1796833820`, applied to INV-TEST-1208;
+  - `PROBE-CM-1796833820-K` and `-K4`, unapplied.
+
 ## Webhooks
 
 | Topic | Fact |
