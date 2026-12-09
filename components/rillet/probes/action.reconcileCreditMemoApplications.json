@@ -1,0 +1,57 @@
+{
+  "connection": {
+    "key": "rilletApiKey",
+    "values": {
+      "environment": "sandbox"
+    }
+  },
+  "cases": [
+    {
+      "name": "reconciled",
+      "expect": "success",
+      "inputs": {
+        "creditMemoId": "cm_1",
+        "applications": "[{\"invoice_id\": \"inv_1\", \"amount\": {\"amount\": \"50.00\", \"currency\": \"USD\"}, \"application_date\": \"2026-12-09\"}]"
+      },
+      "http": [
+        {
+          "method": "POST",
+          "url": "https://sandbox.api.rillet.com/credit-memos/cm_1/applications",
+          "status": 200,
+          "body": {
+            "id": "cm_1",
+            "credit_memo_number": "CM-1001",
+            "address": {
+              "line1": "{{PII}}"
+            },
+            "status": "APPLIED",
+            "applications": [
+              {
+                "id": "app_1",
+                "invoice_id": "inv_1"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "api error echoes the request",
+      "expect": "error",
+      "inputs": {
+        "creditMemoId": "cm_1",
+        "applications": "[{\"invoice_id\": \"inv_1\", \"amount\": {\"amount\": \"50.00\", \"currency\": \"USD\"}, \"application_date\": \"2026-12-09\"}]"
+      },
+      "http": [
+        {
+          "method": "POST",
+          "url": "https://sandbox.api.rillet.com/credit-memos/cm_1/applications",
+          "status": 422,
+          "body": {
+            "detail": "Cannot apply for {{PII}}"
+          }
+        }
+      ]
+    }
+  ]
+}

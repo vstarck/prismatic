@@ -1,0 +1,50 @@
+{
+  "connection": {
+    "key": "rilletApiKey",
+    "values": {
+      "environment": "sandbox"
+    }
+  },
+  "cases": [
+    {
+      "name": "created",
+      "expect": "success",
+      "inputs": {
+        "creditMemo": "{\"credit_memo_number\": \"CM-1001\", \"customer_id\": \"cus_1\", \"credit_memo_date\": \"2026-12-09\", \"external_references\": [{\"type\": \"dealhub\", \"id\": \"CM-1001\"}], \"items\": [{\"description\": \"Support\", \"price\": {\"product_id\": \"prod_1\", \"quantity\": 1, \"amount_per_unit\": {\"amount\": \"80.00\", \"currency\": \"USD\"}}}]}"
+      },
+      "http": [
+        {
+          "method": "POST",
+          "url": "https://sandbox.api.rillet.com/credit-memos",
+          "status": 200,
+          "body": {
+            "id": "cm_1",
+            "credit_memo_number": "CM-1001",
+            "address": {
+              "line1": "{{PII}}"
+            },
+            "status": "UNAPPLIED"
+          }
+        }
+      ]
+    },
+    {
+      "name": "api error echoes the request",
+      "expect": "error",
+      "inputs": {
+        "creditMemo": "{\"credit_memo_number\": \"CM-1001\", \"customer_id\": \"cus_1\", \"credit_memo_date\": \"2026-12-09\", \"external_references\": [{\"type\": \"dealhub\", \"id\": \"CM-1001\"}], \"items\": [{\"description\": \"Support\", \"price\": {\"product_id\": \"prod_1\", \"quantity\": 1, \"amount_per_unit\": {\"amount\": \"80.00\", \"currency\": \"USD\"}}}]}"
+      },
+      "http": [
+        {
+          "method": "POST",
+          "url": "https://sandbox.api.rillet.com/credit-memos",
+          "status": 400,
+          "body": {
+            "title": "DuplicateExternalCreditMemoNumber",
+            "detail": "A credit memo for {{PII}} already exists"
+          }
+        }
+      ]
+    }
+  ]
+}
