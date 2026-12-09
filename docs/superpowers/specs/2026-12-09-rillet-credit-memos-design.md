@@ -163,8 +163,9 @@ Errors return 200 `{ error }`, as in Payment Sync. Logs carry ids, amounts and c
 The FIFO queue (one run at a time) is my call. One DealHub "Apply to Invoices" can send one event per invoice at once.
 With a full-reconcile endpoint, two parallel runs each read the memo, add their own application and post: the second
 post removes the first.
-- The queue's low-code YAML key is UNVERIFIED (`docs/prismatic/low-code/patterns.md`). Take it from Prismatic's example
-  export, then check in the designer that it imports and runs.
+- The queue's YAML key is known: `queueConfig { singletonExecutions: false, usesFifoQueue: true }`, already used by
+  Update Invoice Payments and Rillet Account Sync (`integrations/rillet/build-yaml.mjs`, `FIFO`, keys from a scratch
+  export). Still to check: how the router behaves with a queued run.
 - The queue is **required**. A re-read after the post can't replace it: the later run removes the earlier run's
   application after that run has already checked and reported success. If the queue can't be set, the application flow
   doesn't ship: stop and bring it back to the maintainer.
