@@ -6,6 +6,7 @@ One list across all arcs: what's open, who it waits on, and where the details li
 Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision or a UI action) · **@DealHub** (client).
 
 ## Now
+- [ ] Push `DEV-51920` and publish rillet v26 (credit memo actions): `npm run builder -- publish rillet --org dev --confirm dev`; then we record it. Before that, approve one run of the opt-in live write test (one 1.00 USD memo applied to INV-TEST-1208) · 0009 · @maintainer
 - [ ] Payment date sent to DealHub: `sync-payment.cjs` sends `<date>T12:00:00Z`, in the future for a same-day Rillet payment synced before 12:00 UTC; Campfire clamps it to the past, citing a DealHub rule ("date must be in the past", unverified). Check: did a same-day sync before noon ever fail? Else clamp to `min(noon, now)` · 0007 · @us
 - [ ] Send DealHub the Campfire review `docs/outbox/2026-12-08-campfire-review.md` (2 security, 9 behavior, 1 maintenance) · @maintainer
 - [ ] Test invoice in the DealHub sandbox with a discount, tax and quantity > 1 (replaces the quantity/amount questions): settles whether line `amount` is after discount, how tax arrives, `quantity` vs `precisionQuantity` (we send `quantity`, NetSuite's default) · 0005 · @maintainer (create) + @us (read the event)

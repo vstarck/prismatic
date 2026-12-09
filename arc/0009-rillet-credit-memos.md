@@ -23,16 +23,16 @@ Rillet invoice once. DealHub stores the Rillet ids, and every refusal is a typed
 - Approach B: mirroring DealHub's per-invoice totals.
 
 ## Exit criteria
-- [ ] Sandbox probes done (create, Idempotency-Key, apply to a `REVENUE_RECOGNITION_ONLY` invoice), with results in `docs/apps/rillet.md`
+- [x] Sandbox probes done (create, Idempotency-Key, apply to a `REVENUE_RECOGNITION_ONLY` invoice), with results in `docs/apps/rillet.md` (2026-12-09)
 - [ ] DealHub → Rillet: a posted memo appears in Rillet with DealHub's number, and DealHub stores its id (end-to-end, DEV)
 - [ ] DealHub → Rillet: applying it to an invoice in DealHub applies it in Rillet, and DealHub stores the id (end-to-end, DEV)
 - [ ] Re-sent memo and application events create nothing twice (designer tests)
 - [ ] Rules tested (`npm test`), component v26 published, build sheet and importable YAML committed
 
 ## Tasks
-- [ ] Implementation plan
-- [ ] Sandbox probes (each write approved)
-- [ ] Component rillet v26: Create / Find by External Reference / Get Credit Memo, Reconcile Credit Memo Applications
+- [x] Implementation plan (`docs/superpowers/plans/2026-12-09-rillet-credit-memos-{component,integration}.md`)
+- [x] Sandbox probes (each write approved)
+- [ ] Component rillet v26: Create / Find by External Reference / Get Credit Memo, Reconcile Credit Memo Applications (built, DealHub `22bad72`, `da4841d`; to push and publish; opt-in live write test to run)
 - [ ] Flow Credit Memo Sync
 - [ ] Flow Credit Memo Application Sync (FIFO queue)
 - [ ] Release: backup, replace-import, designer tests, publish, instance update
@@ -49,3 +49,13 @@ Rillet invoice once. DealHub stores the Rillet ids, and every refusal is a typed
 - 2026-12-09: Arc opened. The maintainer picked approach A (Campfire's way) and approved the design. A builder check
   raised four questions (FIFO fallback, credits leaking into payment flows, duplicate memos without a key, the
   reference format); all settled in the design.
+- 2026-12-09: Probes (approved writes, `docs/apps/rillet.md` "Credit memos"). The gate passed:
+  - Applying works on a `REVENUE_RECOGNITION_ONLY` invoice (`PARTIALLY_CREDITED`). It isn't a payment: Rillet sends
+    webhook `INVOICE/UPDATED`, which we ignore.
+  - The Idempotency-Key is honoured, and a duplicate memo number is refused.
+  - Changes to the design, from the evidence:
+    - Memos refuse `CUSTOMER_CUSTOM`, so they carry the org type `dealhub` (config var "External Reference Type").
+    - The memo flow uses the key, with no queue.
+  - The API version matters: v1 has no applications endpoint and ignores `customer_id`. The component sends v4.
+- 2026-12-09: Component actions built (part 1, Tasks 2–3). The four actions have mocked tests and a live read test.
+  The builder check passes.
