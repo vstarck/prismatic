@@ -1,9 +1,9 @@
 {
-  "version": 24,
-  "signature": "547268fd6428d167941c7a482d01840dce1dd8d2",
-  "date": "2026-12-09T13:41:06.805Z",
-  "componentCommit": "0ded4eb4da6526fad2b8af2134edc9d2fe221f7d",
-  "repoCommit": "e5b36deb10d2bafd36e1ed9e6ce0ad13be657060",
+  "version": 25,
+  "signature": "559ebc2fe39a53b7638aef079ac8550ba5c27250",
+  "date": "2026-12-09T14:13:22.768Z",
+  "componentCommit": "bb85b4bbdb9b5ecd27b718e66cafd9d3974d36cf",
+  "repoCommit": "7014378b3c40dd57ac8e08b93ac462d38fc8a6a2",
   "surface": {
     "actions": {
       "addFieldValues": {
@@ -224,6 +224,10 @@
           },
           "extraColumns": {
             "type": "code",
+            "required": false
+          },
+          "headerColumn": {
+            "type": "string",
             "required": false
           },
           "keyColumn": {
