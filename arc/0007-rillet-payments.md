@@ -23,7 +23,7 @@ FX (cross-currency) payments.
 
 ## Exit criteria
 - [x] Rillet → DealHub: a payment recorded in Rillet on a synced invoice appears on the DealHub invoice (end-to-end, DEV; 2026-11-26)
-- [ ] DealHub → Rillet: a payment recorded in DealHub appears on the Rillet invoice (end-to-end, DEV)
+- [x] DealHub → Rillet: a payment recorded in DealHub appears on the Rillet invoice (end-to-end, DEV; 2026-12-09, PAY-2GEJ9QN2)
 - [ ] Re-sent events and retries create no duplicate payments, in either direction
 - [ ] A payment synced one way does not come back the other way (no echo)
 - [ ] Mapping and dedup rules tested (`npm test`), build sheet and importable YAML committed
@@ -106,10 +106,10 @@ FX (cross-currency) payments.
       keyed POST on 5xx, dropped connection and 409 (not on timeout). Published as `rillet` v15 to DEV (2026-12-01);
       live write test passed (same key twice → one payment)
 - [ ] Flow, steps, tests, YAML; mocked runs; end-to-end with DealHub
-- [ ] Capture a real "Payment Sync" event: placeholder flow built 2026-12-08 (design `2026-12-08-rillet-payment-sync-placeholder-design.md`); scope outbound only (DealHub: bidirectional not a concern). Next: release v32, instance "Payment Sync" setting → Outbound only, DealHub switches the tenant, one payment
+- [x] Capture a real "Payment Sync" event: placeholder flow built 2026-12-08 (design `2026-12-08-rillet-payment-sync-placeholder-design.md`); scope outbound only (DealHub: bidirectional not a concern). Captured 2026-12-08 from DealHub's Campfire instance (`docs/apps/dealhub-billy.md`)
 - [ ] Design inputs from DealHub's Campfire Payment Sync (review 2026-12-08; its payload paths are guesses, not a real event): checks before writing (invoice voided, currency mismatch, amount above Rillet's `amount_due`, `payment.state` successful only); book the amount applied to this invoice (SettlementApplication), not the whole payment; a deterministic per-DealHub-payment marker looked up before creating (Rillet payments take none: our Idempotency Key covers retries within its window); never a "first bank account" fallback
 - [ ] Phase 2 design approved 2026-12-08 (`docs/superpowers/specs/2026-12-08-rillet-outbound-payments-design.md`): one direction per instance ("Payment Sync" None / Outbound / Inbound, default None), cash account per subsidiary (Rillet Bank Account column). Component part built (rillet v23 Subsidiary Mapping, DealHub `316da76`, `acc042c`): publish, then the integration plan
-- [ ] Integration part built (plan `2026-12-08-rillet-outbound-payments-integration.md`): direction setting, Subsidiaries form from v23 (entities typed: the spike showed a hidden string var can't feed the form), Payment Sync flow; mocked runs 11–13. Released as v33 (2026-12-08; designer runs 11–13 passed). Next: instance update, DealHub switches the tenant, end-to-end payment
+- [ ] Integration part built (plan `2026-12-08-rillet-outbound-payments-integration.md`): direction setting, Subsidiaries form from v23 (entities typed: the spike showed a hidden string var can't feed the form), Payment Sync flow; mocked runs 11–13. Released as v33 (2026-12-08; designer runs 11–13 passed). Outbound end to end on the instance 2026-12-09 (PAY-2GEJ9QN2)
 
 ## Findings (2026-11-19)
 Sources: PRD stories 11–14, the sandbox spike (`docs/apps/rillet.md`, Invoice payments), DealHub's Xero and NetSuite code
@@ -411,3 +411,14 @@ Send to DealHub's developers (maintainer: they will make reasonable changes). R1
   subsidiary on the Subsidiaries page; DHUK account `BANK-1X6X9NM` created by the maintainer; all UK payments synced),
   v29 (flow "Rillet Payments Sync", on-demand catch-up, `rillet` v21 List Payments Updated Since), v30 ("DealHub Bank
   Account Id" removed). Gap behind v29: webhook-only retries; PRD Story 12 and NetSuite poll. Phase 2 (schedule) open.
+- 2026-12-09: Outbound end to end on the instance (v33, "Payment Sync" = Outbound, tenant switched by DealHub): DealHub
+  payment PAY-2GEJ9QN2 ($1.00 USD, 2026-12-09, bank "DH UK - Default Account") on DH-UK0000000004 → Payment Sync run
+  (12:59:15Z, 12 steps, SUCCESS: Get Invoice, List Banks, List Invoice Payments, Check Payment OK, not already recorded,
+  Create Invoice Payment) → Rillet payment `01a25ae3-1099-…` ($1, 2026-12-09, UNCLEARED, account 11112 = the UK row's
+  Rillet Bank Account); answer `{ id, tranId: <Rillet id>, message: "Success. … PARTIALLY_PAID." }`. Rillet's webhook
+  for that write → Update Invoice Payments stopped at Return Switched Off (Inbound On → Else): no echo back to DealHub.
+- 2026-12-09: Second outbound payment PAY-Q3TPPX7B ($3.33, DH-UK0000000004): same path (Payment Sync 12 steps; webhook
+  → Update Invoice Payments stopped at the gate) → Rillet `01a25ae6-ccee-…` (account 11112, "Mercury Checking UK" in
+  Rillet's UI). **DealHub side confirmed:** ERP Sync Status Success, ERP Internal ID = the Rillet payment id, message
+  "Payment Sync run SUCCESSFULLY." (the router's text, not ours, as for invoices). Rillet shows $5.33 paid of $1,100.
+  Each Payment Sync was followed ~1.5 min later by a 4-step "Dealhub Callback" run (the router's callback).

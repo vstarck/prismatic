@@ -6,12 +6,10 @@ One list across all arcs: what's open, who it waits on, and where the details li
 Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision or a UI action) · **@DealHub** (client).
 
 ## Now
-- [ ] **Outbound end to end** (instance on v33 since 2026-12-08, Payment Sync = Inbound, Rillet Bank Account per row; inbound verified: PAY-88V9VVWK): when DealHub switches the tenant to outbound, set "Payment Sync" = `Outbound (DealHub -> Rillet)` and record one DealHub payment on a synced invoice (e.g. INV-000012, $90 due); DealHub shows Success with the Rillet payment id · 0007 · @DealHub + @maintainer
 - [ ] Payment date sent to DealHub: `sync-payment.cjs` sends `<date>T12:00:00Z`, in the future for a same-day Rillet payment synced before 12:00 UTC; Campfire clamps it to the past, citing a DealHub rule ("date must be in the past", unverified). Check: did a same-day sync before noon ever fail? Else clamp to `min(noon, now)` · 0007 · @us
 - [ ] Send DealHub the Campfire review `docs/outbox/2026-12-08-campfire-review.md` (2 security, 9 behavior, 1 maintenance) · @maintainer
 - [ ] Test invoice in the DealHub sandbox with a discount, tax and quantity > 1 (replaces the quantity/amount questions): settles whether line `amount` is after discount, how tax arrives, `quantity` vs `precisionQuantity` (we send `quantity`, NetSuite's default) · 0005 · @maintainer (create) + @us (read the event)
 - [ ] Decide: show Rillet's error text in DealHub's message (old outbox A3, TARGET Q27)? NetSuite passes its ERP's text; Rillet's `detail` can echo customer data · 0005 · @maintainer
-- [ ] **Capture a real "Payment Sync" event** (v32 placeholder flow): (1) instance to v32; (2) instance setting "Payment Sync" → `Outbound only (DealHub -> Rillet)` (stops the inbound path quietly); (3) DealHub's dev switches the sandbox tenant to outbound; (4) one payment in DealHub on an invoice synced to Rillet (e.g. INV-000012); then we read the run's trigger body and design Phase 2 · 0007 · @maintainer + @DealHub
 - [ ] A Rillet customer edit still reaches Rillet Account Sync (unchanged since v22; instance now on v23) · 0008 · @maintainer
 - [ ] **Next: update the instance to v30** (Configuration page loses "DealHub Bank Account Id"; Subsidiaries rows already carry ENT-1 → `BANK-9FYFPGN`, DHUK → `BANK-1X6X9NM`); the next payment on either entity confirms it · 0007 · @maintainer
 - [ ] v23 instance checks, remaining: (2) an executed order for a new account → customer created, DealHub account SUCCESS with the Rillet id (first real router callback on the new answer), then its invoice found by ERP id; (3) rename that account in DealHub, new invoice → Rillet name changes, Rillet Account Sync logs the echo. Check (1) done 2026-12-07 (INV-000011, DH-UK0000000003: "changed: nothing", created, callbacks SUCCESS) · 0008 · @maintainer
@@ -26,7 +24,6 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 
 ## Waiting on DealHub
 - [ ] "Bank account required" flag on payments (outbox Q4): if DealHub turns it off, the per-subsidiary DealHub Bank Account (v28, temporary) can go · 0007 · @DealHub
-- [ ] Payments: a real "Payment Sync" payload and an outbound sandbox tenant (outbox Q9, Phase 2) · 0007 · @DealHub
 
 - [ ] Payments: sign of VOID_PAYMENT / UNAPPLY_CREDIT amounts, or an invoice balance (outbox Q3); the rest of the wished API (typed errors, idempotent `syncPayment`) dropped as nice-to-have · 0007 · @DealHub
 
@@ -61,6 +58,7 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 - [ ] `rillet` Find Customer / Create Customer return the whole Rillet customer, but the flows read only `id` (personal data only where used, 2026-12-02): return less, or a slimmer action · 0005 · @us
 
 ## Done
+- [x] 2026-12-09: Outbound end to end on the instance (v33, Payment Sync = Outbound, tenant switched by DealHub): DealHub PAY-2GEJ9QN2 ($1.00) on DH-UK0000000004 → Rillet payment `01a25ae3-…` (account 11112), answer carries the Rillet id; Rillet's webhook for it stopped at the Outbound gate (no echo). Second payment PAY-Q3TPPX7B ($3.33) → `01a25ae6-…`: DealHub shows ERP Sync Status Success with that id. Also closes the v32 "capture a real Payment Sync event" item and the DealHub wait for a payload and an outbound tenant · 0007
 - [x] 2026-12-08: v33 published (Phase 2: Payment Sync DealHub → Rillet, one direction per instance, Subsidiaries form from rillet v23 with Rillet Bank Account, DealHub API Key removed); designer runs 11–13 passed (run 11: one $10 payment on INV-000012, idempotent re-send) · 0007
 - [x] 2026-12-08: rillet v23 published to DEV (Subsidiary Mapping: key options, extra columns, Rillet Bank Account; from DealHub `8b1e8e2`) · 0007
 - [x] 2026-12-08: Product mapping verified end to end on the instance (v31): INV-000012 → Add On; DH-UK0000000004 → Add On + Enterprise Package (UK subsidiary) · 0005
