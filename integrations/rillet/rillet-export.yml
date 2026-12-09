@@ -18,6 +18,9 @@ configPages:
     name: Subsidiaries
     tagline: ''
     userLevelConfigured: false
+configuration:
+  instance:
+    version: 59c2d0ac-1ce6-487d-b39a-71af3847c897
 defaultInstanceProfile: Default Instance Profile
 definitionVersion: 7
 description: >-
@@ -356,7 +359,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 24
+            version: 25
           key: findInvoiceByExternalReference
         description: ''
         inputs:
@@ -607,7 +610,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 24
+                    version: 25
                   key: findProductsByFieldValues
                 description: ''
                 inputs:
@@ -660,7 +663,7 @@ flows:
                           component:
                             isPublic: false
                             key: rillet
-                            version: 24
+                            version: 25
                           key: addFieldValues
                         description: ''
                         inputs:
@@ -1023,7 +1026,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 24
+                    version: 25
                   key: createInvoice
                 description: ''
                 inputs:
@@ -1257,7 +1260,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 24
+            version: 25
           key: findCustomerByExternalReference
         description: ''
         errorConfig:
@@ -1396,7 +1399,7 @@ flows:
                           component:
                             isPublic: false
                             key: rillet
-                            version: 24
+                            version: 25
                           key: createCustomer
                         description: ''
                         errorConfig:
@@ -1798,7 +1801,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 24
+            version: 25
           key: rilletWebhook
         description: ''
         inputs:
@@ -2043,7 +2046,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 24
+            version: 25
           key: getInvoice
         description: ''
         inputs:
@@ -2144,7 +2147,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 24
+            version: 25
           key: listInvoicePayments
         description: ''
         inputs:
@@ -2666,7 +2669,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 24
+            version: 25
           key: getCustomer
         description: ''
         inputs:
@@ -3022,7 +3025,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 24
+                    version: 25
                   key: getCustomer
                 description: ''
                 errorConfig:
@@ -3045,7 +3048,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 24
+                    version: 25
                   key: findCustomerByExternalReference
                 description: ''
                 errorConfig:
@@ -3190,7 +3193,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 24
+                    version: 25
                   key: createCustomer
                 description: ''
                 errorConfig:
@@ -3223,7 +3226,7 @@ flows:
                           component:
                             isPublic: false
                             key: rillet
-                            version: 24
+                            version: 25
                           key: findCustomerByExternalReference
                         description: ''
                         errorConfig:
@@ -3265,7 +3268,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 24
+                    version: 25
                   key: updateCustomerFields
                 description: ''
                 errorConfig:
@@ -3638,7 +3641,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 24
+                    version: 25
                   key: listPaymentsUpdatedSince
                 description: ''
                 inputs:
@@ -3924,7 +3927,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 24
+            version: 25
           key: getInvoice
         description: ''
         inputs:
@@ -3939,7 +3942,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 24
+            version: 25
           key: listBankAccounts
         description: ''
         inputs:
@@ -3951,7 +3954,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 24
+            version: 25
           key: listInvoicePayments
         description: ''
         inputs:
@@ -4142,7 +4145,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 24
+                    version: 25
                   key: createInvoicePayment
                 description: ''
                 inputs:
@@ -4240,7 +4243,7 @@ requiredConfigVars:
       component:
         isPublic: false
         key: rillet
-        version: 24
+        version: 25
       key: rilletApiKey
     dataType: connection
     inputs:
@@ -4312,7 +4315,7 @@ requiredConfigVars:
       component:
         isPublic: false
         key: rillet
-        version: 24
+        version: 25
       key: subsidiaryMapping
     dataType: jsonForm
     defaultValue: ''
@@ -4341,6 +4344,13 @@ requiredConfigVars:
           [{"title":"DealHub Bank Account","description":"BANK-…: the DealHub
           bank account for payments on this subsidiary's invoices. Empty: none
           is sent."}]
+      headerColumn:
+        meta:
+          orgOnly: true
+          visibleToCustomerDeployer: false
+          visibleToOrgDeployer: false
+        type: value
+        value: Rillet Subsidiary
       keyColumn:
         meta:
           orgOnly: true
