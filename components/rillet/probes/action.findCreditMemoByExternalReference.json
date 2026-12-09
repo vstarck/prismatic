@@ -1,0 +1,101 @@
+{
+  "connection": {
+    "key": "rilletApiKey",
+    "values": {
+      "environment": "sandbox"
+    }
+  },
+  "cases": [
+    {
+      "name": "found on page 2",
+      "expect": "success",
+      "inputs": {
+        "customerId": "cus_1",
+        "externalReferenceType": "dealhub",
+        "externalReferenceId": "CM-1001"
+      },
+      "http": [
+        {
+          "method": "GET",
+          "url": "https://sandbox.api.rillet.com/credit-memos?customer_id=cus_1&limit=100",
+          "status": 200,
+          "body": {
+            "credit_memos": [
+              {
+                "id": "cm_0",
+                "customer_id": "cus_1",
+                "external_references": []
+              }
+            ],
+            "pagination": {
+              "next_cursor": "c2"
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "url": "https://sandbox.api.rillet.com/credit-memos?customer_id=cus_1&limit=100&cursor=c2",
+          "status": 200,
+          "body": {
+            "credit_memos": [
+              {
+                "id": "01a25ba4-6012-7317-a6c5-2f3da54e465e",
+                "credit_memo_number": "CM-1001",
+                "customer_id": "cus_1",
+                "address": {
+                  "line1": "{{PII}}"
+                },
+                "external_references": [
+                  {
+                    "type": "dealhub",
+                    "id": "CM-1001"
+                  }
+                ]
+              }
+            ],
+            "pagination": {}
+          }
+        }
+      ]
+    },
+    {
+      "name": "not found",
+      "expect": "success",
+      "inputs": {
+        "customerId": "cus_1",
+        "externalReferenceType": "dealhub",
+        "externalReferenceId": "CM-1001"
+      },
+      "http": [
+        {
+          "method": "GET",
+          "url": "https://sandbox.api.rillet.com/credit-memos?customer_id=cus_1&limit=100",
+          "status": 200,
+          "body": {
+            "credit_memos": [],
+            "pagination": {}
+          }
+        }
+      ]
+    },
+    {
+      "name": "api error echoes the request",
+      "expect": "error",
+      "inputs": {
+        "customerId": "cus_1",
+        "externalReferenceType": "dealhub",
+        "externalReferenceId": "CM-1001"
+      },
+      "http": [
+        {
+          "method": "GET",
+          "url": "https://sandbox.api.rillet.com/credit-memos?customer_id=cus_1&limit=100",
+          "status": 422,
+          "body": {
+            "detail": "Unprocessable for {{PII}}"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,73 @@
+{
+  "connection": {
+    "key": "rilletApiKey",
+    "values": {
+      "environment": "sandbox"
+    }
+  },
+  "cases": [
+    {
+      "name": "found",
+      "expect": "success",
+      "inputs": {
+        "creditMemoId": "01a25ba4-6012-7317-a6c5-2f3da54e465e"
+      },
+      "http": [
+        {
+          "method": "GET",
+          "url": "https://sandbox.api.rillet.com/credit-memos/01a25ba4-6012-7317-a6c5-2f3da54e465e",
+          "status": 200,
+          "body": {
+            "id": "01a25ba4-6012-7317-a6c5-2f3da54e465e",
+            "credit_memo_number": "CM-1001",
+            "customer_id": "cus_1",
+            "address": {
+              "line1": "{{PII}}"
+            },
+            "external_references": [
+              {
+                "type": "dealhub",
+                "id": "CM-1001"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "not found",
+      "expect": "success",
+      "inputs": {
+        "creditMemoId": "01a25ba4-6012-7317-a6c5-2f3da54e465e"
+      },
+      "http": [
+        {
+          "method": "GET",
+          "url": "https://sandbox.api.rillet.com/credit-memos/01a25ba4-6012-7317-a6c5-2f3da54e465e",
+          "status": 404,
+          "body": {
+            "title": "Not Found",
+            "detail": "No credit memo for {{PII}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "api error echoes the request",
+      "expect": "error",
+      "inputs": {
+        "creditMemoId": "01a25ba4-6012-7317-a6c5-2f3da54e465e"
+      },
+      "http": [
+        {
+          "method": "GET",
+          "url": "https://sandbox.api.rillet.com/credit-memos/01a25ba4-6012-7317-a6c5-2f3da54e465e",
+          "status": 422,
+          "body": {
+            "detail": "Unprocessable credit memo for {{PII}}"
+          }
+        }
+      ]
+    }
+  ]
+}
