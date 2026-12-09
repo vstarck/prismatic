@@ -1,0 +1,51 @@
+---
+id: 0009
+title: Rillet credit memos (DealHub → Rillet)
+status: active
+started: 2026-12-09
+finished:
+depends_on: [0005, 0007]
+---
+
+# 0009. Rillet credit memos (DealHub → Rillet)
+
+DealHub's next request (daily, 2026-12-09). There is no PRD. DealHub's dev: "just copy whatever Campfire does"
+(Campfire flows #9 and #10). This answers TARGET Q23. Design: `docs/superpowers/specs/2026-12-09-rillet-credit-memos-design.md`
+(approach A, approved by the maintainer 2026-12-09).
+
+## Goal
+A posted DealHub credit memo appears in Rillet once, and each credit application in DealHub applies it to the matching
+Rillet invoice once. DealHub stores the Rillet ids, and every refusal is a typed FAILURE in DealHub.
+
+## Out of scope
+- DealHub memo actions other than posting and applying: void, refund, unapply (refused, typed).
+- Memos with tax (refused, typed). Invoice Cancelled. Memo edits after sync. Rillet → DealHub memo events.
+- Approach B: mirroring DealHub's per-invoice totals.
+
+## Exit criteria
+- [ ] Sandbox probes done (create, Idempotency-Key, apply to a `REVENUE_RECOGNITION_ONLY` invoice), with results in `docs/apps/rillet.md`
+- [ ] DealHub → Rillet: a posted memo appears in Rillet with DealHub's number, and DealHub stores its id (end-to-end, DEV)
+- [ ] DealHub → Rillet: applying it to an invoice in DealHub applies it in Rillet, and DealHub stores the id (end-to-end, DEV)
+- [ ] Re-sent memo and application events create nothing twice (designer tests)
+- [ ] Rules tested (`npm test`), component v26 published, build sheet and importable YAML committed
+
+## Tasks
+- [ ] Implementation plan
+- [ ] Sandbox probes (each write approved)
+- [ ] Component rillet v26: Create / Find by External Reference / Get Credit Memo, Reconcile Credit Memo Applications
+- [ ] Flow Credit Memo Sync
+- [ ] Flow Credit Memo Application Sync (FIFO queue)
+- [ ] Release: backup, replace-import, designer tests, publish, instance update
+- [ ] End to end: CM-000002 "Sync To ERP", then apply it to DH-UK0000000004
+- [ ] Docs: TARGET (Q23, flows, change log), README build sheet, component README/card, docs/apps
+
+## Open questions
+- Does DealHub list CREDIT settlements in `getPaymentsByInvoiceInternalId`? This decides approach B, and whether the
+  inbound balance (`sync-payment.cjs`) is right on credited invoices.
+- Does DealHub send credit memo events only for flows the integration has? Our instance received none for
+  CM-000001 and CM-000002.
+
+## Log
+- 2026-12-09: Arc opened. The maintainer picked approach A (Campfire's way) and approved the design. A builder check
+  raised four questions (FIFO fallback, credits leaking into payment flows, duplicate memos without a key, the
+  reference format); all settled in the design.

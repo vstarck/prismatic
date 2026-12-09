@@ -30,5 +30,6 @@ right now, and when is it done?"
 | [0006](0006-component-builder.md) | Component builder | active |
 | [0007](0007-rillet-payments.md) | Rillet payments ⇄ DealHub | active |
 | [0008](0008-rillet-account-sync.md) | Rillet account sync ⇄ DealHub | active |
+| [0009](0009-rillet-credit-memos.md) | Rillet credit memos (DealHub → Rillet) | active |
 
 Open items across all arcs: [`TODO.md`](../TODO.md).

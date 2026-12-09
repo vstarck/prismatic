@@ -323,6 +323,25 @@ no "Payment Sync" flow; HubSpot's "DealHub (Payment)" is a CRM flow on the old p
 - NetSuite: steps 10–11 (account validation, after the branch) are unreachable, since every branch stops, and read a
   `getAccount` step the flow doesn't have (copied from another flow).
 
+### DealHub → ERP: credit memos (real events, observed 2026-12-09)
+Source: trigger bodies of DealHub's Campfire instance in DEV (4 "Credit Memo Sync", 2 "Credit Memo Application
+Sync", 2026-12-08; copies in `.tmp/credit-memo/`, git-ignored). Peers: Campfire flows #9/#10, NetSuite Subskribe #10/#11.
+
+- **"Credit Memo Sync"**: body `{ entityId: <memo number>, entity, account, customerExternalId, dataPayload: { creditMemo,
+  plans, products, account, entity, accountSyncData } }`. `creditMemo`: `creditMemoNumber` (`CM-000001`), `status`
+  (`POSTED`), `currencyCode`, `amount` (total, **positive**), `entityId` (ENT-…), `accountId`, `creditMemoDate`,
+  `postedDate`, `createdOn`, `updatedOn` (epoch seconds), `lineItems[] { chargeId, amount (positive), taxAmount,
+  startDate, endDate, … }`. **No invoice link** and no `invoiceSyncData`: a memo is standalone, applied by the next
+  event. `plans` and `products` are objects (as in Invoice Posted): line → `chargeId` → plan → product `sku`.
+  The same memo arrived **three times** (CM-000001: one ERROR run, then two SUCCESS runs): re-sends happen.
+- **"Credit Memo Application Sync"**: body `{ entityId: <settlement id>, entity, customerExternalId, dataPayload: {
+  settlementApplication: { id, entityId, customerAccountId, invoiceNumber, creditMemoNumber, applicationType, amount,
+  appliedOn, createdOn }, creditMemoSyncData, invoiceSyncData } }`. Both sync data blocks carry `erpInternalId` (the
+  ERP ids of the memo and the invoice, from earlier callbacks) and `erpSyncStatus`. Seen: `applicationType: CREDIT`,
+  `amount` positive (each = the whole memo). Not seen: `UNAPPLY_CREDIT`, expected-balance fields (both peers read
+  `expectedInvoiceBalance` / `expectedCreditMemoBalance` if present).
+- Both peers answer `{ id: <ERP id>, tranId, … }`; the router turns it into the callback (as for invoices).
+
 ### ERP → DealHub
 | | Xero "Process Webhook" | NetSuite "Process Payments NS" |
 |---|---|---|
