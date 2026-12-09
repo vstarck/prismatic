@@ -1,0 +1,20 @@
+{
+  "entityId": "APP-0001",
+  "entity": "CREDIT_MEMO_APPLICATION",
+  "customerExternalId": "TENANT-0001",
+  "dataPayload": {
+    "settlementApplication": {
+      "id": "APP-0001",
+      "entityId": "ENT-0001",
+      "customerAccountId": "ACCT-0001",
+      "invoiceNumber": "INV-1001",
+      "creditMemoNumber": "CM-0001",
+      "applicationType": "CREDIT",
+      "amount": 50,
+      "appliedOn": 1796738207,
+      "createdOn": 1796738207
+    },
+    "creditMemoSyncData": { "objectType": "CREDIT_MEMO", "objectId": "CM-0001", "erpExternalId": "CM-0001", "erpInternalId": "RCM-1", "erpSyncStatus": "SUCCESS" },
+    "invoiceSyncData": { "objectType": "INVOICE", "objectId": "INV-1001", "erpExternalId": "INV-1001", "erpInternalId": "RIN-1", "erpSyncStatus": "SUCCESS" }
+  }
+}
