@@ -316,7 +316,7 @@ flows:
           component: &a4
             isPublic: false
             key: rillet
-            version: 24
+            version: 25
           key: findInvoiceByExternalReference
         description: ""
         inputs:
@@ -3542,6 +3542,10 @@ requiredConfigVars:
         meta: *a11
         type: value
         value: "[{\"title\":\"DealHub Bank Account\",\"description\":\"BANK-…: the DealHub bank account for payments on this subsidiary's invoices. Empty: none is sent.\"}]"
+      headerColumn:
+        meta: *a11
+        type: value
+        value: Rillet Subsidiary
       keyColumn:
         meta: *a11
         type: value

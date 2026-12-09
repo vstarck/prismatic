@@ -24,7 +24,7 @@ const C = {
   branch: { isPublic: true, key: 'branch', version: 7 },
   crossFlow: { isPublic: true, key: 'cross-flow', version: 4 },
   stop: { isPublic: true, key: 'stop-execution', version: 5 },
-  rillet: { isPublic: false, key: 'rillet', version: 24 },
+  rillet: { isPublic: false, key: 'rillet', version: 25 },
   billy: { isPublic: false, key: 'dealhub-billy', version: 5 },
   loop: { isPublic: true, key: 'loop', version: 6 },
 };
@@ -359,6 +359,7 @@ const rilletForm = (key) => ({
     keyColumn: { meta: HIDDEN, ...value('DealHub Entity') },
     keyDescription: { meta: HIDDEN, ...value('The DealHub entity id (ENT-…) or display id (ENT-1).') }, // Prismatic fills it anyway
     extraColumns: { meta: HIDDEN, ...value(JSON.stringify([DEALHUB_BANK_COLUMN])) },
+    headerColumn: { meta: HIDDEN, ...value('Rillet Subsidiary') }, // v25 accordion: panels named by subsidiary
   },
   key,
   orgOnly: false,
