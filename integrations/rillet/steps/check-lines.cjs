@@ -27,7 +27,7 @@ module.exports = async ({ logger, configVars }, stepResults) => {
       `VALIDATION_ERROR: invoice ${number} has ${skus.length} distinct SKUs; Rillet product lookups take at most ${MAX_SKUS} per invoice.`,
     );
   }
-  return { data: { valid: true, skus, lines } };
+  return { data: { valid: true, document: `invoice ${number}`, skus, lines } };
 };
 
 function lineError(line, catalog, name) {

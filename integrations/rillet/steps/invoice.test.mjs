@@ -397,6 +397,22 @@ test('getSubsidiary accepts the mapping as JSON text, and names a broken one', a
   });
 });
 
+test('getInvoicePayload names its document', async () => {
+  assert.equal((await payload()).document, 'invoice INV-1001');
+});
+
+// Credit Memo Sync (design 2026-12-09) runs Get Subsidiary on its own payload: same rows, its document in messages.
+test('getSubsidiary reads a credit memo payload, and names the memo', async () => {
+  const entity = { entityId: 'ENT-0001', displayId: 'ENT-1', name: 'Test Selling Entity' };
+  const memo = (results) => run(getSubsidiary, { getCreditMemoPayload: { results } }, {
+    'Entity Subsidiary Mapping': [{ 'DealHub Entity': 'ENT-0001', 'Rillet Subsidiary': 'SUB-1' }],
+  });
+  assert.deepEqual(await memo({ entity, document: 'credit memo CM-0001' }), { subsidiaryId: 'SUB-1' });
+  await assert.rejects(memo({ entity: null, document: 'credit memo CM-0001' }), {
+    message: 'MAPPING_INCOMPLETE: credit memo CM-0001 has no entity.',
+  });
+});
+
 test('getSubsidiary fails when the entity is mapped to two subsidiaries', async () => {
   const rows = [
     { 'DealHub Entity': 'ENT-0001', 'Rillet Subsidiary': 'SUB-1' },

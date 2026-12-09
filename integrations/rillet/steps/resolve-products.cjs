@@ -2,8 +2,7 @@
 // fails is listed, with its lines and why, in one PRODUCT_NOT_MAPPED, so the admin maps them all before one resync.
 // { resolved: false, response: { error } } feeds "Return Product Error".
 module.exports = async ({ logger, configVars }, stepResults) => {
-  const number = stepResults.getInvoicePayload.results.invoice.invoiceNumber;
-  const { skus, lines } = stepResults.checkLines.results;
+  const { document, skus, lines } = stepResults.checkLines.results; // "invoice INV-…" or "credit memo CM-…"
   const found = stepResults.findProducts.results;
   const adding = stepResults.addFieldValues?.results; // absent when no SKU was new
   const fieldName = String(configVars["Rillet SKU Field"] || "").trim();
@@ -23,7 +22,7 @@ module.exports = async ({ logger, configVars }, stepResults) => {
     if (outcome.productId) productBySku.set(sku, outcome.productId);
     else failures.push(`SKU "${sku}" on ${linesOf(lines, sku)}: ${outcome.reason}`);
   }
-  if (failures.length > 0) return stop(`PRODUCT_NOT_MAPPED: invoice ${number}: ${failures.join("; ")}.`);
+  if (failures.length > 0) return stop(`PRODUCT_NOT_MAPPED: ${document}: ${failures.join("; ")}.`);
 
   const productByLine = Object.fromEntries(lines.map((line) => [line.id, productBySku.get(line.sku)]));
   return { data: { resolved: true, productByLine } };

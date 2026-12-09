@@ -8,6 +8,7 @@ const resolveProducts = loadStep('resolve-products.cjs');
 // Product mapping (design 2026-12-08). Check Lines' result: lines 1 and 3 carry SKU A, line 2 SKU B.
 const CHECKED = {
   valid: true,
+  document: 'invoice INV-1001',
   skus: ['A', 'B'],
   lines: [
     { id: 'L1', lineNo: '1', charge: 'Enterprise Plan', sku: 'A' },
@@ -106,4 +107,14 @@ test('a value carried only by an inactive product is not mapped', async () => {
 test('reads the field name from the config var', async () => {
   const outcome = await resolve(withB(result('B', 'V2')), undefined, { ...CONFIG, 'Rillet SKU Field': ' SKU 2 ' });
   assert.equal(outcome.response.error, onlyB('no Rillet product carries it in "SKU 2": choose it on a product, then resync'));
+});
+
+// Credit Memo Sync (design 2026-12-09) reuses Resolve Products: the failure names Check Lines' document.
+test('resolveProducts names the document Check Lines reports', async () => {
+  const run2 = await run(resolveProducts, {
+    checkLines: { results: { ...CHECKED, document: 'credit memo CM-0001' } },
+    findProducts: { results: withB(result('B', 'V2')) },
+  }, CONFIG);
+  assert.equal(run2.resolved, false);
+  assert.match(run2.response.error, /^PRODUCT_NOT_MAPPED: credit memo CM-0001: SKU "B"/);
 });

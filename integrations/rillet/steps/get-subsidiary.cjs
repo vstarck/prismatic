@@ -1,8 +1,8 @@
-// The Rillet subsidiary of the invoice's DealHub entity, from the wizard's "Entity Subsidiary Mapping" (PRD Story 1: no
-// default; Story 8: SUBSIDIARY_NOT_MAPPED). A row names the entity by its id (ENT-…) or display id (ENT-1).
+// The Rillet subsidiary of the invoice's (or credit memo's) DealHub entity, from the wizard's "Entity Subsidiary Mapping"
+// (PRD Story 1: no default; Story 8: SUBSIDIARY_NOT_MAPPED). A row names the entity by its id (ENT-…) or display id (ENT-1).
 module.exports = async ({ logger, configVars }, stepResults) => {
-  const { invoice, entity } = stepResults.getInvoicePayload.results;
-  assert(entity, `MAPPING_INCOMPLETE: invoice ${invoice.invoiceNumber} has no entity.`);
+  const { entity, document } = (stepResults.getInvoicePayload ?? stepResults.getCreditMemoPayload).results;
+  assert(entity, `MAPPING_INCOMPLETE: ${document} has no entity.`);
 
   const names = [entity.entityId, entity.displayId].filter(Boolean).map(normalize);
   const rowsForEntity = rows(configVars["Entity Subsidiary Mapping"]).filter((row) =>

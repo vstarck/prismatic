@@ -21,6 +21,10 @@ test('checkLines accepts the fixture lines, including one without a period', asy
   ok(await check());
 });
 
+test('checkLines names its document for Resolve Products', async () => {
+  assert.equal((await check()).document, 'invoice INV-1001');
+});
+
 test('checkLines accepts a free line', async () => {
   ok(await check((l) => Object.assign(l, { amount: 0, taxAmount: 0 })));
 });
@@ -90,6 +94,7 @@ test('checkLines stops a line with only one period date', async () => {
 test('checkLines returns each line\'s SKU and the distinct SKUs', async () => {
   assert.deepEqual(await check(), {
     valid: true,
+    document: 'invoice INV-1001',
     skus: ['RH-ENTERPISE'],
     lines: [
       { id: 'LINE-1', lineNo: '1', charge: 'Enterprise Plan', sku: 'RH-ENTERPISE' },

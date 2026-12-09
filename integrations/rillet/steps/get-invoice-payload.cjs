@@ -31,6 +31,7 @@ module.exports = async ({ logger, configVars }, stepResults) => {
   return {
     data: {
       invoiceId: data.entityId,
+      document: `invoice ${invoice.invoiceNumber}`,
       idempotencyKey: `dealhub:invoice:${data.entityId}`,
       accountId: account.id,
       customerExternalId: data.customerExternalId || null,

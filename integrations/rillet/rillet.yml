@@ -97,6 +97,7 @@ flows:
                 return {
                   data: {
                     invoiceId: data.entityId,
+                    document: `invoice ${invoice.invoiceNumber}`,
                     idempotencyKey: `dealhub:invoice:${data.entityId}`,
                     accountId: account.id,
                     customerExternalId: data.customerExternalId || null,
@@ -211,11 +212,11 @@ flows:
           code:
             type: value
             value: |
-              // The Rillet subsidiary of the invoice's DealHub entity, from the wizard's "Entity Subsidiary Mapping" (PRD Story 1: no
-              // default; Story 8: SUBSIDIARY_NOT_MAPPED). A row names the entity by its id (ENT-…) or display id (ENT-1).
+              // The Rillet subsidiary of the invoice's (or credit memo's) DealHub entity, from the wizard's "Entity Subsidiary Mapping"
+              // (PRD Story 1: no default; Story 8: SUBSIDIARY_NOT_MAPPED). A row names the entity by its id (ENT-…) or display id (ENT-1).
               module.exports = async ({ logger, configVars }, stepResults) => {
-                const { invoice, entity } = stepResults.getInvoicePayload.results;
-                assert(entity, `MAPPING_INCOMPLETE: invoice ${invoice.invoiceNumber} has no entity.`);
+                const { entity, document } = (stepResults.getInvoicePayload ?? stepResults.getCreditMemoPayload).results;
+                assert(entity, `MAPPING_INCOMPLETE: ${document} has no entity.`);
 
                 const names = [entity.entityId, entity.displayId].filter(Boolean).map(normalize);
                 const rowsForEntity = rows(configVars["Entity Subsidiary Mapping"]).filter((row) =>
@@ -433,7 +434,7 @@ flows:
                             `VALIDATION_ERROR: invoice ${number} has ${skus.length} distinct SKUs; Rillet product lookups take at most ${MAX_SKUS} per invoice.`,
                           );
                         }
-                        return { data: { valid: true, skus, lines } };
+                        return { data: { valid: true, document: `invoice ${number}`, skus, lines } };
                       };
 
                       function lineError(line, catalog, name) {
@@ -597,8 +598,7 @@ flows:
                       // fails is listed, with its lines and why, in one PRODUCT_NOT_MAPPED, so the admin maps them all before one resync.
                       // { resolved: false, response: { error } } feeds "Return Product Error".
                       module.exports = async ({ logger, configVars }, stepResults) => {
-                        const number = stepResults.getInvoicePayload.results.invoice.invoiceNumber;
-                        const { skus, lines } = stepResults.checkLines.results;
+                        const { document, skus, lines } = stepResults.checkLines.results; // "invoice INV-…" or "credit memo CM-…"
                         const found = stepResults.findProducts.results;
                         const adding = stepResults.addFieldValues?.results; // absent when no SKU was new
                         const fieldName = String(configVars["Rillet SKU Field"] || "").trim();
@@ -618,7 +618,7 @@ flows:
                           if (outcome.productId) productBySku.set(sku, outcome.productId);
                           else failures.push(`SKU "${sku}" on ${linesOf(lines, sku)}: ${outcome.reason}`);
                         }
-                        if (failures.length > 0) return stop(`PRODUCT_NOT_MAPPED: invoice ${number}: ${failures.join("; ")}.`);
+                        if (failures.length > 0) return stop(`PRODUCT_NOT_MAPPED: ${document}: ${failures.join("; ")}.`);
 
                         const productByLine = Object.fromEntries(lines.map((line) => [line.id, productBySku.get(line.sku)]));
                         return { data: { resolved: true, productByLine } };
