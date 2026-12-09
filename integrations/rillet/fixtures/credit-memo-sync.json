@@ -1,0 +1,49 @@
+{
+  "entityId": "CM-0001",
+  "entity": "CREDIT_MEMO",
+  "customerExternalId": "TENANT-0001",
+  "account": { "id": "ACCT-0001", "name": "Test Account", "currency": "USD", "updatedOn": 1796646313 },
+  "dataPayload": {
+    "creditMemo": {
+      "creditMemoNumber": "CM-0001",
+      "status": "POSTED",
+      "currencyCode": "USD",
+      "amount": 80,
+      "entityId": "ENT-0001",
+      "accountId": "ACCT-0001",
+      "creditMemoDate": 1796733714,
+      "postedDate": 1796733736,
+      "createdOn": 1796733729,
+      "updatedOn": 1796733736,
+      "lineItems": [
+        {
+          "tenantId": "TENANT-0001",
+          "chargeId": "CHRG-0001",
+          "amount": 80,
+          "taxAmount": 0,
+          "startDate": 1796733714,
+          "endDate": 1796733714,
+          "createdOn": 1796733729,
+          "updatedOn": 1796733729
+        }
+      ]
+    },
+    "plans": {
+      "PLAN-0001": {
+        "id": "PLAN-0001",
+        "name": "Support Plan",
+        "displayName": "Support Plan",
+        "status": "ACTIVE",
+        "productId": "PRODUCT-0001",
+        "charges": [{ "id": "CHRG-0001", "name": "Support", "displayName": "Support", "planId": "PLAN-0001", "type": "RECURRING" }],
+        "currency": "USD"
+      }
+    },
+    "products": {
+      "PRODUCT-0001": { "id": "PRODUCT-0001", "name": "Support", "displayName": "Support", "sku": "RH-SUPPORT" }
+    },
+    "account": { "id": "ACCT-0001", "name": "Test Account", "currency": "USD", "updatedOn": 1796646313 },
+    "entity": { "entityId": "ENT-0001", "displayId": "ENT-1", "name": "Test Selling Entity", "functionalCurrency": "USD" },
+    "accountSyncData": { "objectType": "ACCOUNT", "objectId": "ACCT-0001", "erpInternalId": "RCU-1", "erpSyncStatus": "SUCCESS" }
+  }
+}
