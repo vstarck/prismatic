@@ -8,8 +8,6 @@ configPages:
       - type: configVar
         value: External Reference Type
       - type: configVar
-        value: DealHub API Key
-      - type: configVar
         value: Payment Sync
     name: Configuration
     tagline: ''
@@ -22,7 +20,7 @@ configPages:
     userLevelConfigured: false
 configuration:
   instance:
-    version: 58a68c40-1765-4d3f-a6c3-ec39131b2935
+    version: d84d7e28-b187-4767-ad65-04b4ff4d7e03
 defaultInstanceProfile: Default Instance Profile
 definitionVersion: 7
 description: >-
@@ -361,7 +359,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 22
+            version: 23
           key: findInvoiceByExternalReference
         description: ''
         inputs:
@@ -612,7 +610,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 22
+                    version: 23
                   key: findProductsByFieldValues
                 description: ''
                 inputs:
@@ -665,7 +663,7 @@ flows:
                           component:
                             isPublic: false
                             key: rillet
-                            version: 22
+                            version: 23
                           key: addFieldValues
                         description: ''
                         inputs:
@@ -1028,7 +1026,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 22
+                    version: 23
                   key: createInvoice
                 description: ''
                 inputs:
@@ -1262,7 +1260,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 22
+            version: 23
           key: findCustomerByExternalReference
         description: ''
         errorConfig:
@@ -1401,7 +1399,7 @@ flows:
                           component:
                             isPublic: false
                             key: rillet
-                            version: 22
+                            version: 23
                           key: createCustomer
                         description: ''
                         errorConfig:
@@ -1803,7 +1801,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 22
+            version: 23
           key: rilletWebhook
         description: ''
         inputs:
@@ -1968,12 +1966,14 @@ flows:
               // Takes exactly { invoiceId } (from Rillet Webhook, or a manual
               call): every fact is re-read from Rillet and DealHub.
 
-              // Then the instance's lever "Payment Sync" (org-only): it can
-              switch this direction off, never on; DealHub routes.
+              // Then the instance's one payment direction "Payment Sync"
+              (org-only, design 2026-12-08): Rillet → DealHub runs only
 
-              const ON = ["", "As DealHub", "Inbound only (Rillet -> DealHub)"];
+              // on Inbound; None (the default) and Outbound stop here; any
+              other value fails, so an upgrade forces a choice.
 
-              const OFF = ["Outbound only (DealHub -> Rillet)", "Off"];
+              const DIRECTIONS = { none: "None", outbound: "Outbound (DealHub ->
+              Rillet)", inbound: "Inbound (Rillet -> DealHub)" };
 
 
               module.exports = async ({ logger, configVars }, stepResults) => {
@@ -1982,18 +1982,16 @@ flows:
                 const invoiceId = isPlainObject && typeof data.invoiceId === "string" ? data.invoiceId.trim() : "";
                 if (!invoiceId || Object.keys(data).length !== 1) throw new Error("Update Invoice Payments expects { invoiceId }");
 
-                const lever = configVars["Payment Sync"] ?? "";
-                if (ON.includes(lever)) return { data: { invoiceId, shouldContinue: true } };
-                if (!OFF.includes(lever)) {
+                const direction = configVars["Payment Sync"] || DIRECTIONS.none;
+                if (direction === DIRECTIONS.inbound) return { data: { invoiceId, shouldContinue: true } };
+                if (direction !== DIRECTIONS.none && direction !== DIRECTIONS.outbound) {
                   throw new Error(
-                    "Payment Sync has an unknown value: expected As DealHub, Inbound only (Rillet -> DealHub), " +
-                      "Outbound only (DealHub -> Rillet) or Off",
+                    `Payment Sync has an unknown value: expected ${DIRECTIONS.none}, ${DIRECTIONS.outbound} or ${DIRECTIONS.inbound}`,
                   );
                 }
 
                 logger.info(
-                  `Rillet → DealHub payments are switched off in this instance (Payment Sync = ${lever}): ` +
-                    `invoice ${invoiceId} not synced.`,
+                  `Rillet → DealHub payments are off in this instance (Payment Sync = ${direction}): invoice ${invoiceId} not synced.`,
                 );
                 return { data: { invoiceId, shouldContinue: false, reason: "inbound_switched_off" } };
               };
@@ -2048,7 +2046,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 22
+            version: 23
           key: getInvoice
         description: ''
         inputs:
@@ -2149,7 +2147,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 22
+            version: 23
           key: listInvoicePayments
         description: ''
         inputs:
@@ -2671,7 +2669,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 22
+            version: 23
           key: getCustomer
         description: ''
         inputs:
@@ -3027,7 +3025,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 22
+                    version: 23
                   key: getCustomer
                 description: ''
                 errorConfig:
@@ -3050,7 +3048,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 22
+                    version: 23
                   key: findCustomerByExternalReference
                 description: ''
                 errorConfig:
@@ -3195,7 +3193,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 22
+                    version: 23
                   key: createCustomer
                 description: ''
                 errorConfig:
@@ -3228,7 +3226,7 @@ flows:
                           component:
                             isPublic: false
                             key: rillet
-                            version: 22
+                            version: 23
                           key: findCustomerByExternalReference
                         description: ''
                         errorConfig:
@@ -3270,7 +3268,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 22
+                    version: 23
                   key: updateCustomerFields
                 description: ''
                 errorConfig:
@@ -3643,7 +3641,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 22
+                    version: 23
                   key: listPaymentsUpdatedSince
                 description: ''
                 inputs:
@@ -3748,8 +3746,8 @@ flows:
             value: '200'
         name: Return Dispatched
   - description: >-
-      DealHub → Rillet payments (Phase 2), not built yet: answers the router
-      with a FAILURE and calls nothing.
+      DealHub → Rillet: records a DealHub payment on its Rillet invoice (Payment
+      Sync = Outbound).
     endpointSecurityType: customer_optional
     isAgentFlow: false
     isSynchronous: false
@@ -3788,27 +3786,434 @@ flows:
           code:
             type: value
             value: >
-              // DealHub's outbound "Payment Sync" event (Phase 2) until the
-              flow is built: answers the router with a FAILURE and
+              // DealHub's "Payment Sync" event (real shape:
+              docs/apps/dealhub-billy.md): one payment application on one
+              invoice. Runs
 
-              // calls nothing. The trigger body stays on the run; the log shows
-              only its shape (keys), never values.
+              // only when this instance's direction is Outbound (design
+              2026-12-08). A refusal is { valid: false, response: { error } }
 
-              const NOT_BUILT =
-                "PAYMENT_SYNC_NOT_BUILT: DealHub → Rillet payments are not supported yet; nothing was recorded in Rillet.";
+              // for "Return Input Error" (the router reads `error`); the amount
+              is the one applied to this invoice.
+
+              const DIRECTIONS = { none: "None", outbound: "Outbound (DealHub ->
+              Rillet)", inbound: "Inbound (Rillet -> DealHub)" };
+
+              const DAY = 86400;
+
 
               module.exports = async ({ logger, configVars }, stepResults) => {
                 const data = stepResults.paymentSyncTrigger.results.body.data;
-                logger.warn(`Payment Sync not built yet. Event keys: ${keysOf(data)}; dataPayload keys: ${keysOf(data?.dataPayload)}.`);
-                return { data: { response: { error: NOT_BUILT } } };
+                const dataPayload = (data && data.dataPayload) || {};
+                const payment = dataPayload.payment || {};
+                const application = dataPayload.settlementApplication || {};
+                const paymentNumber = String(payment.paymentId || data?.entityId || payment.id || "unknown");
+                const invoiceNumber = String(application.invoiceNumber || dataPayload.invoiceSyncData?.erpExternalId || "unknown");
+
+                const stop = (error) => ({ data: { valid: false, response: { error } } });
+                const direction = configVars["Payment Sync"] || DIRECTIONS.none;
+                if (direction !== DIRECTIONS.outbound) {
+                  const known = Object.values(DIRECTIONS).includes(direction);
+                  return stop(
+                    known
+                      ? `PAYMENT_SYNC_OFF: DealHub → Rillet payments are off in this instance (Payment Sync = ${direction}).`
+                      : `PAYMENT_SYNC_OFF: Payment Sync has an unknown value (${direction}): expected ${Object.values(DIRECTIONS).join(", ").replace(/, ([^,]*)$/, " or $1")}.`,
+                  );
+                }
+                if (application.applicationType !== "PAYMENT") {
+                  return stop(`VALIDATION_ERROR: payment ${paymentNumber}: application type ${application.applicationType} is not supported.`);
+                }
+                if (payment.state !== "SUCCEED") {
+                  return stop(`VALIDATION_ERROR: payment ${paymentNumber} is ${payment.state}, not SUCCEED.`);
+                }
+                const invoiceId = String(dataPayload.invoiceSyncData?.erpInternalId ?? "").trim();
+                if (!invoiceId) {
+                  return stop(
+                    `INVOICE_NOT_FOUND_IN_ERP: invoice ${invoiceNumber} is not in Rillet yet: sync the invoice, then resync the payment.`,
+                  );
+                }
+
+                const currency = typeof payment.currencyCode === "string" ? payment.currencyCode.trim().toUpperCase() : "";
+                const fields = {
+                  amount: Number.isFinite(application.amount) && application.amount > 0,
+                  currency: /^[A-Z]{3}$/.test(currency),
+                  date: Number.isFinite(application.appliedOn),
+                  entity: typeof application.entityId === "string" && application.entityId.trim() !== "",
+                  "application id": typeof application.id === "string" && application.id.trim() !== "",
+                };
+                const invalid = Object.keys(fields).find((field) => !fields[field]);
+                if (invalid) return stop(`VALIDATION_ERROR: payment ${paymentNumber} has no valid ${invalid}.`);
+
+                logger.info(`Payment Sync: payment ${paymentNumber} on invoice ${invoiceNumber} (${invoiceId}).`);
+                return {
+                  data: {
+                    valid: true,
+                    invoiceId,
+                    invoiceNumber,
+                    amount: money(application.amount, currency),
+                    currency,
+                    date: toDate(application.appliedOn),
+                    entityId: application.entityId.trim(),
+                    paymentNumber,
+                    idempotencyKey: `dealhub:payment:${application.id.trim()}`,
+                  },
+                };
               };
 
 
-              function keysOf(value) {
-                if (!value || typeof value !== "object" || Array.isArray(value)) return "(none)";
-                return Object.keys(value).sort().join(", ");
+              // "1234.50", rounded to the currency's decimals (2 for USD, 0 for
+              JPY). Copy of build-line.cjs's, as a string.
+
+              function money(value, currency) {
+                const decimals = new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits;
+                return (Math.round(Number(value) * 10 ** decimals) / 10 ** decimals).toFixed(decimals);
               }
-        name: Not Built
+
+
+              // Unix seconds at a local midnight → "YYYY-MM-DD": the nearest
+              UTC midnight's date (as invoice dates).
+
+              function toDate(seconds) {
+                return new Date(Math.round(seconds / DAY) * DAY * 1000).toISOString().slice(0, 10);
+              }
+        name: Get Payment Input
+      - action:
+          component:
+            isPublic: true
+            key: branch
+            version: 7
+          key: branchOnExpression
+        branches:
+          - name: 'Yes'
+            steps: []
+          - name: Else
+            steps:
+              - action:
+                  component:
+                    isPublic: true
+                    key: stop-execution
+                    version: 5
+                  key: stopExecution
+                description: ''
+                inputs:
+                  contentType:
+                    type: value
+                    value: application/json
+                  headers:
+                    type: complex
+                    value: []
+                  jsonBody:
+                    type: reference
+                    value: getPaymentInput.results.response
+                  statusCode:
+                    type: value
+                    value: '200'
+                name: Return Input Error
+        description: ''
+        inputs:
+          conditions:
+            type: complex
+            value:
+              - name: 'Yes'
+                type: complex
+                value:
+                  - and
+                  - - isTrue
+                    - name: ''
+                      type: reference
+                      value: getPaymentInput.results.valid
+        name: Input Valid
+      - action:
+          component:
+            isPublic: false
+            key: rillet
+            version: 23
+          key: getInvoice
+        description: ''
+        inputs:
+          connection:
+            type: configVar
+            value: Rillet Connection
+          invoiceId:
+            type: reference
+            value: getPaymentInput.results.invoiceId
+        name: Get Invoice
+      - action:
+          component:
+            isPublic: false
+            key: rillet
+            version: 23
+          key: listBankAccounts
+        description: ''
+        inputs:
+          connection:
+            type: configVar
+            value: Rillet Connection
+        name: List Banks
+      - action:
+          component:
+            isPublic: false
+            key: rillet
+            version: 23
+          key: listInvoicePayments
+        description: ''
+        inputs:
+          connection:
+            type: configVar
+            value: Rillet Connection
+          invoiceId:
+            type: reference
+            value: getPaymentInput.results.invoiceId
+        name: List Invoice Payments
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 11
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: >
+              // Every check before Rillet is written (PRD Story 11 codes): our
+              invoice, its currency, the amount due (Rillet allows no
+
+              // overpayment), and the subsidiary's cash account. A payment that
+              no longer fits but is already on the invoice (same
+
+              // amount and date: a re-sent event) is answered as recorded.
+              First failure wins: { ok: false, response: { error } }.
+
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                const input = stepResults.getPaymentInput.results;
+                const { found, invoice } = stepResults.getInvoice.results;
+                const accounts = stepResults.listBanks.results.accounts || [];
+                const payments = stepResults.listInvoicePayments.results.payments || [];
+                const { invoiceNumber, paymentNumber } = input;
+
+                const stop = (error) => ({ data: { ok: false, response: { error } } });
+                const ours = (invoice?.external_references || []).some(
+                  (r) => r?.type?.toUpperCase() === "CUSTOMER_CUSTOM" && r.id === invoiceNumber,
+                );
+                if (!found || !invoice || !ours) {
+                  return stop(`INVOICE_NOT_FOUND_IN_ERP: Rillet invoice ${input.invoiceId} is not invoice ${invoiceNumber} of this integration.`);
+                }
+
+                const due = invoice.amount_due || {};
+                if (due.currency !== input.currency) {
+                  return stop(`CURRENCY_MISMATCH: payment ${paymentNumber} is in ${input.currency}, Rillet invoice ${invoiceNumber} in ${due.currency}.`);
+                }
+                const decimals = input.amount.split(".")[1]?.length ?? 0;
+                const minor = (value) => Math.round(Number(value) * 10 ** decimals);
+                if (!Number.isFinite(minor(due.amount))) {
+                  return stop(`AMOUNT_MISMATCH: Rillet invoice ${invoiceNumber} has no readable amount due.`);
+                }
+                if (minor(input.amount) > minor(due.amount)) {
+                  // A live payment only: a FAILED one booked nothing.
+                  const existing = payments.find(
+                    (p) => p?.status !== "FAILED" && minor(p?.amount?.amount) === minor(input.amount) && p.date === input.date,
+                  );
+                  if (existing) {
+                    logger.info(`Payment Sync: payment ${paymentNumber} is already on Rillet invoice ${invoiceNumber} (${existing.id}).`);
+                    return { data: { ok: true, alreadyRecorded: true, payment: existing, invoiceNumber } };
+                  }
+                  const dueText = `${(minor(due.amount) / 10 ** decimals).toFixed(decimals)} ${due.currency}`;
+                  return stop(
+                    `AMOUNT_MISMATCH: payment ${paymentNumber} (${input.amount} ${input.currency}) is more than Rillet's amount due on ${invoiceNumber} (${dueText}).`,
+                  );
+                }
+
+                const accountCode = cashAccount(configVars, input.entityId, invoice.subsidiary_id, accounts);
+                if (!accountCode) {
+                  return stop(
+                    `CASH_ACCOUNT_NOT_MAPPED: no active Rillet bank account of the invoice's subsidiary is set for entity ${input.entityId} (Subsidiaries page, column Rillet Bank Account).`,
+                  );
+                }
+
+                const status = minor(input.amount) === minor(due.amount) ? "PAID" : "PARTIALLY_PAID";
+                const { invoiceId, amount, currency, date, idempotencyKey } = input;
+                return {
+                  data: {
+                    ok: true,
+                    alreadyRecorded: false,
+                    create: { invoiceId, amount, currency, date, accountCode, idempotencyKey },
+                    invoiceNumber,
+                    status,
+                  },
+                };
+              };
+
+
+              // The row of the event's entity (by entity id), else the single
+              row of the invoice's subsidiary (rows typed by display
+
+              // id, as Sync Payment); its bank account must be an ACTIVE
+              account of that subsidiary.
+
+              function cashAccount(configVars, entityId, subsidiaryId, accounts)
+              {
+                const all = rows(configVars["Entity Subsidiary Mapping"]);
+                let candidates = all.filter((row) => normalize(row?.["DealHub Entity"]) === normalize(entityId));
+                if (candidates.length === 0) {
+                  candidates = all.filter((row) => String(row?.["Rillet Subsidiary"] ?? "").trim() === subsidiaryId);
+                }
+                const codes = [...new Set(candidates.map((row) => String(row?.["Rillet Bank Account"] ?? "").trim()).filter(Boolean))];
+                if (codes.length !== 1) return null;
+                const account = accounts.find(
+                  (a) => a?.account_code === codes[0] && a.subsidiary_id === subsidiaryId && a.status === "ACTIVE",
+                );
+                return account ? codes[0] : null;
+              }
+
+
+              function rows(mapping) {
+                let value = mapping;
+                if (typeof value === "string") {
+                  try {
+                    value = JSON.parse(value);
+                  } catch {
+                    return [];
+                  }
+                }
+                return Array.isArray(value) ? value : [];
+              }
+
+
+              function normalize(value) {
+                return String(value ?? "").trim().toUpperCase();
+              }
+        name: Check Payment
+      - action:
+          component:
+            isPublic: true
+            key: branch
+            version: 7
+          key: branchOnExpression
+        branches:
+          - name: 'Yes'
+            steps: []
+          - name: Else
+            steps:
+              - action:
+                  component:
+                    isPublic: true
+                    key: stop-execution
+                    version: 5
+                  key: stopExecution
+                description: ''
+                inputs:
+                  contentType:
+                    type: value
+                    value: application/json
+                  headers:
+                    type: complex
+                    value: []
+                  jsonBody:
+                    type: reference
+                    value: checkPayment.results.response
+                  statusCode:
+                    type: value
+                    value: '200'
+                name: Return Payment Error
+        description: ''
+        inputs:
+          conditions:
+            type: complex
+            value:
+              - name: 'Yes'
+                type: complex
+                value:
+                  - and
+                  - - isTrue
+                    - name: ''
+                      type: reference
+                      value: checkPayment.results.ok
+        name: Payment OK
+      - action:
+          component:
+            isPublic: true
+            key: branch
+            version: 7
+          key: branchOnExpression
+        branches:
+          - name: 'Yes'
+            steps: []
+          - name: Else
+            steps:
+              - action:
+                  component:
+                    isPublic: false
+                    key: rillet
+                    version: 23
+                  key: createInvoicePayment
+                description: ''
+                inputs:
+                  accountCode:
+                    type: reference
+                    value: checkPayment.results.create.accountCode
+                  amount:
+                    type: reference
+                    value: checkPayment.results.create.amount
+                  connection:
+                    type: configVar
+                    value: Rillet Connection
+                  currency:
+                    type: reference
+                    value: checkPayment.results.create.currency
+                  date:
+                    type: reference
+                    value: checkPayment.results.create.date
+                  idempotencyKey:
+                    type: reference
+                    value: checkPayment.results.create.idempotencyKey
+                  invoiceId:
+                    type: reference
+                    value: checkPayment.results.create.invoiceId
+                name: Create Invoice Payment
+        description: ''
+        inputs:
+          conditions:
+            type: complex
+            value:
+              - name: 'Yes'
+                type: complex
+                value:
+                  - and
+                  - - isTrue
+                    - name: ''
+                      type: reference
+                      value: checkPayment.results.alreadyRecorded
+        name: Already Recorded
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 11
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: >
+              // The router's answer: { id, tranId } = the Rillet payment id
+              (DealHub stores it on its payment), and PRD Story 11's
+
+              // message. A created payment without an id fails the run (the
+              router reports FAILURE).
+
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                const checked = stepResults.checkPayment.results;
+                const payment = checked.alreadyRecorded ? checked.payment : stepResults.createInvoicePayment?.results?.payment;
+                const id = payment?.id;
+                if (!id) throw new Error(`PAYMENT_CREATE_FAILED: Rillet returned no payment for invoice ${checked.invoiceNumber}.`);
+
+                const message = checked.alreadyRecorded
+                  ? `Success. Rillet already had this payment on ${checked.invoiceNumber}.`
+                  : `Success. Rillet recorded the payment on ${checked.invoiceNumber}. Rillet invoice status: ${checked.status}.`;
+                return { data: { response: { id, tranId: id, message } } };
+              };
+        name: Build Payment Response
       - action:
           component:
             isPublic: true
@@ -3825,11 +4230,11 @@ flows:
             value: []
           jsonBody:
             type: reference
-            value: notBuilt.results.response
+            value: buildPaymentResponse.results.response
           statusCode:
             type: value
             value: '200'
-        name: Return Not Built
+        name: Return Payment Response
 labels:
   - revhub
 name: Rillet
@@ -3838,7 +4243,7 @@ requiredConfigVars:
       component:
         isPublic: false
         key: rillet
-        version: 22
+        version: 23
       key: rilletApiKey
     dataType: connection
     inputs:
@@ -3886,32 +4291,20 @@ requiredConfigVars:
       visibleToCustomerDeployer: false
       visibleToOrgDeployer: true
     orgOnly: true
-  - dataType: string
-    defaultValue: ''
-    description: >-
-      Demo/dev only: the tenant's DealHub API key (X-API-Key). Set: the
-      Subsidiaries page lists the DealHub entities. Empty: entities are typed.
-    key: DealHub API Key
-    meta:
-      visibleToCustomerDeployer: false
-      visibleToOrgDeployer: true
-    orgOnly: true
   - dataType: picklist
-    defaultValue: As DealHub
+    defaultValue: None
     description: >-
-      Payment directions this instance runs. As DealHub: every payment DealHub's
-      direction sends. The others switch a direction off here (logged), never
-      on.
+      The one payment direction this instance runs. None (default): no payment
+      syncs until someone sets it on purpose. A tenant runs one direction.
     key: Payment Sync
     meta:
       visibleToCustomerDeployer: false
       visibleToOrgDeployer: true
     orgOnly: true
     pickList:
-      - As DealHub
-      - Inbound only (Rillet -> DealHub)
-      - Outbound only (DealHub -> Rillet)
-      - 'Off'
+      - None
+      - Outbound (DealHub -> Rillet)
+      - Inbound (Rillet -> DealHub)
   - dataType: connection
     key: Dealhub Billy Connection
     meta:
@@ -3920,147 +4313,13 @@ requiredConfigVars:
     useScopedConfigVar: e3513873-8287-4edc-9ce3-11a0d769ee8c
   - dataSource:
       component:
-        isPublic: true
-        key: code
-        version: 11
-      key: runCodeJsonForm
+        isPublic: false
+        key: rillet
+        version: 23
+      key: subsidiaryMapping
     dataType: jsonForm
     defaultValue: ''
     inputs:
-      code:
-        meta:
-          orgOnly: true
-          visibleToCustomerDeployer: false
-          visibleToOrgDeployer: false
-        type: value
-        value: >
-          // Wizard form of "Entity Subsidiary Mapping" (a jsonForm data source,
-          run when the wizard shows the page): rows of
-
-          // DealHub entity → Rillet subsidiary, from the connection's legal
-          entities. The DealHub entities are a dropdown only
-
-          // with the demo/dev "DealHub API Key" (contextValue); otherwise the
-          entity is typed. Temporary (design 2026-12-07): an
-
-          // optional DealHub bank account per row, used by Sync Payment, until
-          DealHub's "bank account required" flag is off.
-
-          const HOSTS = { sandbox: "https://sandbox.api.rillet.com", production:
-          "https://api.rillet.com" };
-
-          const DEALHUB_HOST = "https://service-eu3-billy.dealhub.io"; //
-          demo/dev: the DEV tenant's host
-
-          const BANK_ACCOUNT = {
-            type: "string",
-            title: "DealHub Bank Account",
-            description: "BANK-…: the DealHub bank account for payments on this subsidiary's invoices. Empty: none is sent.",
-          };
-
-
-          module.exports = async (context, { connection, contextValue }) => {
-            const [{ subsidiaries, problem }, dealhub] = await Promise.all([
-              listLegalEntities(connection?.fields ?? {}),
-              listEntities(String(contextValue ?? "").trim()),
-            ]);
-            const subsidiary = subsidiaries.length
-              ? {
-                  type: "string",
-                  title: "Rillet Subsidiary",
-                  oneOf: subsidiaries.map((s) => ({ title: `${s.legal_name || s.trade_name} (${s.currency})`, const: s.id })),
-                }
-              : { type: "string", title: "Rillet Subsidiary", description: `Rillet subsidiary id. ${problem}` };
-            const entity = dealhub.entities.length
-              ? {
-                  type: "string",
-                  title: "DealHub Entity",
-                  oneOf: dealhub.entities.map((e) => ({ title: entityTitle(e), const: e.entityId })),
-                }
-              : {
-                  type: "string",
-                  title: "DealHub Entity",
-                  description: `The DealHub entity id (ENT-…) or display id (ENT-1). ${dealhub.problem}`.trim(),
-                };
-
-            const schema = {
-              type: "array",
-              items: {
-                type: "object",
-                properties: {
-                  "DealHub Entity": entity,
-                  "Rillet Subsidiary": subsidiary,
-                  "DealHub Bank Account": BANK_ACCOUNT,
-                },
-                required: ["DealHub Entity", "Rillet Subsidiary"],
-              },
-            };
-            const uiSchema = { type: "VerticalLayout", elements: [{ type: "Control", scope: "#" }] };
-            return { schema, uiSchema, data: [] };
-          };
-
-
-          // Legal entities only: an ELIMINATION subsidiary consolidates and is
-          never invoiced. `problem` never holds the key.
-
-          async function listLegalEntities({ environment, apiKey }) {
-            const host = HOSTS[String(environment || "").toLowerCase()];
-            if (!host || !apiKey) {
-              return { subsidiaries: [], problem: "Fill in the Rillet Connection first to pick from a list." };
-            }
-
-            let response;
-            try {
-              response = await fetch(`${host}/subsidiaries`, {
-                headers: { Accept: "application/json", Authorization: `Bearer ${apiKey}`, "X-Rillet-API-Version": "4" },
-                signal: AbortSignal.timeout(15_000), // a hung call would hang the wizard page
-              });
-            } catch {
-              return { subsidiaries: [], problem: "Couldn't list Rillet subsidiaries (network error)." };
-            }
-            if (!response.ok) {
-              return { subsidiaries: [], problem: `Couldn't list Rillet subsidiaries (HTTP ${response.status}).` };
-            }
-
-            const { subsidiaries } = await response.json().catch(() => ({}));
-            const legal = (subsidiaries ?? []).filter((s) => s?.type === "LEGAL_ENTITY" && s.id);
-            return { subsidiaries: legal, problem: legal.length ? "" : "Rillet has no legal entity subsidiary to pick from." };
-          }
-
-
-          function entityTitle(entity) {
-            return entity.name ? `${entity.name} (${entity.displayId})` : entity.displayId;
-          }
-
-
-          // The tenant's DealHub entities (GET /entities with X-API-Key). Only
-          ids and names are read: an entity also carries a
-
-          // company contact. No key: no call, typed. `problem` never holds the
-          key or a response body.
-
-          async function listEntities(apiKey) {
-            if (!apiKey) return { entities: [], problem: "" };
-
-            let response;
-            try {
-              response = await fetch(`${DEALHUB_HOST}/entities`, {
-                headers: { Accept: "application/json", "X-API-Key": apiKey },
-                signal: AbortSignal.timeout(15_000), // a hung call would hang the wizard page
-              });
-            } catch {
-              return { entities: [], problem: "Couldn't list DealHub entities (network error)." };
-            }
-            if (!response.ok) {
-              return { entities: [], problem: `Couldn't list DealHub entities (HTTP ${response.status}).` };
-            }
-
-            const list = await response.json().catch(() => null);
-            const entities = (Array.isArray(list) ? list : [])
-              .filter((e) => e?.entityId)
-              .map((e) => ({ entityId: e.entityId, displayId: e.displayId || e.entityId, name: e.name || "" }));
-            return { entities, problem: entities.length ? "" : "DealHub has no entity to pick from." };
-          }
       connection:
         meta:
           orgOnly: true
@@ -4073,7 +4332,31 @@ requiredConfigVars:
           orgOnly: true
           visibleToCustomerDeployer: false
           visibleToOrgDeployer: false
-        type: configVar
-        value: DealHub API Key
+        type: value
+        value: ''
+      extraColumns:
+        meta:
+          orgOnly: true
+          visibleToCustomerDeployer: false
+          visibleToOrgDeployer: false
+        type: value
+        value: >-
+          [{"title":"DealHub Bank Account","description":"BANK-…: the DealHub
+          bank account for payments on this subsidiary's invoices. Empty: none
+          is sent."}]
+      keyColumn:
+        meta:
+          orgOnly: true
+          visibleToCustomerDeployer: false
+          visibleToOrgDeployer: false
+        type: value
+        value: DealHub Entity
+      keyDescription:
+        meta:
+          orgOnly: true
+          visibleToCustomerDeployer: false
+          visibleToOrgDeployer: false
+        type: value
+        value: The DealHub entity id (ENT-…) or display id (ENT-1).
     key: Entity Subsidiary Mapping
     orgOnly: false
