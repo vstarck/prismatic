@@ -35,7 +35,7 @@ Rillet invoice once. DealHub stores the Rillet ids, and every refusal is a typed
 - [x] Component rillet v26: Create / Find by External Reference / Get Credit Memo, Reconcile Credit Memo Applications (DealHub `22bad72`, `da4841d`; published to DEV 2026-12-09)
 - [x] Flow Credit Memo Sync (part 2, 2026-12-09)
 - [x] Flow Credit Memo Application Sync (FIFO queue) (part 2, 2026-12-09)
-- [ ] Release: backup, replace-import, designer tests (done 2026-12-09); publish v35 (needs approval), instance update
+- [ ] Release: backup, replace-import, designer tests (done 2026-12-09); publish v35 (done 2026-12-09), instance update
 - [ ] End to end: CM-000002 "Sync To ERP", then apply it to DH-UK0000000004
 - [x] Docs: TARGET (Q23, flows, change log), README build sheet, component README/card, docs/apps (2026-12-09)
 
@@ -79,3 +79,4 @@ Rillet invoice once. DealHub stores the Rillet ids, and every refusal is a typed
   - 17 applied 1.00 (application `01a25c0a-…`; amount due 1302.25 → 1301.25); 18 answered "already had"; 19: `BALANCE_MISMATCH`; 20: `VALIDATION_ERROR` (unapply).
   - Runs 17–19 first failed with `INVOICE_NOT_FOUND_IN_ERP` because the mocked `--invoice` was the number. Our invoices hold the DealHub `entityId` as reference (`INV-ID-<tag>` in mocked runs; equal to the number in real events). Docs fixed.
 - 2026-12-09: Handoff (session closed, work continues on the laptop). Next, in order: publish v35 to DEV (ask first); the maintainer updates the instance to v35; then end to end: CM-000002 "Sync To ERP", apply it to DH-UK0000000004, read both runs and callbacks, check whether DealHub lists the CREDIT settlement (input for B), tick the two end-to-end criteria.
+- 2026-12-09: v35 published to DEV (approved) from `40b9c78` (draft re-export == rillet.yml, 0 diffs; version id `SW50ZWdyYXRpb246NjRkNmRmNmQtNTgzYS00MzJjLThiN2MtN2Q4NzQ5NGNlNjYx`). Next: the maintainer updates the instance to v35, then the end to end.
