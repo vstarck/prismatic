@@ -131,6 +131,7 @@ test('account-sync-input: reads the router event (Order Executed)', async () => 
     name: 'Order Test Ltd',
     billingContact: { email: null, address: { streetAddressLine1: '2 Order Street' } },
     syncSourceId: 'ORD-0001',
+    syncSourceDocument: null,
     objectUpdatedOn: 1796300000000,
     calledFromInvoicePosted: false,
     idempotencyKey: 'dealhub:account:ACCT-OE-1',
@@ -143,6 +144,13 @@ test('account-sync-input: reads Invoice Posted\'s request, ERP id and email incl
   assert.equal(data.erpId, 'CUS-9');
   assert.equal(data.billingContact.email, 'billing@example.com');
   assert.equal(data.syncSourceId, 'INV-1001');
+});
+
+// Credit Memo Sync (design 2026-12-09) calls Account Sync too: its failure must name the memo, not an invoice.
+test('account-sync-input: passes the caller\'s document on', async () => {
+  const body = { ...invoiceRequest(), eventType: 'Credit Memo Sync', syncSourceId: 'CM-0001', syncSourceDocument: 'credit memo CM-0001' };
+  const { data } = await runLogged(accountSyncInput, accountSyncTrigger(body));
+  assert.equal(data.syncSourceDocument, 'credit memo CM-0001');
 });
 
 test('account-sync-input: an ERP id of another object type is not the customer', async () => {
@@ -374,5 +382,15 @@ test('account-sync-response: for Invoice Posted, ignoreCallback and the ACCOUNT 
     externalId: 'ACCT-0001',
     message: 'MAPPING_INCOMPLETE: x',
     syncSourceId: 'SRC-1',
+  });
+});
+
+test('account-sync-response: a failed account names the caller\'s document (a credit memo)', async () => {
+  const { data } = await runLogged(accountSyncResponse, {
+    getAccountInput: { results: { ...inputFor(true), syncSourceId: 'CM-0001', syncSourceDocument: 'credit memo CM-0001' } },
+    decideAccountSync: { results: { customerId: null, fields: {}, changed: [], error: null, action: 'fail', error: 'MAPPING_INCOMPLETE: x' } },
+  });
+  assert.deepEqual(data.response.failure, {
+    error: 'CUSTOMER_NOT_FOUND_IN_ERP: credit memo CM-0001: the account did not sync. MAPPING_INCOMPLETE: x',
   });
 });

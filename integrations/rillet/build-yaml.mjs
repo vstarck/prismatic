@@ -340,9 +340,9 @@ const paymentSync = flow('Payment Sync', 'DealHub → Rillet: records a DealHub 
   respond('Return Payment Response', 'buildPaymentResponse.results.response'),
 ]);
 
-// DealHub → Rillet credit memos (design 2026-12-09, Campfire's flow #9). Every check runs before any Rillet write (Account
-// Sync included); a memo already in Rillet (re-sent event) is answered, else Invoice Posted's product mapping, then the
-// memo, keyed (Rillet honours the key here and refuses a duplicate number). No queue. Refusals answer 200 { error }.
+// DealHub → Rillet credit memos (design 2026-12-09, Campfire's flow #9). Every check on the event runs before any Rillet
+// write; a memo already in Rillet (re-sent event) is answered, else Invoice Posted's product mapping, then the memo,
+// keyed (Rillet honours the key here and refuses a duplicate number). No queue. Refusals answer 200 { error }.
 const creditMemoSync = flow('Credit Memo Sync', 'DealHub → Rillet: creates a posted DealHub credit memo in Rillet (unapplied), once.', false, [
   webhookTrigger('Credit Memo Sync Trigger'),
   code('Get Credit Memo Payload', 'credit-memo-payload.cjs'),

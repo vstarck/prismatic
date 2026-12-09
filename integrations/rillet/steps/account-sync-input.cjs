@@ -18,6 +18,7 @@ module.exports = async ({ logger, configVars }, stepResults) => {
       name: String(account.name || "").trim(),
       billingContact: billingContactOf(dataPayload.billingAddress, dataPayload.billingEmail),
       syncSourceId: data.syncSourceId || null,
+      syncSourceDocument: data.syncSourceDocument || null, // "credit memo CM-…" from Credit Memo Sync; else an invoice
       objectUpdatedOn: Number.isFinite(account.updatedOn) ? account.updatedOn : null,
       calledFromInvoicePosted: data.calledFromInvoicePosted === true,
       idempotencyKey: `dealhub:account:${accountId}`,

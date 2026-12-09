@@ -56,7 +56,8 @@ function invoiceAnswer(input, id, error) {
   const answer = { id: id || "", tranId: input.accountId, accountSynced: !error, error: error || "" };
   answer.ignoreCallback = true;
   if (!error) return answer;
-  const invoiceError = `CUSTOMER_NOT_FOUND_IN_ERP: invoice ${input.syncSourceId}: the account did not sync. ${error}`;
+  const document = input.syncSourceDocument || `invoice ${input.syncSourceId}`;
+  const invoiceError = `CUSTOMER_NOT_FOUND_IN_ERP: ${document}: the account did not sync. ${error}`;
   return { ...answer, failure: { error: invoiceError } };
 }
 

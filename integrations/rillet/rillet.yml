@@ -2373,6 +2373,7 @@ flows:
                     name: String(account.name || "").trim(),
                     billingContact: billingContactOf(dataPayload.billingAddress, dataPayload.billingEmail),
                     syncSourceId: data.syncSourceId || null,
+                    syncSourceDocument: data.syncSourceDocument || null, // "credit memo CM-…" from Credit Memo Sync; else an invoice
                     objectUpdatedOn: Number.isFinite(account.updatedOn) ? account.updatedOn : null,
                     calledFromInvoicePosted: data.calledFromInvoicePosted === true,
                     idempotencyKey: `dealhub:account:${accountId}`,
@@ -2770,7 +2771,8 @@ flows:
                 const answer = { id: id || "", tranId: input.accountId, accountSynced: !error, error: error || "" };
                 answer.ignoreCallback = true;
                 if (!error) return answer;
-                const invoiceError = `CUSTOMER_NOT_FOUND_IN_ERP: invoice ${input.syncSourceId}: the account did not sync. ${error}`;
+                const document = input.syncSourceDocument || `invoice ${input.syncSourceId}`;
+                const invoiceError = `CUSTOMER_NOT_FOUND_IN_ERP: ${document}: the account did not sync. ${error}`;
                 return { ...answer, failure: { error: invoiceError } };
               }
 
@@ -3545,6 +3547,7 @@ flows:
                       entityId: account.id,
                       customerExternalId: data.customerExternalId || null,
                       syncSourceId: number,
+                      syncSourceDocument: document, // Account Sync's failure names the memo, not an invoice
                       dataPayload: {
                         account: pick(account, ["id", "name", "updatedOn"]),
                         accountSyncData: pick(dataPayload.accountSyncData || {}, ["objectType", "erpInternalId"]),

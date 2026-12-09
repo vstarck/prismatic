@@ -56,6 +56,7 @@ module.exports = async ({ logger, configVars }, stepResults) => {
         entityId: account.id,
         customerExternalId: data.customerExternalId || null,
         syncSourceId: number,
+        syncSourceDocument: document, // Account Sync's failure names the memo, not an invoice
         dataPayload: {
           account: pick(account, ["id", "name", "updatedOn"]),
           accountSyncData: pick(dataPayload.accountSyncData || {}, ["objectType", "erpInternalId"]),

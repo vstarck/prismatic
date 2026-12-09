@@ -37,6 +37,7 @@ test('creditMemoPayload reads the event', async () => {
   assert.equal(p.idempotencyKey, 'dealhub:credit-memo:CM-0001');
   assert.equal(p.accountSyncRequest.eventType, 'Credit Memo Sync');
   assert.equal(p.accountSyncRequest.syncSourceId, 'CM-0001');
+  assert.equal(p.accountSyncRequest.syncSourceDocument, 'credit memo CM-0001'); // Account Sync's failure names the memo
   assert.equal(p.accountSyncRequest.calledFromInvoicePosted, true);
   assert.equal(p.accountSyncRequest.entityId, 'ACCT-0001');
   assert.deepEqual(p.accountSyncRequest.dataPayload.accountSyncData, { objectType: 'ACCOUNT', erpInternalId: 'RCU-1' });

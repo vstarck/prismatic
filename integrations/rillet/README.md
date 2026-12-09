@@ -258,8 +258,9 @@ deliveries), last flow (v32's placeholder name: same URL). Every check runs befo
 
 DealHub's posted credit memo (router flow name `Credit Memo Sync`; real shape in `docs/apps/dealhub-billy.md`), design
 `docs/superpowers/specs/2026-12-09-rillet-credit-memos-design.md`, Campfire's flow #9. Async, no queue: Rillet honours the
-Idempotency Key on memos and refuses a duplicate number (probe 2026-12-09). Every check runs before any Rillet write
-(Account Sync included); a refusal answers **200** `{ error }`. DealHub won't send an application before this flow
+Idempotency Key on memos and refuses a duplicate number (probe 2026-12-09). Every check on the event runs before any
+Rillet write; Account Sync (a customer) and Add Field Values (new SKUs) can write before `PRODUCT_NOT_MAPPED`, as in
+Invoice Posted. A refusal answers **200** `{ error }`. DealHub won't send an application before this flow
 answered (*"has not reached the ERP; resync it first"*, 2026-12-09).
 
 | # | Step | Component → action | Inputs |
