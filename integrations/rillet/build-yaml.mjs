@@ -484,6 +484,8 @@ const requiredConfigVars = [
 export function integration() {
   return {
     category: 'Accounting & Finance',
+    // The designer's test configuration, as Prismatic's export carries it since 2026-12-09 (kept on import: maintainer).
+    configuration: { instance: { version: '59c2d0ac-1ce6-487d-b39a-71af3847c897' } },
     configPages: [
       {
         elements: ['Rillet Connection', 'Rillet SKU Field', 'External Reference Type', 'Payment Sync'].map((v) => ({ type: 'configVar', value: v })),
