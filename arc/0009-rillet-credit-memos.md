@@ -24,7 +24,7 @@ Rillet invoice once. DealHub stores the Rillet ids, and every refusal is a typed
 
 ## Exit criteria
 - [x] Sandbox probes done (create, Idempotency-Key, apply to a `REVENUE_RECOGNITION_ONLY` invoice), with results in `docs/apps/rillet.md` (2026-12-09)
-- [ ] DealHub → Rillet: a posted memo appears in Rillet with DealHub's number, and DealHub stores its id (end-to-end, DEV)
+- [x] DealHub → Rillet: a posted memo appears in Rillet with DealHub's number, and DealHub stores its id (end-to-end, DEV, 2026-12-09)
 - [ ] DealHub → Rillet: applying it to an invoice in DealHub applies it in Rillet, and DealHub stores the id (end-to-end, DEV)
 - [x] Re-sent memo and application events create nothing twice (designer tests: runs 15 and 18, 2026-12-09)
 - [x] Rules tested (`npm test`), component v26 published, build sheet and importable YAML committed (2026-12-09)
@@ -80,3 +80,7 @@ Rillet invoice once. DealHub stores the Rillet ids, and every refusal is a typed
   - Runs 17–19 first failed with `INVOICE_NOT_FOUND_IN_ERP` because the mocked `--invoice` was the number. Our invoices hold the DealHub `entityId` as reference (`INV-ID-<tag>` in mocked runs; equal to the number in real events). Docs fixed.
 - 2026-12-09: Handoff (session closed, work continues on the laptop). Next, in order: publish v35 to DEV (ask first); the maintainer updates the instance to v35; then end to end: CM-000002 "Sync To ERP", apply it to DH-UK0000000004, read both runs and callbacks, check whether DealHub lists the CREDIT settlement (input for B), tick the two end-to-end criteria.
 - 2026-12-09: v35 published to DEV (approved) from `40b9c78` (draft re-export == rillet.yml, 0 diffs; version id `SW50ZWdyYXRpb246NjRkNmRmNmQtNTgzYS00MzJjLThiN2MtN2Q4NzQ5NGNlNjYx`). Next: the maintainer updates the instance to v35, then the end to end.
+- 2026-12-09: End to end on the instance (v35), CM-000002 → DH-UK0000000004:
+  - Credit Memo Sync ran in 11 s. In Rillet, memo `01a25cf4-…` is `UNAPPLIED`, 1.00 USD, reference `dealhub: CM-000002`, on the invoice's customer and subsidiary (UK). DealHub shows ERP Sync Status Success with that id. The journal entry is in GBP (£0.77): Rillet converts to the subsidiary's currency itself.
+  - Applied 1.00 in DealHub: in Rillet the memo is `APPLIED` (remaining 0), application `01a25cf9-7158-70c7-9850-dc288c3262d1`, and the invoice's amount due went 1,094.67 → 1,093.67. The invoice stays `PARTIALLY_PAID`, not `PARTIALLY_CREDITED`: a payment's status wins over a credit's.
+  - Still to confirm: DealHub stores the application id, and whether its payments list shows the credit (open question; our `.env` has no Billy connection secret, so we can't read `getPaymentsByInvoiceInternalId` from here).
