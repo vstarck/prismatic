@@ -1,9 +1,9 @@
 {
-  "version": 25,
-  "signature": "559ebc2fe39a53b7638aef079ac8550ba5c27250",
-  "date": "2026-12-09T14:13:22.768Z",
-  "componentCommit": "bb85b4bbdb9b5ecd27b718e66cafd9d3974d36cf",
-  "repoCommit": "7014378b3c40dd57ac8e08b93ac462d38fc8a6a2",
+  "version": 26,
+  "signature": "39ccaf18e2f72f0b01b92b3af4ab80f0c0382d34",
+  "date": "2026-12-09T16:44:48.511Z",
+  "componentCommit": "da4841d02c8aabb5933c6874a2ffbdf87b343a9c",
+  "repoCommit": "0e38d5ac028a7aa929f4db731a2bd3eca11b2e59",
   "surface": {
     "actions": {
       "addFieldValues": {
@@ -19,6 +19,22 @@
           "values": {
             "type": "code",
             "required": true
+          }
+        }
+      },
+      "createCreditMemo": {
+        "inputs": {
+          "connection": {
+            "type": "connection",
+            "required": true
+          },
+          "creditMemo": {
+            "type": "code",
+            "required": true
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "required": false
           }
         }
       },
@@ -86,6 +102,26 @@
           }
         }
       },
+      "findCreditMemoByExternalReference": {
+        "inputs": {
+          "connection": {
+            "type": "connection",
+            "required": true
+          },
+          "customerId": {
+            "type": "string",
+            "required": true
+          },
+          "externalReferenceId": {
+            "type": "string",
+            "required": true
+          },
+          "externalReferenceType": {
+            "type": "string",
+            "required": true
+          }
+        }
+      },
       "findCustomerByExternalReference": {
         "inputs": {
           "connection": {
@@ -130,6 +166,18 @@
           },
           "values": {
             "type": "code",
+            "required": true
+          }
+        }
+      },
+      "getCreditMemo": {
+        "inputs": {
+          "connection": {
+            "type": "connection",
+            "required": true
+          },
+          "creditMemoId": {
+            "type": "string",
             "required": true
           }
         }
@@ -193,6 +241,22 @@
             "required": true
           },
           "since": {
+            "type": "string",
+            "required": true
+          }
+        }
+      },
+      "reconcileCreditMemoApplications": {
+        "inputs": {
+          "applications": {
+            "type": "code",
+            "required": true
+          },
+          "connection": {
+            "type": "connection",
+            "required": true
+          },
+          "creditMemoId": {
             "type": "string",
             "required": true
           }

@@ -32,7 +32,7 @@ Rillet invoice once. DealHub stores the Rillet ids, and every refusal is a typed
 ## Tasks
 - [x] Implementation plan (`docs/superpowers/plans/2026-12-09-rillet-credit-memos-{component,integration}.md`)
 - [x] Sandbox probes (each write approved)
-- [ ] Component rillet v26: Create / Find by External Reference / Get Credit Memo, Reconcile Credit Memo Applications (built, DealHub `22bad72`, `da4841d`; live write test passed 2026-12-09; to push and publish)
+- [x] Component rillet v26: Create / Find by External Reference / Get Credit Memo, Reconcile Credit Memo Applications (DealHub `22bad72`, `da4841d`; published to DEV 2026-12-09)
 - [ ] Flow Credit Memo Sync
 - [ ] Flow Credit Memo Application Sync (FIFO queue)
 - [ ] Release: backup, replace-import, designer tests, publish, instance update
@@ -65,3 +65,4 @@ Rillet invoice once. DealHub stores the Rillet ids, and every refusal is a typed
   - INV-TEST-1208's amount due went to 1302.25.
 
   The memo stays in the sandbox.
+- 2026-12-09: rillet v26 published to DEV (maintainer) from `da4841d`; `builder status` shows the record and live version both at v26.
