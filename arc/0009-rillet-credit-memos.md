@@ -35,7 +35,7 @@ Rillet invoice once. DealHub stores the Rillet ids, and every refusal is a typed
 - [x] Component rillet v26: Create / Find by External Reference / Get Credit Memo, Reconcile Credit Memo Applications (DealHub `22bad72`, `da4841d`; published to DEV 2026-12-09)
 - [x] Flow Credit Memo Sync (part 2, 2026-12-09)
 - [x] Flow Credit Memo Application Sync (FIFO queue) (part 2, 2026-12-09)
-- [ ] Release: backup, replace-import, designer tests (done 2026-12-09); publish v35 (done 2026-12-09), instance update
+- [x] Release: backup, replace-import, designer tests, publish v35, instance update (2026-12-09)
 - [x] End to end: CM-000002 "Sync To ERP", then apply it to DH-UK0000000004 (2026-12-09)
 - [x] Docs: TARGET (Q23, flows, change log), README build sheet, component README/card, docs/apps (2026-12-09)
 
