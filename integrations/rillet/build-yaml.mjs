@@ -24,7 +24,7 @@ const C = {
   branch: { isPublic: true, key: 'branch', version: 7 },
   crossFlow: { isPublic: true, key: 'cross-flow', version: 4 },
   stop: { isPublic: true, key: 'stop-execution', version: 5 },
-  rillet: { isPublic: false, key: 'rillet', version: 25 },
+  rillet: { isPublic: false, key: 'rillet', version: 26 },
   billy: { isPublic: false, key: 'dealhub-billy', version: 5 },
   loop: { isPublic: true, key: 'loop', version: 6 },
 };
@@ -340,6 +340,73 @@ const paymentSync = flow('Payment Sync', 'DealHub → Rillet: records a DealHub 
   respond('Return Payment Response', 'buildPaymentResponse.results.response'),
 ]);
 
+// DealHub → Rillet credit memos (design 2026-12-09, Campfire's flow #9). Every check runs before any Rillet write (Account
+// Sync included); a memo already in Rillet (re-sent event) is answered, else Invoice Posted's product mapping, then the
+// memo, keyed (Rillet honours the key here and refuses a duplicate number). No queue. Refusals answer 200 { error }.
+const creditMemoSync = flow('Credit Memo Sync', 'DealHub → Rillet: creates a posted DealHub credit memo in Rillet (unapplied), once.', false, [
+  webhookTrigger('Credit Memo Sync Trigger'),
+  code('Get Credit Memo Payload', 'credit-memo-payload.cjs'),
+  ifTrue('Payload Valid', 'getCreditMemoPayload.results.valid', [], [respond('Return Input Error', 'getCreditMemoPayload.results.response')]),
+  code('Check Lines', 'credit-memo-lines.cjs'),
+  ifTrue('Lines Valid', 'checkLines.results.valid', [], [respond('Return Line Error', 'checkLines.results.response')]),
+  code('Get Subsidiary', 'get-subsidiary.cjs'),
+  step(C.crossFlow, 'invokeFlow', 'Sync Account', { data: ref('getCreditMemoPayload.results.accountSyncRequest'), flowName: value('Account Sync') }),
+  ifTrue('Account Synced', 'syncAccount.results.accountSynced', [], [respond('Return Customer Error', 'syncAccount.results.failure')]),
+  step(C.rillet, 'findCreditMemoByExternalReference', 'Find Credit Memo', {
+    connection: cv('Rillet Connection'),
+    customerId: ref('syncAccount.results.id'),
+    externalReferenceId: ref('getCreditMemoPayload.results.number'),
+    externalReferenceType: cv('External Reference Type'), // Rillet refuses CUSTOMER_CUSTOM on memos (probe, 2026-12-09)
+  }),
+  ifTrue('Credit Memo Exists', 'findCreditMemo.results.found', [], [
+    step(C.rillet, 'findProductsByFieldValues', 'Find Products', {
+      connection: cv('Rillet Connection'),
+      fieldName: cv('Rillet SKU Field'),
+      values: ref('checkLines.results.skus'),
+    }),
+    code('Get New SKUs', 'get-new-skus.cjs'),
+    ifTrue('Has New SKUs', 'getNewSkus.results.hasNewSkus', [
+      step(C.rillet, 'addFieldValues', 'Add Field Values', {
+        connection: cv('Rillet Connection'),
+        fieldName: cv('Rillet SKU Field'),
+        values: ref('getNewSkus.results.newSkus'),
+      }),
+    ], []),
+    code('Resolve Products', 'resolve-products.cjs'),
+    ifTrue('Products Resolved', 'resolveProducts.results.resolved', [], [respond('Return Product Error', 'resolveProducts.results.response')]),
+    code('Build Credit Memo', 'build-credit-memo.cjs'),
+    step(C.rillet, 'createCreditMemo', 'Create Credit Memo', {
+      connection: cv('Rillet Connection'),
+      creditMemo: ref('buildCreditMemo.results'),
+      idempotencyKey: ref('getCreditMemoPayload.results.idempotencyKey'),
+    }),
+  ]),
+  code('Build Credit Memo Response', 'credit-memo-response.cjs'),
+  respond('Return Credit Memo Response', 'buildCreditMemoResponse.results.response'),
+]);
+
+// Campfire's flow #10 on Rillet's full-set endpoint (design 2026-12-09): checks before any write, then the memo's whole
+// application set. Sequential (FIFO): two applications of one memo at once would each post their set, and the second
+// would remove the first. The router reads results after 100 s, so a long queue can give DealHub a wrong callback.
+const creditMemoApplicationSync = flow('Credit Memo Application Sync', 'DealHub → Rillet: applies a synced credit memo to a synced invoice, once (one run at a time).', false, [
+  webhookTrigger('Credit Memo Application Sync Trigger'),
+  code('Get Application Input', 'application-input.cjs'),
+  ifTrue('Input Valid', 'getApplicationInput.results.valid', [], [respond('Return Input Error', 'getApplicationInput.results.response')]),
+  step(C.rillet, 'getCreditMemo', 'Get Credit Memo', { connection: cv('Rillet Connection'), creditMemoId: ref('getApplicationInput.results.creditMemoId') }),
+  step(C.rillet, 'getInvoice', 'Get Invoice', { connection: cv('Rillet Connection'), invoiceId: ref('getApplicationInput.results.invoiceId') }),
+  code('Check Application', 'check-application.cjs'),
+  ifTrue('Application OK', 'checkApplication.results.ok', [], [respond('Return Application Error', 'checkApplication.results.response')]),
+  ifTrue('Already Applied', 'checkApplication.results.alreadyApplied', [], [
+    step(C.rillet, 'reconcileCreditMemoApplications', 'Apply Credit Memo', {
+      connection: cv('Rillet Connection'),
+      creditMemoId: ref('checkApplication.results.creditMemoId'),
+      applications: ref('checkApplication.results.applications'),
+    }),
+  ]),
+  code('Build Application Response', 'application-response.cjs'),
+  respond('Return Application Response', 'buildApplicationResponse.results.response'),
+], FIFO);
+
 // A wizard table (jsonForm) whose form a code step builds when the wizard shows the page (shape as Subskribe's "Subsidiary
 // Field Mapping"). Its inputs are org-only and hidden; `contextValue` from a config var as NetSuite's "Address Mapping".
 const HIDDEN = { orgOnly: true, visibleToCustomerDeployer: false, visibleToOrgDeployer: false };
@@ -437,7 +504,7 @@ export function integration() {
     description: 'DealHub (Subskribe) → Rillet: posted invoices and their customers. MVP: happy paths, fixed mapping.',
     documentation: '',
     endpointType: 'flow_specific',
-    flows: [invoicePosted, createAccount, dealhubCallback, rilletWebhook, updateInvoicePayments, accountSync, dealhubAccountSync, paymentsSync, paymentSync],
+    flows: [invoicePosted, createAccount, dealhubCallback, rilletWebhook, updateInvoicePayments, accountSync, dealhubAccountSync, paymentsSync, paymentSync, creditMemoSync, creditMemoApplicationSync],
     labels: ['revhub'], // DealHub's label on its integrations (Xero has it too)
     name: 'Rillet',
     requiredConfigVars,

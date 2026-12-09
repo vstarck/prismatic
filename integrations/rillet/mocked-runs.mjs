@@ -42,13 +42,27 @@ const RUNS = [
     check: '200 { id, tranId: <Rillet payment id>, message: "Success. Rillet recorded the payment on <invoice>. …" }; one UNCLEARED payment on the Rillet invoice; run it again: "already had this payment" or the same payment (Idempotency Key)' },
   { run: 12, flow: 'Payment Sync', title: 'run 11 in EUR', check: '200 { error: "CURRENCY_MISMATCH: payment PAY-TEST-<tag> is in EUR, …" }; Create Invoice Payment never ran' },
   { run: 13, flow: 'Payment Sync', title: 'run 11 for 999999', check: "200 { error: \"AMOUNT_MISMATCH: payment PAY-TEST-<tag> (999999.00 …) is more than Rillet's amount due …\" }; Create Invoice Payment never ran" },
+  { run: 14, flow: 'Credit Memo Sync', title: "a 1.00 USD memo CM-TEST-<tag> for run 3's account (same tag), SKU RH-ENTERPISE",
+    check: '200 { id: <Rillet memo id>, tranId: "CM-TEST-<tag>", message: "Success. Rillet created credit memo CM-TEST-<tag>." }; one UNAPPLIED memo in Rillet with reference dealhub = CM-TEST-<tag>' },
+  { run: 15, flow: 'Credit Memo Sync', title: 'run 14 re-sent',
+    check: '200 from "Return Credit Memo Response": "Success. Rillet already had credit memo CM-TEST-<tag>."; Create Credit Memo never ran; still one memo' },
+  { run: 16, flow: 'Credit Memo Sync', title: 'run 14 with a SKU no Rillet product carries (memo CM-TEST-<tag>-sku)',
+    check: '200 { error: "PRODUCT_NOT_MAPPED: credit memo CM-TEST-<tag>-sku: SKU "TEST-SKU-<tag>" on line 1 (…): added to Rillet\'s "DealHub SKU" field: …" }; no memo in Rillet (delete the value after the test)' },
+  { run: 17, flow: 'Credit Memo Application Sync', title: "run 14's memo applied to run 3's invoice (--rillet-memo, --rillet-id, --invoice, --amount)",
+    check: '200 { id: <Rillet application id>, tranId: "APP-CM-<tag>", message: "Success. Rillet applied CM-TEST-<tag> to <invoice> (…). Amount due now …" }; the invoice PARTIALLY_CREDITED' },
+  { run: 18, flow: 'Credit Memo Application Sync', title: 'run 17 re-sent',
+    check: '200 "Success. Rillet already had this application of CM-TEST-<tag> on <invoice>."; Apply Credit Memo never ran' },
+  { run: 19, flow: 'Credit Memo Application Sync', title: 'run 17 for 999999',
+    check: '200 { error: "BALANCE_MISMATCH: credit memo CM-TEST-<tag> has … left; the application is 999999.00 USD." }; Apply Credit Memo never ran' },
+  { run: 20, flow: 'Credit Memo Application Sync', title: 'run 17 as UNAPPLY_CREDIT',
+    check: '200 { error: "VALIDATION_ERROR: credit memo application APP-CM-<tag>: application type UNAPPLY_CREDIT is not supported." }; nothing read from Rillet' },
 ];
 
 /** The runs, with their flow and what to check. */
 export const runs = () => RUNS.map((r) => ({ ...r }));
 
 /** The trigger body of run `run`. `tag` tells runs apart; `rilletId` is the Rillet invoice id for runs 5 and 7. */
-export const body = async (run, { tag, rilletId, invoice, amount } = {}) => {
+export const body = async (run, { tag, rilletId, rilletMemo, invoice, amount } = {}) => {
   if (!RUNS.some((r) => r.run === run)) throw new Error(`run must be 1 to ${RUNS.length}, got ${run}`);
   if (run === 7) {
     if (!String(rilletId ?? '').trim()) throw new Error('run 7 needs --rillet-id <Rillet invoice id>');
@@ -59,6 +73,9 @@ export const body = async (run, { tag, rilletId, invoice, amount } = {}) => {
   if (run === 6) return withoutFirstAmount(invoicePosted(tag, `${tag}-bad`));
   if (run === 5) return callback(tag, rilletId);
   if (run >= 11 && run <= 13) return paymentSync(run, tag, { rilletId, invoice, amount });
+  if (run === 14 || run === 15) return creditMemoSync(tag, `CM-TEST-${tag}`, 'RH-ENTERPISE');
+  if (run === 16) return creditMemoSync(tag, `CM-TEST-${tag}-sku`, `TEST-SKU-${tag}`);
+  if (run >= 17 && run <= 20) return creditMemoApplication(run, tag, { rilletMemo, rilletId, invoice, amount });
   if (run === 3 || run === 4) return invoicePosted(tag, tag);
   if (run === 10) return withSku(invoicePosted(tag, `${tag}-sku`), `TEST-SKU-${tag}`);
   if (run === 9) return renamed(await body(1, { tag }));
@@ -110,6 +127,51 @@ function paymentSync(run, tag, { rilletId, invoice, amount }) {
   return b;
 }
 
+// The real Credit Memo Sync event's shape (fixtures/credit-memo-sync.json): a 1.00 memo for run 3's account and entity,
+// one line on a charge whose product carries `sku`.
+function creditMemoSync(tag, number, sku) {
+  const invoiceBody = invoicePosted(tag, tag);
+  const b = JSON.parse(readFileSync(new URL('./fixtures/credit-memo-sync.json', import.meta.url), 'utf8'));
+  const memo = b.dataPayload.creditMemo;
+  b.entityId = memo.creditMemoNumber = number;
+  b.customerExternalId = invoiceBody.customerExternalId;
+  b.account = invoiceBody.account;
+  b.dataPayload.account = invoiceBody.dataPayload.account;
+  b.dataPayload.accountSyncData = invoiceBody.dataPayload.accountSyncData ?? {};
+  b.dataPayload.entity = invoiceBody.dataPayload.entity;
+  memo.accountId = invoiceBody.account.id;
+  memo.entityId = invoiceBody.dataPayload.entity.entityId;
+  memo.amount = memo.lineItems[0].amount = 1;
+  for (const product of Object.values(b.dataPayload.products)) product.sku = sku;
+  return b;
+}
+
+// The real Credit Memo Application Sync event's shape (fixtures/credit-memo-application.json): run 14's memo on a
+// synced Rillet invoice. Settlement APP-CM-<tag>, apart from Payment Sync's APP-<tag>.
+function creditMemoApplication(run, tag, { rilletMemo, rilletId, invoice, amount }) {
+  const memoId = String(rilletMemo ?? '').trim();
+  const id = String(rilletId ?? '').trim();
+  const number = String(invoice ?? '').trim();
+  if (!memoId || !id || !number) {
+    throw new Error('runs 17-20 need --rillet-memo <Rillet memo id>, --rillet-id <Rillet invoice id> and --invoice <invoice number>');
+  }
+  const value = Number(amount);
+  if (!(value > 0)) throw new Error('runs 17-20 need --amount <a positive number>');
+  const b = JSON.parse(readFileSync(new URL('./fixtures/credit-memo-application.json', import.meta.url), 'utf8'));
+  const { settlementApplication: application, creditMemoSyncData: memoSync, invoiceSyncData: invoiceSync } = b.dataPayload;
+  b.entityId = application.id = `APP-CM-${tag}`;
+  b.customerExternalId = invoicePosted(tag, tag).customerExternalId;
+  application.entityId = 'ENT-WNKGYB2'; // DealHub DEV's ENT-1, as run 14
+  application.customerAccountId = `ACCT-${tag}`;
+  application.creditMemoNumber = memoSync.objectId = memoSync.erpExternalId = `CM-TEST-${tag}`;
+  memoSync.erpInternalId = memoId;
+  application.invoiceNumber = invoiceSync.objectId = invoiceSync.erpExternalId = number;
+  invoiceSync.erpInternalId = id;
+  application.amount = run === 19 ? 999999 : value;
+  if (run === 20) application.applicationType = 'UNAPPLY_CREDIT';
+  return b;
+}
+
 function withoutFirstAmount(b) {
   delete b.dataPayload.invoice.invoiceItems[0].amount;
   return b;
@@ -127,7 +189,7 @@ function callback(tag, rilletId = '<Rillet invoice id>') {
   };
 }
 
-const USAGE = `usage: mocked-runs.mjs <run 1-13> [--tag <N>] [--rillet-id <id>] [--invoice <number>] [--amount <n>]
+const USAGE = `usage: mocked-runs.mjs <run 1-20> [--tag <N>] [--rillet-id <id>] [--rillet-memo <id>] [--invoice <number>] [--amount <n>]
        mocked-runs.mjs --list
 Prints a mocked run's trigger body (JSON) on stdout, its flow and what to check on stderr.
 `;
@@ -142,7 +204,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   } else {
     const run = Number(args[0]);
     try {
-      const out = await body(run, { tag: flag('--tag'), rilletId: flag('--rillet-id'), invoice: flag('--invoice'), amount: flag('--amount') });
+      const out = await body(run, {
+        tag: flag('--tag'), rilletId: flag('--rillet-id'), rilletMemo: flag('--rillet-memo'), invoice: flag('--invoice'), amount: flag('--amount'),
+      });
       const r = RUNS.find((x) => x.run === run);
       process.stderr.write(`run ${run}: flow "${r.flow}" (${r.title})\ncheck: ${r.check.replaceAll('<tag>', flag('--tag') ?? '<tag>')}\n`);
       process.stdout.write(`${JSON.stringify(out, null, 2)}\n`);

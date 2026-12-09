@@ -60,6 +60,16 @@ const CODES = [
   ['Payment Sync', 'Get Payment Input', 'payment-sync-input.cjs'],
   ['Payment Sync', 'Check Payment', 'check-payment.cjs'],
   ['Payment Sync', 'Build Payment Response', 'payment-sync-response.cjs'],
+  ['Credit Memo Sync', 'Get Credit Memo Payload', 'credit-memo-payload.cjs'],
+  ['Credit Memo Sync', 'Check Lines', 'credit-memo-lines.cjs'],
+  ['Credit Memo Sync', 'Get Subsidiary', 'get-subsidiary.cjs'],
+  ['Credit Memo Sync', 'Get New SKUs', 'get-new-skus.cjs'],
+  ['Credit Memo Sync', 'Resolve Products', 'resolve-products.cjs'],
+  ['Credit Memo Sync', 'Build Credit Memo', 'build-credit-memo.cjs'],
+  ['Credit Memo Sync', 'Build Credit Memo Response', 'credit-memo-response.cjs'],
+  ['Credit Memo Application Sync', 'Get Application Input', 'application-input.cjs'],
+  ['Credit Memo Application Sync', 'Check Application', 'check-application.cjs'],
+  ['Credit Memo Application Sync', 'Build Application Response', 'application-response.cjs'],
 ];
 
 // Maintainer, 2026-11-23: a DealHub developer will maintain these blocks, so they ship as written, comments included
@@ -93,7 +103,7 @@ test('steps use the latest public component versions', () => {
     'webhook-triggers': 9,
     code: 11,
     'cross-flow': 4,
-    rillet: 25,
+    rillet: 26,
     branch: 7,
     'stop-execution': 5,
     'dealhub-billy': 5,
@@ -107,7 +117,7 @@ test('branch names stay strings under YAML 1.1', () => {
     ...(s.branches ?? []).map((b) => b.name),
     ...(s.inputs.conditions?.value ?? []).map((c) => c.name),
   ]));
-  assert.equal(names.length, 73);
+  assert.equal(names.length, 100); // +27: the credit memo flows add 9 two-way branches
   assert.ok(names.every((n) => ['Yes', 'Else', 'Payments', 'Account', 'Create', 'Update'].includes(n)), names.join());
   // The same trap for picklist values: an unquoted Off would reach Prismatic as false.
   const lever = parse(render(), { version: '1.1' }).requiredConfigVars.find((v) => v.key === 'Payment Sync');
@@ -265,6 +275,8 @@ test('flows match the router contract', () => {
     ['Account Sync', true, 'customer_optional'],
     ['Rillet Payments Sync', false, 'customer_optional'],
     ['Payment Sync', false, 'customer_optional'],
+    ['Credit Memo Sync', false, 'customer_optional'],
+    ['Credit Memo Application Sync', false, 'customer_optional'],
   ]);
   assert.equal(doc.endpointType, 'flow_specific');
 });
@@ -287,6 +299,8 @@ test('flow order: the existing three first, then Rillet Webhook, Update Invoice 
     'Account Sync',
     'Rillet Payments Sync',
     'Payment Sync',
+    'Credit Memo Sync',
+    'Credit Memo Application Sync',
   ]);
 });
 
@@ -406,10 +420,10 @@ test('Update Invoice Payments: async; Is Ours Else = Return Skipped; loop body =
   }
 });
 
-test('every rillet step pins version 25', () => {
+test('every rillet step pins version 26', () => {
   const rillet = doc.flows.flatMap((f) => allSteps(f.steps)).filter((s) => s.action.component.key === 'rillet');
-  assert.equal(rillet.length, 20); // Invoice Posted 4, Create Account Rillet 2, Account Sync 5, trigger, Get Invoice, List Invoice Payments, Get Customer, List Payments, Payment Sync 4
-  for (const s of rillet) assert.equal(s.action.component.version, 25, s.name);
+  assert.equal(rillet.length, 27); // Invoice Posted 4, Create Account Rillet 2, Account Sync 5, trigger, Get Invoice, List Invoice Payments, Get Customer, List Payments, Payment Sync 4, Credit Memo Sync 4, Credit Memo Application Sync 3
+  for (const s of rillet) assert.equal(s.action.component.version, 26, s.name);
 });
 
 // Phase 1 (design 2026-12-07): on demand. { since? } lists the payments updated since; { invoiceIds } skips the listing.
@@ -449,8 +463,8 @@ test('no stop step in the new flows has "account" in its name', () => {
 });
 
 // Keys from the scratch integration's export (2026-11-23): Sequential (FIFO), no dedup id, no retry (retries block the queue).
-test('Update Invoice Payments and Rillet Account Sync run Sequential (FIFO), nothing else does', () => {
-  const fifo = ['Update Invoice Payments', 'Rillet Account Sync'];
+test('Update Invoice Payments, Rillet Account Sync and Credit Memo Application Sync run Sequential (FIFO), nothing else does', () => {
+  const fifo = ['Update Invoice Payments', 'Rillet Account Sync', 'Credit Memo Application Sync'];
   for (const name of fifo) {
     assert.deepEqual(doc.flows.find((x) => x.name === name).queueConfig, { singletonExecutions: false, usesFifoQueue: true });
     assert.equal(flow(name)[0].errorConfig, undefined, `no retry on the ${name} trigger`);
@@ -507,11 +521,11 @@ test('Rillet Connection lists every rilletApiKey input, Webhook Token included, 
 // PRD Story 1: "Mapping tables the admin fills. DealHub entity → Rillet subsidiary", no default. The form is the rillet
 // component's data source again (v23, design 2026-12-08): Rillet subsidiary and bank account dropdowns, the DealHub
 // entity typed, the DealHub bank account as an extra typed column (saved rows keep their keys).
-test('Entity Subsidiary Mapping: the rillet component form (v25), entity typed, DealHub bank account as an extra column', () => {
+test('Entity Subsidiary Mapping: the rillet component form (v26), entity typed, DealHub bank account as an extra column', () => {
   const cv = doc.requiredConfigVars.find((v) => v.key === 'Entity Subsidiary Mapping');
   const hidden = { orgOnly: true, visibleToCustomerDeployer: false, visibleToOrgDeployer: false };
   assert.deepEqual([cv.dataType, cv.defaultValue, cv.orgOnly], ['jsonForm', '', false]);
-  assert.deepEqual(cv.dataSource, { component: { isPublic: false, key: 'rillet', version: 25 }, key: 'subsidiaryMapping' });
+  assert.deepEqual(cv.dataSource, { component: { isPublic: false, key: 'rillet', version: 26 }, key: 'subsidiaryMapping' });
   assert.deepEqual(cv.inputs, {
     connection: { meta: hidden, type: 'configVar', value: 'Rillet Connection' },
     contextValue: { meta: hidden, type: 'value', value: '' },
@@ -586,4 +600,90 @@ test('Account Sync: find by ERP id or reference, then create, update or nothing;
 // v22's renameAttributes was import-only: shipped again, it would rename the new "Account Sync".
 test('no renameAttributes in the integration', () => {
   assert.equal('renameAttributes' in doc, false);
+});
+
+// DealHub → Rillet credit memos (design 2026-12-09, Campfire's flow #9): every check before any Rillet write, Account
+// Sync for the customer, found → answered, else Invoice Posted's product mapping, then the memo (keyed). No queue.
+test('Credit Memo Sync: checks, subsidiary, customer, found or created', () => {
+  const name = 'Credit Memo Sync';
+  assert.deepEqual(flow(name).map((s) => s.name), [
+    'Credit Memo Sync Trigger', 'Get Credit Memo Payload', 'Payload Valid', 'Check Lines', 'Lines Valid', 'Get Subsidiary',
+    'Sync Account', 'Account Synced', 'Find Credit Memo', 'Credit Memo Exists', 'Build Credit Memo Response',
+    'Return Credit Memo Response',
+  ]);
+  assert.equal(doc.flows.find((f) => f.name === name).queueConfig, undefined);
+  assert.deepEqual(branch(name, 'Payload Valid', 'Else'), ['Return Input Error']);
+  assert.deepEqual(stop(name, 'Return Input Error'), ['200', 'getCreditMemoPayload.results.response']);
+  assert.deepEqual(branch(name, 'Lines Valid', 'Else'), ['Return Line Error']);
+  assert.deepEqual(stop(name, 'Return Line Error'), ['200', 'checkLines.results.response']);
+  assert.deepEqual(find(name, 'Sync Account').inputs, {
+    data: { type: 'reference', value: 'getCreditMemoPayload.results.accountSyncRequest' },
+    flowName: { type: 'value', value: 'Account Sync' },
+  });
+  assert.deepEqual(branch(name, 'Account Synced', 'Else'), ['Return Customer Error']);
+  assert.deepEqual(stop(name, 'Return Customer Error'), ['200', 'syncAccount.results.failure']);
+  const connection = { type: 'configVar', value: 'Rillet Connection' };
+  const findMemo = find(name, 'Find Credit Memo');
+  assert.equal(findMemo.action.key, 'findCreditMemoByExternalReference');
+  assert.deepEqual(findMemo.inputs, {
+    connection,
+    customerId: { type: 'reference', value: 'syncAccount.results.id' },
+    externalReferenceType: { type: 'configVar', value: 'External Reference Type' },
+    externalReferenceId: { type: 'reference', value: 'getCreditMemoPayload.results.number' },
+  });
+  assert.deepEqual(branch(name, 'Credit Memo Exists', 'Yes'), []);
+  assert.deepEqual(branch(name, 'Credit Memo Exists', 'Else'), [
+    'Find Products', 'Get New SKUs', 'Has New SKUs', 'Resolve Products', 'Products Resolved', 'Build Credit Memo',
+    'Create Credit Memo',
+  ]);
+  assert.deepEqual(branch(name, 'Has New SKUs', 'Yes'), ['Add Field Values']);
+  assert.deepEqual(branch(name, 'Products Resolved', 'Else'), ['Return Product Error']);
+  assert.deepEqual(stop(name, 'Return Product Error'), ['200', 'resolveProducts.results.response']);
+  const create = find(name, 'Create Credit Memo');
+  assert.equal(create.action.key, 'createCreditMemo');
+  assert.deepEqual(create.inputs, {
+    connection,
+    creditMemo: { type: 'reference', value: 'buildCreditMemo.results' },
+    idempotencyKey: { type: 'reference', value: 'getCreditMemoPayload.results.idempotencyKey' },
+  });
+  assert.deepEqual(stop(name, 'Return Credit Memo Response'), ['200', 'buildCreditMemoResponse.results.response']);
+});
+
+// Campfire's flow #10 on Rillet's full-set endpoint. FIFO: two applications of one memo at once would each post their
+// own set, and the second would remove the first (design 2026-12-09).
+test('Credit Memo Application Sync: input, Rillet reads, checks, then the full set unless already applied', () => {
+  const name = 'Credit Memo Application Sync';
+  assert.deepEqual(flow(name).map((s) => s.name), [
+    'Credit Memo Application Sync Trigger', 'Get Application Input', 'Input Valid', 'Get Credit Memo', 'Get Invoice',
+    'Check Application', 'Application OK', 'Already Applied', 'Build Application Response', 'Return Application Response',
+  ]);
+  assert.deepEqual(doc.flows.find((f) => f.name === name).queueConfig, { singletonExecutions: false, usesFifoQueue: true });
+  assert.equal(flow(name)[0].errorConfig, undefined, 'no retry on the trigger');
+  assert.deepEqual(branch(name, 'Input Valid', 'Else'), ['Return Input Error']);
+  assert.deepEqual(stop(name, 'Return Input Error'), ['200', 'getApplicationInput.results.response']);
+  const connection = { type: 'configVar', value: 'Rillet Connection' };
+  assert.deepEqual(find(name, 'Get Credit Memo').inputs, {
+    connection, creditMemoId: { type: 'reference', value: 'getApplicationInput.results.creditMemoId' },
+  });
+  assert.deepEqual(find(name, 'Get Invoice').inputs, {
+    connection, invoiceId: { type: 'reference', value: 'getApplicationInput.results.invoiceId' },
+  });
+  assert.deepEqual(branch(name, 'Application OK', 'Else'), ['Return Application Error']);
+  assert.deepEqual(stop(name, 'Return Application Error'), ['200', 'checkApplication.results.response']);
+  assert.deepEqual(branch(name, 'Already Applied', 'Yes'), []);
+  assert.deepEqual(branch(name, 'Already Applied', 'Else'), ['Apply Credit Memo']);
+  const apply = find(name, 'Apply Credit Memo');
+  assert.equal(apply.action.key, 'reconcileCreditMemoApplications');
+  assert.deepEqual(apply.inputs, {
+    connection,
+    creditMemoId: { type: 'reference', value: 'checkApplication.results.creditMemoId' },
+    applications: { type: 'reference', value: 'checkApplication.results.applications' },
+  });
+  assert.deepEqual(stop(name, 'Return Application Response'), ['200', 'buildApplicationResponse.results.response']);
+});
+
+test('no stop step in the credit memo flows has "account" in its name', () => {
+  for (const f of ['Credit Memo Sync', 'Credit Memo Application Sync']) {
+    for (const s of allSteps(flow(f)).filter((x) => x.action.key === 'stopExecution')) assert.doesNotMatch(s.name, /account/i, s.name);
+  }
 });

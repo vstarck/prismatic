@@ -33,8 +33,8 @@ Rillet invoice once. DealHub stores the Rillet ids, and every refusal is a typed
 - [x] Implementation plan (`docs/superpowers/plans/2026-12-09-rillet-credit-memos-{component,integration}.md`)
 - [x] Sandbox probes (each write approved)
 - [x] Component rillet v26: Create / Find by External Reference / Get Credit Memo, Reconcile Credit Memo Applications (DealHub `22bad72`, `da4841d`; published to DEV 2026-12-09)
-- [ ] Flow Credit Memo Sync
-- [ ] Flow Credit Memo Application Sync (FIFO queue)
+- [x] Flow Credit Memo Sync (part 2, 2026-12-09)
+- [x] Flow Credit Memo Application Sync (FIFO queue) (part 2, 2026-12-09)
 - [ ] Release: backup, replace-import, designer tests, publish, instance update
 - [ ] End to end: CM-000002 "Sync To ERP", then apply it to DH-UK0000000004
 - [ ] Docs: TARGET (Q23, flows, change log), README build sheet, component README/card, docs/apps
@@ -66,3 +66,9 @@ Rillet invoice once. DealHub stores the Rillet ids, and every refusal is a typed
 
   The memo stays in the sandbox.
 - 2026-12-09: rillet v26 published to DEV (maintainer) from `da4841d`; `builder status` shows the record and live version both at v26.
+- 2026-12-09: Integration flows built (part 2, Tasks 1–4).
+  - Credit Memo Sync and Credit Memo Application Sync (FIFO) are in `build-yaml.mjs`, with all rillet steps on v26.
+  - Mocked runs 14–20 added. `validate-yaml` passes.
+  - Memo dates are timestamps, not local midnights (real event): a whole hour uses the invoice rule, any other value its
+    UTC day.
+  - Waiting on the release: backup, replace-import, designer runs, publish v35.

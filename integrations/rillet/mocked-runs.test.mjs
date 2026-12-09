@@ -9,12 +9,15 @@ const CLI = fileURLToPath(new URL('./mocked-runs.mjs', import.meta.url));
 const getInvoicePayload = loadStep('get-invoice-payload.cjs');
 const getAccountInput = loadStep('account-sync-input.cjs');
 const checkLines = loadStep('check-lines.cjs');
+const creditMemoPayload = loadStep('credit-memo-payload.cjs');
+const creditMemoLines = loadStep('credit-memo-lines.cjs');
+const applicationInput = loadStep('application-input.cjs');
 const parseCallback = loadStep('parse-callback.cjs');
 
 const invoicePayload = async (b) => run(getInvoicePayload, { invoicePostedTrigger: { results: { body: { data: b } } } });
 const validate = async (b) => run(checkLines, { getInvoicePayload: { results: await invoicePayload(b) } });
 
-test('runs lists runs 1 to 13, each with its flow and what to check', () => {
+test('runs lists runs 1 to 20, each with its flow and what to check', () => {
   assert.deepEqual(runs().map((r) => [r.run, r.flow]), [
     [1, 'Account Sync'],
     [2, 'Account Sync'],
@@ -29,6 +32,13 @@ test('runs lists runs 1 to 13, each with its flow and what to check', () => {
     [11, 'Payment Sync'],
     [12, 'Payment Sync'],
     [13, 'Payment Sync'],
+    [14, 'Credit Memo Sync'],
+    [15, 'Credit Memo Sync'],
+    [16, 'Credit Memo Sync'],
+    [17, 'Credit Memo Application Sync'],
+    [18, 'Credit Memo Application Sync'],
+    [19, 'Credit Memo Application Sync'],
+    [20, 'Credit Memo Application Sync'],
   ]);
   for (const r of runs()) assert.ok(r.title && r.check, `run ${r.run}`);
 });
@@ -119,8 +129,8 @@ test('run 5 is the router callback for run 3\'s invoice', async () => {
   assert.equal((await body(5, { tag: '7' })).payload.internalId, '<Rillet invoice id>');
 });
 
-test('body needs a run from 1 to 13 and a plain tag', async () => {
-  await assert.rejects(body(14, { tag: '7' }), /run/);
+test('body needs a run from 1 to 20 and a plain tag', async () => {
+  await assert.rejects(body(21, { tag: '7' }), /run/);
   await assert.rejects(body(3, {}), /tag/);
   await assert.rejects(body(3, { tag: '../x' }), /tag/);
 });
@@ -135,7 +145,7 @@ test('the command prints the body on stdout and the checks on stderr', () => {
 test('the command lists the runs, and exits 2 on bad usage', () => {
   assert.match(execFileSync(process.execPath, [CLI, '--list'], { encoding: 'utf8' }), /^6\s+Invoice Posted/m);
   assert.equal(spawnSync(process.execPath, [CLI, '3'], { encoding: 'utf8' }).status, 2);
-  assert.equal(spawnSync(process.execPath, [CLI, '14', '--tag', '1'], { encoding: 'utf8' }).status, 2);
+  assert.equal(spawnSync(process.execPath, [CLI, '21', '--tag', '1'], { encoding: 'utf8' }).status, 2);
   assert.equal(spawnSync(process.execPath, [CLI, '--help'], { encoding: 'utf8' }).status, 0);
 });
 
@@ -152,4 +162,44 @@ test('run 7 names a Rillet invoice for Update Invoice Payments; run 8 an unknown
   const r = spawnSync(process.execPath, [CLI, '8'], { encoding: 'utf8' });
   assert.equal(r.status, 0);
   assert.match(r.stderr, /Update Invoice Payments/);
+});
+
+// Credit memos (design 2026-12-09): run 14 credits run 3's account (same tag), so run 17 can apply it to run 3's invoice.
+const memoPayload = async (b) => run(creditMemoPayload, { creditMemoSyncTrigger: { results: { body: { data: b } } } });
+
+test('run 14 is a posted memo for run 3\'s account that passes the memo checks; 15 re-sends it', async () => {
+  const b = await body(14, { tag: '7' });
+  assert.equal(b.entity, 'CREDIT_MEMO');
+  assert.equal(b.entityId, 'CM-TEST-7');
+  const p = await memoPayload(b);
+  assert.equal(p.valid, true, JSON.stringify(p));
+  assert.equal(p.number, 'CM-TEST-7');
+  assert.equal(p.accountSyncRequest.entityId, 'ACCT-7');
+  assert.equal(p.entity.entityId, 'ENT-WNKGYB2');
+  const checked = await run(creditMemoLines, { getCreditMemoPayload: { results: p } });
+  assert.deepEqual([checked.valid, checked.skus, checked.lines[0].amount], [true, ['RH-ENTERPISE'], '1.00']);
+  assert.deepEqual(await body(15, { tag: '7' }), b);
+});
+
+test('run 16 is run 14 with an unknown SKU, on its own memo number', async () => {
+  const p = await memoPayload(await body(16, { tag: '7' }));
+  assert.equal(p.number, 'CM-TEST-7-sku');
+  const checked = await run(creditMemoLines, { getCreditMemoPayload: { results: p } });
+  assert.deepEqual(checked.skus, ['TEST-SKU-7']);
+});
+
+test('run 17 applies a given Rillet memo to a given invoice; 18 re-sends it, 19 is over, 20 is an unapply', async () => {
+  const options = { tag: '7', rilletMemo: ' RCM-REAL ', rilletId: ' RIN-REAL ', invoice: 'INV-TEST-7', amount: '1' };
+  const b = await body(17, options);
+  assert.equal(b.entity, 'CREDIT_MEMO_APPLICATION');
+  const input = await run(applicationInput, { creditMemoApplicationSyncTrigger: { results: { body: { data: b } } } });
+  assert.deepEqual(
+    [input.valid, input.settlementId, input.creditMemoId, input.invoiceId, input.creditMemoNumber, input.invoiceNumber, input.amount],
+    [true, 'APP-CM-7', 'RCM-REAL', 'RIN-REAL', 'CM-TEST-7', 'INV-TEST-7', '1.00'],
+  );
+  assert.deepEqual(await body(18, options), b);
+  assert.equal((await body(19, options)).dataPayload.settlementApplication.amount, 999999);
+  assert.equal((await body(20, options)).dataPayload.settlementApplication.applicationType, 'UNAPPLY_CREDIT');
+  await assert.rejects(body(17, { tag: '7', rilletId: 'R', invoice: 'I', amount: '1' }), /--rillet-memo/);
+  await assert.rejects(body(17, { ...options, amount: '0' }), /--amount/);
 });

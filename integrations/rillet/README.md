@@ -254,6 +254,57 @@ deliveries), last flow (v32's placeholder name: same URL). Every check runs befo
 | 10 | Build Payment Response | code | `steps/payment-sync-response.cjs`: `{ id, tranId }` = the Rillet payment id, message `Success. Rillet recorded the payment on <invoice>. Rillet invoice status: PAID|PARTIALLY_PAID.` (or `… already had this payment …`); no payment id → `PAYMENT_CREATE_FAILED` |
 | 11 | Return Payment Response | stop-execution → Stop Execution | `200` · ref `buildPaymentResponse.results.response` |
 
+## Flow "Credit Memo Sync" (DealHub → Rillet)
+
+DealHub's posted credit memo (router flow name `Credit Memo Sync`; real shape in `docs/apps/dealhub-billy.md`), design
+`docs/superpowers/specs/2026-12-09-rillet-credit-memos-design.md`, Campfire's flow #9. Async, no queue: Rillet honours the
+Idempotency Key on memos and refuses a duplicate number (probe 2026-12-09). Every check runs before any Rillet write
+(Account Sync included); a refusal answers **200** `{ error }`. DealHub won't send an application before this flow
+answered (*"has not reached the ERP; resync it first"*, 2026-12-09).
+
+| # | Step | Component → action | Inputs |
+|---|---|---|---|
+| 1 | Credit Memo Sync Trigger | webhook-triggers → Webhook | — |
+| 2 | Get Credit Memo Payload | code | `steps/credit-memo-payload.cjs`: `POSTED` only (`VALIDATION_ERROR`); number, account id, currency, lines, a date (`MAPPING_INCOMPLETE`). Memo dates are timestamps: a whole hour → nearest UTC midnight (invoice rule), else the UTC day, never after today. Catalog charge → plan → product `sku`; Account Sync's request; Idempotency Key `dealhub:credit-memo:<number>` |
+| 3 | Payload Valid | branch → If Condition is Met | "Yes": `isTrue(ref getCreditMemoPayload.results.valid)`; else → `Return Input Error` (`200` · ref `getCreditMemoPayload.results.response`) |
+| 4 | Check Lines | code | `steps/credit-memo-lines.cjs` (Check Lines' shape, so steps 9–11 are Invoice Posted's): amount ≥ 0 and a non-zero total (`VALIDATION_ERROR`), **no tax** (`TAX_NOT_SUPPORTED`: Rillet memo lines need a tax rate, country and type DealHub doesn't send), the SKU (`MAPPING_INCOMPLETE`), the period (end exclusive, minus a day); ≤ 100 SKUs |
+| 5 | Lines Valid | branch → If Condition is Met | else → `Return Line Error` (`200` · ref `checkLines.results.response`) |
+| 6 | Get Subsidiary | code | `steps/get-subsidiary.cjs` (shared with Invoice Posted) |
+| 7 | Sync Account | cross-flow → Invoke Flow | `Account Sync`, data = ref `getCreditMemoPayload.results.accountSyncRequest` |
+| 8 | Account Synced | branch → If Condition is Met | else → `Return Customer Error` (`200` · ref `syncAccount.results.failure`) |
+| 9 | Find Credit Memo | rillet → Find Credit Memo by External Reference | `customerId` = ref `syncAccount.results.id`, type = cv **External Reference Type** (`dealhub`: Rillet refuses `CUSTOMER_CUSTOM` on memos), id = ref `getCreditMemoPayload.results.number` |
+| 10 | Credit Memo Exists | branch → If Condition is Met | "Yes": `isTrue(ref findCreditMemo.results.found)` (a re-send: nothing created); else → 10.Else.* |
+| 10.Else.1–6 | Find Products, Get New SKUs, Has New SKUs → Add Field Values, Resolve Products, Products Resolved → Return Product Error | as Invoice Posted | the product of each line by its "DealHub SKU" (`PRODUCT_NOT_MAPPED`, `200`) |
+| 10.Else.7 | Build Credit Memo | code | `steps/build-credit-memo.cjs`: number, customer, subsidiary, date, reference `dealhub` = number, one item per line (`quantity 1`, the line amount, its product, its period) |
+| 10.Else.8 | Create Credit Memo | rillet → Create Credit Memo | `creditMemo` = ref `buildCreditMemo.results`, `idempotencyKey` = ref `getCreditMemoPayload.results.idempotencyKey` |
+| 11 | Build Credit Memo Response | code | `steps/credit-memo-response.cjs`: `{ id: <Rillet memo id>, tranId: <DealHub number>, message }` (created, or already had) |
+| 12 | Return Credit Memo Response | stop-execution → Stop Execution | `200` · ref `buildCreditMemoResponse.results.response` |
+
+## Flow "Credit Memo Application Sync" (DealHub → Rillet)
+
+DealHub's credit application (router flow name `Credit Memo Application Sync`), Campfire's flow #10 on Rillet's
+**full-set** endpoint (`POST /credit-memos/{id}/applications`: applications left out are removed). Async, **Sequential
+(FIFO)**: two applications of one memo at once (one "Apply to Invoices" = one event per invoice) would each post their
+set, and the second would remove the first. **The router reads the result after a fixed 100 s**: a run still queued then
+gives DealHub a wrong callback (how DealHub shows it is UNVERIFIED); Resync fixes it. About 15 applications at once fit.
+
+| # | Step | Component → action | Inputs |
+|---|---|---|---|
+| 1 | Credit Memo Application Sync Trigger | webhook-triggers → Webhook | — |
+| 2 | Get Application Input | code | `steps/application-input.cjs`: `applicationType` `CREDIT` only (an unapply is refused, unlike Campfire), amount > 0 (cents), the memo's and invoice's ERP ids (`CREDIT_MEMO_NOT_FOUND_IN_ERP` / `INVOICE_NOT_FOUND_IN_ERP`), `appliedOn` → date (never after today), expected balances when sent |
+| 3 | Input Valid | branch → If Condition is Met | else → `Return Input Error` (`200` · ref `getApplicationInput.results.response`) |
+| 4 | Get Credit Memo | rillet → Get Credit Memo | `creditMemoId` = ref `getApplicationInput.results.creditMemoId` |
+| 5 | Get Invoice | rillet → Get Invoice | `invoiceId` = ref `getApplicationInput.results.invoiceId` |
+| 6 | Check Application | code | `steps/check-application.cjs`: ours (memo `dealhub` = its number, invoice `CUSTOMER_CUSTOM` = its number), same customer, same currency; Campfire's rules: with expected balances, already moved = **already applied**, else they must match (`BALANCE_MISMATCH`); without, the same amount already on the invoice = **already applied**; the amount must fit the memo's remaining and the invoice's due (`BALANCE_MISMATCH`). Output: the memo's **whole** set, this invoice's application grown by the amount (date kept) or added |
+| 7 | Application OK | branch → If Condition is Met | else → `Return Application Error` (`200` · ref `checkApplication.results.response`) |
+| 8 | Already Applied | branch → If Condition is Met | "Yes": nothing; else → `Apply Credit Memo` (rillet → Reconcile Credit Memo Applications: `creditMemoId`, `applications` = refs `checkApplication.results.*`) |
+| 9 | Build Application Response | code | `steps/application-response.cjs`: `{ id: <Rillet application id>, tranId: <settlement id>, message }` with the invoice's new amount due; no application on the invoice after the write → `CREDIT_MEMO_APPLY_FAILED` |
+| 10 | Return Application Response | stop-execution → Stop Execution | `200` · ref `buildApplicationResponse.results.response` |
+
+Known gaps (Campfire's rules; approach B would remove them): two real applications of one memo to one invoice for the same
+amount read as a re-send (the second is lost); an earlier application re-sent after a later one on the same invoice is
+added again, limited by the balance check.
+
 ## Mocked runs (designer test config)
 
 Test config: Rillet sandbox connection, Entity Subsidiary Mapping `ENT-WNKGYB2` → `01a10f22-87ae-77a6-b339-e91fe501ab05` (US) with **Rillet Bank Account `11111`** (Mercury Checking US; runs 11–13), "Payment Sync" = Inbound for runs 7–8, Outbound for runs 11–13, `Rillet SKU Field`
@@ -276,6 +327,11 @@ invented data) on stdout and what to check on stderr; `--list` shows the runs. A
 | 11 | Payment Sync | the real event's shape on a synced Rillet invoice of ENT-1 (`--rillet-id <Rillet invoice id> --invoice <number> --amount <n>`): one UNCLEARED Rillet payment; a re-run within Rillet's key window returns the same payment; after it settles the invoice: "already had this payment" |
 | 12 | Payment Sync | run 11 in EUR: `CURRENCY_MISMATCH`, nothing created |
 | 13 | Payment Sync | run 11 for 999999: `AMOUNT_MISMATCH`, nothing created |
+| 14, 15 | Credit Memo Sync | memo `CM-TEST-<N>` (1.00 USD, SKU `RH-ENTERPISE`) for run 3's account (same tag): created, then found (`already had`) |
+| 16 | Credit Memo Sync | run 14 with SKU `TEST-SKU-<N>` on memo `CM-TEST-<N>-sku`: the value is added to "DealHub SKU", `PRODUCT_NOT_MAPPED`, no memo |
+| 17, 18 | Credit Memo Application Sync | run 14's memo on run 3's invoice (`--rillet-memo <memo id> --rillet-id <invoice id> --invoice INV-TEST-<N> --amount 1`), settlement `APP-CM-<N>`: applied, then `already had` |
+| 19 | Credit Memo Application Sync | run 17 for 999999: `BALANCE_MISMATCH`, nothing written |
+| 20 | Credit Memo Application Sync | run 17 as `UNAPPLY_CREDIT`: `VALIDATION_ERROR`, nothing read |
 
 "Rillet Webhook" can't take a pasted body (the trigger checks the signature): send a signed delivery to its test URL
 with `npm run rillet:webhook -- --url <URL> --invoice-id <Rillet invoice id>` (`RILLET_WEBHOOK_TOKEN` in `.env`, the
