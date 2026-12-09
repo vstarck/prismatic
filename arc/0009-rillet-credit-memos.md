@@ -73,3 +73,8 @@ Rillet invoice once. DealHub stores the Rillet ids, and every refusal is a typed
     UTC day.
   - Waiting on the release: backup, replace-import, designer runs, publish v35.
 - 2026-12-09: DEV draft replace-imported (approved) from `ee7e6a4`. Backup `ba2a979` (== the v34 source plus `configuration.instance.version`, the designer test configuration reference Prismatic now exports; kept on import, maintainer). Re-export == `rillet.yml` (0 diffs). The 9 existing test URLs are unchanged, plus Credit Memo Sync and Credit Memo Application Sync.
+- 2026-12-09: Designer runs 14–20 (approved; tag 1208, run 3's INV-TEST-1208 and customer ACCT-1208). Each did what it should:
+  - 14 created memo CM-TEST-1208 (`01a25c04-…`); 15 found it and created nothing.
+  - 16: `PRODUCT_NOT_MAPPED` (the SKU was already in the field from an earlier run 10).
+  - 17 applied 1.00 (application `01a25c0a-…`; amount due 1302.25 → 1301.25); 18 answered "already had"; 19: `BALANCE_MISMATCH`; 20: `VALIDATION_ERROR` (unapply).
+  - Runs 17–19 first failed with `INVOICE_NOT_FOUND_IN_ERP` because the mocked `--invoice` was the number. Our invoices hold the DealHub `entityId` as reference (`INV-ID-<tag>` in mocked runs; equal to the number in real events). Docs fixed.

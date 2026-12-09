@@ -330,7 +330,7 @@ invented data) on stdout and what to check on stderr; `--list` shows the runs. A
 | 13 | Payment Sync | run 11 for 999999: `AMOUNT_MISMATCH`, nothing created |
 | 14, 15 | Credit Memo Sync | memo `CM-TEST-<N>` (1.00 USD, SKU `RH-ENTERPISE`) for run 3's account (same tag): created, then found (`already had`) |
 | 16 | Credit Memo Sync | run 14 with SKU `TEST-SKU-<N>` on memo `CM-TEST-<N>-sku`: the value is added to "DealHub SKU", `PRODUCT_NOT_MAPPED`, no memo |
-| 17, 18 | Credit Memo Application Sync | run 14's memo on run 3's invoice (`--rillet-memo <memo id> --rillet-id <invoice id> --invoice INV-TEST-<N> --amount 1`), settlement `APP-CM-<N>`: applied, then `already had` |
+| 17, 18 | Credit Memo Application Sync | run 14's memo on run 3's invoice (`--rillet-memo <memo id> --rillet-id <invoice id> --invoice INV-ID-<N> --amount 1`; `--invoice` is the invoice's reference: in real events the number, in mocked runs `INV-ID-<N>`), settlement `APP-CM-<N>`: applied, then `already had` (designer, 2026-12-09: applied, amount due 1302.25 → 1301.25) |
 | 19 | Credit Memo Application Sync | run 17 for 999999: `BALANCE_MISMATCH`, nothing written |
 | 20 | Credit Memo Application Sync | run 17 as `UNAPPLY_CREDIT`: `VALIDATION_ERROR`, nothing read |
 

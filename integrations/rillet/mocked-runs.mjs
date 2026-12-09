@@ -48,7 +48,7 @@ const RUNS = [
     check: '200 from "Return Credit Memo Response": "Success. Rillet already had credit memo CM-TEST-<tag>."; Create Credit Memo never ran; still one memo' },
   { run: 16, flow: 'Credit Memo Sync', title: 'run 14 with a SKU no Rillet product carries (memo CM-TEST-<tag>-sku)',
     check: '200 { error: "PRODUCT_NOT_MAPPED: credit memo CM-TEST-<tag>-sku: SKU "TEST-SKU-<tag>" on line 1 (…): added to Rillet\'s "DealHub SKU" field: …" }; no memo in Rillet (delete the value after the test)' },
-  { run: 17, flow: 'Credit Memo Application Sync', title: "run 14's memo applied to run 3's invoice (--rillet-memo, --rillet-id, --invoice, --amount)",
+  { run: 17, flow: 'Credit Memo Application Sync', title: "run 14's memo applied to run 3's invoice (--rillet-memo, --rillet-id, --invoice INV-ID-<tag>: the invoice's reference, --amount)",
     check: '200 { id: <Rillet application id>, tranId: "APP-CM-<tag>", message: "Success. Rillet applied CM-TEST-<tag> to <invoice> (…). Amount due now …" }; the invoice PARTIALLY_CREDITED' },
   { run: 18, flow: 'Credit Memo Application Sync', title: 'run 17 re-sent',
     check: '200 "Success. Rillet already had this application of CM-TEST-<tag> on <invoice>."; Apply Credit Memo never ran' },
