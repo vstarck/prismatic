@@ -4,7 +4,7 @@
 | | |
 |---|---|
 | Component key | `rillet` (**private** custom component) |
-| Versions in our exports | v11 (1 step), v20 (10 steps) |
+| Versions in our exports | v11 (1 step), v24 (20 steps) |
 | Used in | rillet-webhook-capture/rillet-webhook-capture-export.yml, rillet/rillet-export.yml |
 | Docs | none (private component) |
 | Connections seen | rilletApiKey (config var "Rillet Connection") |
@@ -12,37 +12,84 @@
 
 **Legend:** ✅ YAML key seen in a real export (safe to write) · ❓ docs label with no observed key (UNVERIFIED: get it from an export, never guess) · ⚠️ key seen in an export (safe to write) but not matched to a docs label · ≈ label matched to the key by name similarity (inference).
 
-## `findCustomerByExternalReference`: used in 2 steps
+## `findCustomerByExternalReference`: used in 3 steps
 
 | | YAML key | Docs label | Types seen | Example |
 |---|---|---|---|---|
 | ✅ | `connection` | — | configVar | `cv:"Rillet Connection"` |
-| ✅ | `externalReferenceId` | — | reference | `ref:getInvoicePayload.results.accountId` |
+| ✅ | `externalReferenceId` | — | reference | `ref:getAccountInput.results.accountId` |
 | ✅ | `externalReferenceType` | — | configVar | `cv:"External Reference Type"` |
 
 **Results read by other steps as:** `<step>.results.error`, `<step>.results.found`
 
-<details><summary>Example from <code>integrations/rillet/rillet-export.yml</code> L315–332</summary>
+<details><summary>Example from <code>integrations/rillet/rillet-export.yml</code> L1256–1279</summary>
 
 ```yaml
 - action:
     component:
       isPublic: false
       key: rillet
-      version: 20
+      version: 24
     key: findCustomerByExternalReference
   description: ''
+  errorConfig:
+    delaySeconds: null
+    errorHandlerType: ignore
+    ignoreFinalError: null
+    maxAttempts: null
+    usesExponentialBackoff: null
   inputs:
     connection:
       type: configVar
       value: Rillet Connection
     externalReferenceId:
       type: reference
-      value: getInvoicePayload.results.accountId
+      value: getAccountInput.results.accountId
     externalReferenceType:
       type: configVar
       value: External Reference Type
   name: Find Customer
+```
+
+</details>
+
+## `createCustomer`: used in 2 steps
+
+| | YAML key | Docs label | Types seen | Example |
+|---|---|---|---|---|
+| ✅ | `connection` | — | configVar | `cv:"Rillet Connection"` |
+| ✅ | `customer` | — | reference | `ref:buildCustomer.results` |
+| ✅ | `idempotencyKey` | — | reference | `ref:getAccountInput.results.idempotencyKey` |
+
+**Results read by other steps as:** `<step>.results.error`
+
+<details><summary>Example from <code>integrations/rillet/rillet-export.yml</code> L1395–1418</summary>
+
+```yaml
+- action:
+    component:
+      isPublic: false
+      key: rillet
+      version: 24
+    key: createCustomer
+  description: ''
+  errorConfig:
+    delaySeconds: null
+    errorHandlerType: ignore
+    ignoreFinalError: null
+    maxAttempts: null
+    usesExponentialBackoff: null
+  inputs:
+    connection:
+      type: configVar
+      value: Rillet Connection
+    customer:
+      type: reference
+      value: buildCustomer.results
+    idempotencyKey:
+      type: reference
+      value: getAccountInput.results.idempotencyKey
+  name: Create Customer
 ```
 
 </details>
@@ -52,16 +99,16 @@
 | | YAML key | Docs label | Types seen | Example |
 |---|---|---|---|---|
 | ✅ | `connection` | — | configVar | `cv:"Rillet Connection"` |
-| ✅ | `customerId` | — | reference | `ref:getInvoicePayload.results.customerErpId` |
+| ✅ | `customerId` | — | reference | `ref:getInput.results.customerId` |
 
-<details><summary>Example from <code>integrations/rillet/rillet-export.yml</code> L298–312</summary>
+<details><summary>Example from <code>integrations/rillet/rillet-export.yml</code> L2665–2679</summary>
 
 ```yaml
 - action:
     component:
       isPublic: false
       key: rillet
-      version: 20
+      version: 24
     key: getCustomer
   description: ''
   inputs:
@@ -70,8 +117,66 @@
       value: Rillet Connection
     customerId:
       type: reference
-      value: getInvoicePayload.results.customerErpId
+      value: getInput.results.customerId
   name: Get Customer
+```
+
+</details>
+
+## `getInvoice`: used in 2 steps
+
+| | YAML key | Docs label | Types seen | Example |
+|---|---|---|---|---|
+| ✅ | `connection` | — | configVar | `cv:"Rillet Connection"` |
+| ✅ | `invoiceId` | — | reference | `ref:getInput.results.invoiceId` |
+
+<details><summary>Example from <code>integrations/rillet/rillet-export.yml</code> L2042–2056</summary>
+
+```yaml
+- action:
+    component:
+      isPublic: false
+      key: rillet
+      version: 24
+    key: getInvoice
+  description: ''
+  inputs:
+    connection:
+      type: configVar
+      value: Rillet Connection
+    invoiceId:
+      type: reference
+      value: getInput.results.invoiceId
+  name: Get Invoice
+```
+
+</details>
+
+## `listInvoicePayments`: used in 2 steps
+
+| | YAML key | Docs label | Types seen | Example |
+|---|---|---|---|---|
+| ✅ | `connection` | — | configVar | `cv:"Rillet Connection"` |
+| ✅ | `invoiceId` | — | reference | `ref:getInput.results.invoiceId` |
+
+<details><summary>Example from <code>integrations/rillet/rillet-export.yml</code> L2143–2157</summary>
+
+```yaml
+- action:
+    component:
+      isPublic: false
+      key: rillet
+      version: 24
+    key: listInvoicePayments
+  description: ''
+  inputs:
+    connection:
+      type: configVar
+      value: Rillet Connection
+    invoiceId:
+      type: reference
+      value: getInput.results.invoiceId
+  name: List Invoice Payments
 ```
 
 </details>
@@ -104,41 +209,35 @@
 
 </details>
 
-## `createCustomer`: used in 1 step
+## `addFieldValues`: used in 1 step
 
 | | YAML key | Docs label | Types seen | Example |
 |---|---|---|---|---|
 | ✅ | `connection` | — | configVar | `cv:"Rillet Connection"` |
-| ✅ | `customer` | — | reference | `ref:buildCustomer.results` |
-| ✅ | `idempotencyKey` | — | reference | `ref:getAccountInput.results.idempotencyKey` |
+| ✅ | `fieldName` | — | configVar | `cv:"Rillet SKU Field"` |
+| ✅ | `values` | — | reference | `ref:getNewSkus.results.newSkus` |
 
-<details><summary>Example from <code>integrations/rillet/rillet-export.yml</code> L1370–1393</summary>
+<details><summary>Example from <code>integrations/rillet/rillet-export.yml</code> L659–676</summary>
 
 ```yaml
 - action:
     component:
       isPublic: false
       key: rillet
-      version: 20
-    key: createCustomer
+      version: 24
+    key: addFieldValues
   description: ''
-  errorConfig:
-    delaySeconds: null
-    errorHandlerType: ignore
-    ignoreFinalError: null
-    maxAttempts: null
-    usesExponentialBackoff: null
   inputs:
     connection:
       type: configVar
       value: Rillet Connection
-    customer:
+    fieldName:
+      type: configVar
+      value: Rillet SKU Field
+    values:
       type: reference
-      value: buildCustomer.results
-    idempotencyKey:
-      type: reference
-      value: getAccountInput.results.idempotencyKey
-  name: Create Customer
+      value: getNewSkus.results.newSkus
+  name: Add Field Values
 ```
 
 </details>
@@ -151,14 +250,14 @@
 | ✅ | `idempotencyKey` | — | reference | `ref:getInvoicePayload.results.idempotencyKey` |
 | ✅ | `invoice` | — | reference | `ref:buildInvoice.results` |
 
-<details><summary>Example from <code>integrations/rillet/rillet-export.yml</code> L997–1014</summary>
+<details><summary>Example from <code>integrations/rillet/rillet-export.yml</code> L1022–1039</summary>
 
 ```yaml
 - action:
     component:
       isPublic: false
       key: rillet
-      version: 20
+      version: 24
     key: createInvoice
   description: ''
   inputs:
@@ -176,6 +275,55 @@
 
 </details>
 
+## `createInvoicePayment`: used in 1 step
+
+| | YAML key | Docs label | Types seen | Example |
+|---|---|---|---|---|
+| ✅ | `accountCode` | — | reference | `ref:checkPayment.results.create.accountCode` |
+| ✅ | `amount` | — | reference | `ref:checkPayment.results.create.amount` |
+| ✅ | `connection` | — | configVar | `cv:"Rillet Connection"` |
+| ✅ | `currency` | — | reference | `ref:checkPayment.results.create.currency` |
+| ✅ | `date` | — | reference | `ref:checkPayment.results.create.date` |
+| ✅ | `idempotencyKey` | — | reference | `ref:checkPayment.results.create.idempotencyKey` |
+| ✅ | `invoiceId` | — | reference | `ref:checkPayment.results.create.invoiceId` |
+
+<details><summary>Example from <code>integrations/rillet/rillet-export.yml</code> L4141–4170</summary>
+
+```yaml
+- action:
+    component:
+      isPublic: false
+      key: rillet
+      version: 24
+    key: createInvoicePayment
+  description: ''
+  inputs:
+    accountCode:
+      type: reference
+      value: checkPayment.results.create.accountCode
+    amount:
+      type: reference
+      value: checkPayment.results.create.amount
+    connection:
+      type: configVar
+      value: Rillet Connection
+    currency:
+      type: reference
+      value: checkPayment.results.create.currency
+    date:
+      type: reference
+      value: checkPayment.results.create.date
+    idempotencyKey:
+      type: reference
+      value: checkPayment.results.create.idempotencyKey
+    invoiceId:
+      type: reference
+      value: checkPayment.results.create.invoiceId
+  name: Create Invoice Payment
+```
+
+</details>
+
 ## `findInvoiceByExternalReference`: used in 1 step
 
 | | YAML key | Docs label | Types seen | Example |
@@ -186,14 +334,14 @@
 
 **Results read by other steps as:** `<step>.results.found`
 
-<details><summary>Example from <code>integrations/rillet/rillet-export.yml</code> L590–607</summary>
+<details><summary>Example from <code>integrations/rillet/rillet-export.yml</code> L355–372</summary>
 
 ```yaml
 - action:
     component:
       isPublic: false
       key: rillet
-      version: 20
+      version: 24
     key: findInvoiceByExternalReference
   description: ''
   inputs:
@@ -211,60 +359,128 @@
 
 </details>
 
-## `getInvoice`: used in 1 step
+## `findProductsByFieldValues`: used in 1 step
 
 | | YAML key | Docs label | Types seen | Example |
 |---|---|---|---|---|
 | ✅ | `connection` | — | configVar | `cv:"Rillet Connection"` |
-| ✅ | `invoiceId` | — | reference | `ref:getInput.results.invoiceId` |
+| ✅ | `fieldName` | — | configVar | `cv:"Rillet SKU Field"` |
+| ✅ | `values` | — | reference | `ref:checkLines.results.skus` |
 
-<details><summary>Example from <code>integrations/rillet/rillet-export.yml</code> L2017–2031</summary>
+<details><summary>Example from <code>integrations/rillet/rillet-export.yml</code> L606–623</summary>
 
 ```yaml
 - action:
     component:
       isPublic: false
       key: rillet
-      version: 20
-    key: getInvoice
+      version: 24
+    key: findProductsByFieldValues
   description: ''
   inputs:
     connection:
       type: configVar
       value: Rillet Connection
-    invoiceId:
+    fieldName:
+      type: configVar
+      value: Rillet SKU Field
+    values:
       type: reference
-      value: getInput.results.invoiceId
-  name: Get Invoice
+      value: checkLines.results.skus
+  name: Find Products
 ```
 
 </details>
 
-## `listInvoicePayments`: used in 1 step
+## `listBankAccounts`: used in 1 step
 
 | | YAML key | Docs label | Types seen | Example |
 |---|---|---|---|---|
 | ✅ | `connection` | — | configVar | `cv:"Rillet Connection"` |
-| ✅ | `invoiceId` | — | reference | `ref:getInput.results.invoiceId` |
 
-<details><summary>Example from <code>integrations/rillet/rillet-export.yml</code> L2114–2128</summary>
+<details><summary>Example from <code>integrations/rillet/rillet-export.yml</code> L3938–3949</summary>
 
 ```yaml
 - action:
     component:
       isPublic: false
       key: rillet
-      version: 20
-    key: listInvoicePayments
+      version: 24
+    key: listBankAccounts
   description: ''
   inputs:
     connection:
       type: configVar
       value: Rillet Connection
-    invoiceId:
+  name: List Banks
+```
+
+</details>
+
+## `listPaymentsUpdatedSince`: used in 1 step
+
+| | YAML key | Docs label | Types seen | Example |
+|---|---|---|---|---|
+| ✅ | `connection` | — | configVar | `cv:"Rillet Connection"` |
+| ✅ | `since` | — | reference | `ref:getInput.results.since` |
+
+<details><summary>Example from <code>integrations/rillet/rillet-export.yml</code> L3637–3651</summary>
+
+```yaml
+- action:
+    component:
+      isPublic: false
+      key: rillet
+      version: 24
+    key: listPaymentsUpdatedSince
+  description: ''
+  inputs:
+    connection:
+      type: configVar
+      value: Rillet Connection
+    since:
       type: reference
-      value: getInput.results.invoiceId
-  name: List Invoice Payments
+      value: getInput.results.since
+  name: List Payments
+```
+
+</details>
+
+## `updateCustomerFields`: used in 1 step
+
+| | YAML key | Docs label | Types seen | Example |
+|---|---|---|---|---|
+| ✅ | `connection` | — | configVar | `cv:"Rillet Connection"` |
+| ✅ | `customerId` | — | reference | `ref:decideAccountSync.results.customerId` |
+| ✅ | `fields` | — | reference | `ref:decideAccountSync.results.fields` |
+
+<details><summary>Example from <code>integrations/rillet/rillet-export.yml</code> L3264–3287</summary>
+
+```yaml
+- action:
+    component:
+      isPublic: false
+      key: rillet
+      version: 24
+    key: updateCustomerFields
+  description: ''
+  errorConfig:
+    delaySeconds: null
+    errorHandlerType: ignore
+    ignoreFinalError: null
+    maxAttempts: null
+    usesExponentialBackoff: null
+  inputs:
+    connection:
+      type: configVar
+      value: Rillet Connection
+    customerId:
+      type: reference
+      value: decideAccountSync.results.customerId
+    fields:
+      type: reference
+      value: decideAccountSync.results.fields
+  name: Update Customer Fields
 ```
 
 </details>
