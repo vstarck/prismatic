@@ -180,6 +180,8 @@ The Code connector (`code`) offers four data sources. Each takes the inputs **Co
 - **A data source's inputs may only reference config vars on an earlier page.** `validate-yaml` refuses the same page:
   "Required Config Var 'X' has an input 'contextValue' that refers to another Required Config Var on the same or later
   Configuration page" (2026-12-08). So a computed var feeding another data source needs a page of its own between them.
+- **What a data source's code sees (spike, DEV designer test configuration, 2026-12-11):** `context` has `configVars, configuration, customer, debug, instance, invokeFlow, logger, user, userConfiguration`. `context.configVars` holds **every** config var of the instance, including a scoped connection on no page ("Dealhub Billy Connection", with `fields.baseUrl`, `secretKey`, `tenantId`) and vars on earlier pages; the page-order rule above applies to inputs only. The `connection` input pointing at the same var carried the same fields. Spectral types it the same for custom components (`DataSourceContext` = `ActionContext` picked to `logger, customer, instance, user, configVars`).
+- A JSON Forms `{ type: "Label", text }` element in the uiSchema shows text on the page; a schema `description` at the root did not show (same spike).
 - Use a code data source when the source is one-off, simple, or not covered by a connector. Put it in a
   custom component when it is reused, complex or needs unit tests.
 - Large data sources can freeze the UI. The code-native Slack example caps itself at 10,000 channels
