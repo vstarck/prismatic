@@ -1,0 +1,37 @@
+---
+id: 0010
+title: Rillet custom fields (DealHub invoice custom fields → Rillet metadata)
+status: active
+started: 2026-12-11
+finished:
+depends_on: [0005]
+---
+
+# 0010. Rillet custom fields
+
+## Goal
+An admin maps DealHub invoice custom fields to Rillet invoice metadata on a wizard page ("Custom Fields", Subsidiaries'
+format, dropdowns on both sides), and posted invoices reach Rillet with those values. Design
+`docs/superpowers/specs/2026-12-11-rillet-custom-fields-design.md`.
+
+## Out of scope
+Account custom fields (none in DealHub's UI yet; built generic for later), line custom fields, Rillet pick-list fields
+(dimensions), DealHub standard fields, updates after posting.
+
+## Exit criteria
+- [ ] The "Custom Fields" page lists DealHub's invoice custom fields and Rillet's invoice metadata fields as dropdowns (instance wizard, DEV)
+- [ ] A DEV invoice posted with mapped custom fields shows the values as Rillet invoice metadata
+- [ ] A custom field problem never fails the invoice; DealHub's message says what wasn't written
+- [ ] Tests (`npm test`, component vitest), component published, build sheet and importable YAML committed
+
+## Tasks
+- [x] Spike: a page's data source sees the Billy connection in `context.configVars`; DealHub's schema lists the fields (2026-12-11)
+- [ ] Design approved
+- [ ] DEV event capture: STRING, PICKLIST and MULTISELECT values in a posted invoice's event
+- [ ] Plan, component (DealHub module, data source, action), integration (page, flow steps), release, end to end
+
+## Open questions
+- Will DealHub accounts carry custom fields for Rillet tenants, and from where? (Account section)
+
+## Log
+- 2026-12-11: Arc opened. Maintainer picked approach A (dropdowns on both sides; the DealHub part behind a module with a contract; "the component knows only Rillet" is a guideline). Spike passed (approved imports; backup `d20114f`; draft restored, 0 diffs). Builder check raised four questions: event shape and picklist `selections` (to capture on DEV), Resync after SUCCESS (DealHub refuses it: values missed at Post are fixed by hand in Rillet, builder's call), instance wizard vs designer (checked at release; typed fallback).
