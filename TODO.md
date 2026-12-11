@@ -6,6 +6,7 @@ One list across all arcs: what's open, who it waits on, and where the details li
 Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision or a UI action) · **@DealHub** (client).
 
 ## Now
+- [ ] Custom fields page layout: try `.tmp/playground/custom-fields/` variants B (recommended) and A in Prismatic's JSON Forms playground (it was down 2026-12-11), then rillet v29; end to end with CF1 filled before Post still pending · 0010 · @maintainer
 - [ ] Tell DealHub: unapplying a credit in DealHub sends no event (2026-12-11, CM-000005 on DH-UK0000000005), so Rillet keeps the credit and the balances differ. Ask: hide Unapply once synced, or send an event we can act on (their API already has `applicationType: UNAPPLY_CREDIT`). Ask for the Credit Memo PRD (our PRD defers to it). Also mention the ~100 s wait between applications of one memo · 0009 · @maintainer
 - [ ] Credit memos: does DealHub's payments list (`getPaymentsByInvoiceInternalId`) include CREDIT settlements? Decides approach B and whether `sync-payment.cjs`'s balance is right on credited invoices. Test: the next Rillet payment on DH-UK0000000004 (credited 1.00 on 2026-12-09), or a browser look at that invoice's settlements · 0009 · @maintainer
 - [ ] Payment date sent to DealHub: `sync-payment.cjs` sends `<date>T12:00:00Z`, in the future for a same-day Rillet payment synced before 12:00 UTC; Campfire clamps it to the past, citing a DealHub rule ("date must be in the past", unverified). Check: did a same-day sync before noon ever fail? Else clamp to `min(noon, now)` · 0007 · @us
