@@ -1,9 +1,9 @@
 {
-  "version": 27,
-  "signature": "36996e7bd1ff4aa84b828c1589519f1b59b0464e",
-  "date": "2026-12-11T19:54:01.396Z",
-  "componentCommit": "15d6b37a90251d9c4ecd438c7e97e95af1c86b4d",
-  "repoCommit": "e8f62c9738ba64ea850a4e02a6429ab0a78e4fc0",
+  "version": 28,
+  "signature": "eb700a825fe24da03649ef5c1769e9c8cc7d3f0d",
+  "date": "2026-12-11T20:39:19.326Z",
+  "componentCommit": "0105e273bf83aca13c775641337b3582f9b59c47",
+  "repoCommit": "8b10312d3c87021818860dfea335e08c5dcfd96b",
   "surface": {
     "actions": {
       "addFieldValues": {
@@ -301,6 +301,10 @@
           "connection": {
             "type": "connection",
             "required": true
+          },
+          "dealhubBillyConnection": {
+            "type": "connection",
+            "required": false
           },
           "dealhubConnection": {
             "type": "string",
