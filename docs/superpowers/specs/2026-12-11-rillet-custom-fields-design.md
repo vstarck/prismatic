@@ -33,8 +33,9 @@ DealHub custom field, the ERP field picked from a dropdown, an empty ERP side me
 
 ## Anti-goals
 
-- A custom field never fails or holds an invoice. The invoice is created; problems are warnings in the run and a sentence
-  in DealHub's sync message.
+- A custom field never fails or holds an invoice. The invoice is created; problems are warnings in the run's logs.
+  (Correction while planning, 2026-12-11: on success the router sends DealHub its own text, "<flow> run SUCCESSFULLY."
+  — TARGET Q24 — so a sentence of ours can't reach DealHub's message. The response still carries it, for the run.)
 - No secret on the page or in logs: the DealHub schema call uses the Billy connection's base URL and tenant id only.
 
 ## Facts this rests on (2026-12-11)
@@ -130,13 +131,14 @@ reason). Sends `X-Rillet-API-Version: 4` as every call does.
     - Warnings name fields, never values. A mapped field DealHub didn't send → warning listing the names it sent.
   - If `metadata` has keys and there is an invoice id: **"Update Invoice Metadata"** with errors ignored
     (`IGNORE_ERRORS`), so a 400 (unknown/archived key) never fails the run.
-  - The response step adds one sentence when something wasn't written: "Custom fields not written: <reason>." The
-    status stays SUCCESS. Held for approval (invoice or metadata): no write; said in the message.
+  - The run logs a warning when something wasn't written ("Custom fields not written: <reason>."); the response's
+    `message` carries the same sentence for whoever reads the run. DealHub shows the router's success text (Q24). The
+    status stays SUCCESS. Held for approval (invoice or metadata): no write; logged.
 - TARGET: Q-row answered (custom fields: invoice → metadata), flows table, change log. README build sheet.
 
 ### 5. Errors and messages
 
-| Case | Run | DealHub message |
+| Case | Run | Logged sentence (DealHub shows the router's success text) |
 |---|---|---|
 | No rows mapped | no write | unchanged |
 | Value empty / field not on the invoice | skipped, info log | unchanged |

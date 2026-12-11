@@ -28,10 +28,13 @@ Account custom fields (none in DealHub's UI yet; built generic for later), line 
 - [x] Spike: a page's data source sees the Billy connection in `context.configVars`; DealHub's schema lists the fields (2026-12-11)
 - [x] Design approved (2026-12-11)
 - [x] DEV event capture: STRING, PICKLIST and MULTISELECT values in a posted invoice's event (INV-000013, 2026-12-11)
-- [ ] Plan, component (DealHub module, data source, action), integration (page, flow steps), release, end to end
+- [x] Plans: `docs/superpowers/plans/2026-12-11-rillet-custom-fields-{component,integration}.md` (2026-12-11)
+- [ ] Component rillet v27 (DealHub module, Metadata Field Mapping, Update Invoice Metadata), published
+- [ ] Integration (page, Map/Note Custom Fields, write), release, end to end
 
 ## Open questions
 - Will DealHub accounts carry custom fields for Rillet tenants, and from where? (Account section)
 
 ## Log
 - 2026-12-11: Arc opened. Maintainer picked approach A (dropdowns on both sides; the DealHub part behind a module with a contract; "the component knows only Rillet" is a guideline). Spike passed (approved imports; backup `d20114f`; draft restored, 0 diffs). Builder check raised four questions: event shape and picklist `selections` (to capture on DEV), Resync after SUCCESS (DealHub refuses it: values missed at Post are fixed by hand in Rillet, builder's call), instance wizard vs designer (checked at release; typed fallback).
+- 2026-12-11: Design approved. Correction while planning: on success the router sends DealHub its own text (TARGET Q24), so custom field warnings live in the run's logs (and the response's `message`), not in DealHub. Plans written (component v27, integration).
