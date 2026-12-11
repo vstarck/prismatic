@@ -24,7 +24,7 @@ const C = {
   branch: { isPublic: true, key: 'branch', version: 7 },
   crossFlow: { isPublic: true, key: 'cross-flow', version: 4 },
   stop: { isPublic: true, key: 'stop-execution', version: 5 },
-  rillet: { isPublic: false, key: 'rillet', version: 27 },
+  rillet: { isPublic: false, key: 'rillet', version: 28 },
   billy: { isPublic: false, key: 'dealhub-billy', version: 5 },
   loop: { isPublic: true, key: 'loop', version: 6 },
 };
@@ -500,6 +500,8 @@ const requiredConfigVars = [
       rilletEntityType: { meta: HIDDEN, ...value('INVOICE') },
       dealhubObject: { meta: HIDDEN, ...value('INVOICE') },
       dealhubConnection: { meta: HIDDEN, ...value('Dealhub Billy Connection') },
+      // v28: wired like the spike's page; context.configVars alone didn't carry the scoped connection (designer, 2026-12-11).
+      dealhubBillyConnection: { meta: HIDDEN, ...cv('Dealhub Billy Connection') },
       keyColumn: { meta: HIDDEN, ...value('DealHub Custom Field') },
       savedRowsConfigVar: { meta: HIDDEN, ...value('Invoice Custom Fields') },
     },
