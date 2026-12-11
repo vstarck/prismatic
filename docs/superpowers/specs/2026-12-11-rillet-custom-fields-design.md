@@ -1,6 +1,6 @@
 # Rillet: DealHub invoice custom fields → Rillet invoice metadata — design
 
-Date: 2026-12-11 · Arc 0010 · Status: for approval
+Date: 2026-12-11 · Arc 0010 · Status: approved (maintainer, 2026-12-11)
 
 ## Why
 

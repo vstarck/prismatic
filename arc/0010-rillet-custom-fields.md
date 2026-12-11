@@ -26,7 +26,7 @@ Account custom fields (none in DealHub's UI yet; built generic for later), line 
 
 ## Tasks
 - [x] Spike: a page's data source sees the Billy connection in `context.configVars`; DealHub's schema lists the fields (2026-12-11)
-- [ ] Design approved
+- [x] Design approved (2026-12-11)
 - [x] DEV event capture: STRING, PICKLIST and MULTISELECT values in a posted invoice's event (INV-000013, 2026-12-11)
 - [ ] Plan, component (DealHub module, data source, action), integration (page, flow steps), release, end to end
 
