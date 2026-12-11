@@ -411,3 +411,18 @@ not in the exports). Signature checks:
 No integration checks timestamps (replay) or compares in constant time. **Security (reportable):** Stripe's ACH webhook
 accepts unsigned events and acts on them, so anyone with the URL can post a fake `payment_intent.succeeded`; the Subskribe
 router's HMAC secret is committed.
+
+### Custom fields (2026-12-11)
+- Types: `STRING`, `PICKLIST`, `MULTISELECT_PICKLIST` (swagger `CustomFieldDefinitionCreateInput`; same three in the UI's
+  "New Custom Field" form). Parents in the API: ACCOUNT, ORDER, ORDER_ITEM, PLAN, CHARGE, INVOICE, SALES_ROOM,
+  SUBSCRIPTION, SUBSCRIPTION_ITEM, OPPORTUNITY; the DEV tenant's billing UI only offers **Invoice** (maintainer).
+- At most **20 definitions per object** (`systemSettings.customFieldSettings.definitionsPerObject`, the UI's GraphQL
+  `GetCustomFieldDefinitions`).
+- Read with the public API key: `GET /customFieldDefinition/{parentObjectType}` → `[{ fieldName, fieldLabel, fieldType,
+  options }]`. DEV tenant 1526: INVOICE `custom_field_1` ("CF1", STRING, id `CF-BC0HHBT0`, created 2026-12-11 15:12Z);
+  CHARGE `defaultTag`, `tags`; none on ACCOUNT, ORDER, SUBSCRIPTION.
+- On a record (`GET /invoices/{number}` → `customFields`), keyed by definition id:
+  `{ "CF-BC0HHBT0": { type, name: "custom_field_1", label: "CF1", value: "test", selections: [], options: [], required,
+  source: "USER", defaultValue } }`. A picklist's choice is in `selections`.
+- DH-UK0000000005 has CF1 = "test" but was posted 2026-12-08, before the field existed: the value was set after posting
+  and no event carried it. Values only reach the ERP if set before Post (Invoice Posted is the only invoice event).
