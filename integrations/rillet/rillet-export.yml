@@ -18,6 +18,12 @@ configPages:
     name: Subsidiaries
     tagline: ''
     userLevelConfigured: false
+  - elements:
+      - type: configVar
+        value: Invoice Custom Fields
+    name: Custom Fields
+    tagline: ''
+    userLevelConfigured: false
 configuration:
   instance:
     version: c54c255d-6447-49bb-b1e0-cac38bf42760
@@ -113,7 +119,7 @@ flows:
                     idempotencyKey: `dealhub:invoice:${data.entityId}`,
                     accountId: account.id,
                     customerExternalId: data.customerExternalId || null,
-                    invoice: pick(invoice, ["invoiceNumber", "invoiceDate", "dueDate", "currency", "total", "invoiceItems"]),
+                    invoice: pick(invoice, ["invoiceNumber", "invoiceDate", "dueDate", "currency", "total", "invoiceItems", "customFields"]),
                     entity: dataPayload.entity ? pick(dataPayload.entity, ["entityId", "displayId", "name"]) : null,
                     charges,
                     catalog,
@@ -147,6 +153,106 @@ flows:
                 if (!condition) throw new Error(message);
               }
         name: Get Invoice Payload
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 11
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: >
+              // DealHub invoice custom fields → Rillet invoice metadata (design
+              2026-12-11): the Custom Fields page's rows × the
+
+              // event's invoice.customFields. Every type goes as DealHub's own
+              `value` (multi-select: choices joined "; "), single
+
+              // line, ≤ 256 characters. Never fails the invoice: what can't be
+              sent is a warning naming fields, never values.
+
+              const MAX_LENGTH = 256;
+
+
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                const warnings = [];
+                const rows = mappingRows(configVars["Invoice Custom Fields"], warnings);
+                const fields = Object.values(stepResults.getInvoicePayload.results.invoice?.customFields ?? {}).filter(
+                  (f) => f && typeof f === "object",
+                );
+
+                const metadata = {};
+                const source = {}; // Rillet key → the DealHub field that filled it
+                for (const row of rows) {
+                  const field = findField(fields, row.dealhub);
+                  if (!field) {
+                    const sent = fields.map((f) => f.name).filter(Boolean);
+                    warnings.push(`DealHub sent no ${row.dealhub} (it sent ${sent.length ? sent.join(", ") : "none"})`);
+                    continue;
+                  }
+                  const text = valueOf(field);
+                  if (!text) continue;
+                  if (text.length > MAX_LENGTH) {
+                    warnings.push(`${row.dealhub} is longer than ${MAX_LENGTH} characters`);
+                    continue;
+                  }
+                  if (row.rillet in metadata) {
+                    warnings.push(`${row.dealhub} not sent: ${row.rillet} already takes ${source[row.rillet]}`);
+                    continue;
+                  }
+                  metadata[row.rillet] = text;
+                  source[row.rillet] = row.dealhub;
+                }
+
+                const keys = Object.keys(metadata);
+                if (keys.length) logger.info(`Custom fields to write: ${keys.join(", ")}`);
+                for (const warning of warnings) logger.warn(`Custom fields: ${warning}`);
+                return { data: { hasMetadata: keys.length > 0, metadata, warnings } };
+              };
+
+
+              // The page's rows with both sides filled (an array or its JSON
+              text). A `customFields.` prefix is tolerated.
+
+              function mappingRows(value, warnings) {
+                let rows = value;
+                if (typeof rows === "string") {
+                  if (!rows.trim()) return [];
+                  try {
+                    rows = JSON.parse(rows);
+                  } catch {
+                    warnings.push("the Invoice Custom Fields mapping is not valid JSON");
+                    return [];
+                  }
+                }
+                return (Array.isArray(rows) ? rows : [])
+                  .map((row) => ({
+                    dealhub: String(row?.["DealHub Custom Field"] ?? "").trim().replace(/^customFields\./, ""),
+                    rillet: String(row?.["Rillet Field"] ?? "").trim(),
+                  }))
+                  .filter((row) => row.dealhub && row.rillet);
+              }
+
+
+              // The DealHub field by name, else by label, case-insensitively.
+
+              function findField(fields, wanted) {
+                const same = (n) => typeof n === "string" && n.toLowerCase() === wanted.toLowerCase();
+                return fields.find((f) => same(f.name)) ?? fields.find((f) => same(f.label));
+              }
+
+
+              // DealHub's value; else the selections joined "; " (as DealHub
+              joins them). Single line, trimmed; "" when empty.
+
+              function valueOf(field) {
+                let text = typeof field.value === "string" ? field.value : field.value == null ? "" : String(field.value);
+                if (!text.trim() && Array.isArray(field.selections)) text = field.selections.map(String).join("; ");
+                return text.replace(/\s*[\r\n]+\s*/g, " ").trim();
+              }
+        name: Map Custom Fields
       - action:
           component:
             isPublic: true
@@ -360,7 +466,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 26
+            version: 27
           key: findInvoiceByExternalReference
         description: ''
         inputs:
@@ -382,81 +488,7 @@ flows:
           key: branchOnExpression
         branches:
           - name: 'Yes'
-            steps:
-              - action:
-                  component:
-                    isPublic: true
-                    key: code
-                    version: 11
-                  key: runCode
-                description: ''
-                inputs:
-                  code:
-                    type: value
-                    value: >
-                      // response { id, tranId } is what the router reads:
-                      internalId = the Rillet invoice id, externalId = the
-                      DealHub
-
-                      // invoice number. An invoice held for approval isn't an
-                      invoice yet: it returns { error }, so the router reports
-
-                      // FAILURE.
-
-                      module.exports = async ({ logger, configVars },
-                      stepResults) => {
-                        const number = stepResults.getInvoicePayload.results.invoice.invoiceNumber;
-                        const lookup = stepResults.findInvoice.results;
-                        const wasFound = lookup?.found === true;
-                        const created = stepResults.createInvoice?.results;
-
-                        if (!wasFound && created?.held) {
-                          const error = `INVOICE_PENDING_APPROVAL_IN_ERP: invoice ${number} waits for approval in Rillet.`;
-                          return { data: { held: true, response: { error } } };
-                        }
-                        // DealHub numbers invoices per entity, and Find Invoice searches by the number (the router's entityId): an invoice
-                        // found in another subsidiary than this entity's is another entity's invoice, or the mapping changed since.
-                        const subsidiaryId = stepResults.getSubsidiary.results.subsidiaryId;
-                        if (wasFound && lookup.invoice?.subsidiary_id !== subsidiaryId) {
-                          const where = `subsidiary ${lookup.invoice?.subsidiary_id}; this invoice's entity maps to ${subsidiaryId}`;
-                          throw new Error(`INVOICE_CREATE_FAILED: invoice ${number} already exists in Rillet under ${where}.`);
-                        }
-                        const id = (wasFound ? lookup.invoice : created?.invoice)?.id;
-                        assert(id, `INVOICE_CREATE_FAILED: no Rillet invoice for invoice ${number}.`);
-
-                        logger.info(`Invoice ${number}: ${wasFound ? "found" : "created"} in Rillet (${id})`);
-                        return { data: { held: false, response: { id, tranId: number } } };
-                      };
-
-
-                      // Throws with `message` when `condition` is falsy. The
-                      message becomes the HTTP 400 body of a synchronous flow.
-
-                      function assert(condition, message) {
-                        if (!condition) throw new Error(message);
-                      }
-                name: Build Existing Invoice Response
-              - action:
-                  component:
-                    isPublic: true
-                    key: stop-execution
-                    version: 5
-                  key: stopExecution
-                description: ''
-                inputs:
-                  contentType:
-                    type: value
-                    value: application/json
-                  headers:
-                    type: complex
-                    value: []
-                  jsonBody:
-                    type: reference
-                    value: buildExistingInvoiceResponse.results.response
-                  statusCode:
-                    type: value
-                    value: '200'
-                name: Return Existing Invoice
+            steps: []
           - name: Else
             steps:
               - action:
@@ -611,7 +643,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 26
+                    version: 27
                   key: findProductsByFieldValues
                 description: ''
                 inputs:
@@ -664,7 +696,7 @@ flows:
                           component:
                             isPublic: false
                             key: rillet
-                            version: 26
+                            version: 27
                           key: addFieldValues
                         description: ''
                         inputs:
@@ -1026,7 +1058,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 26
+                    version: 27
                   key: createInvoice
                 description: ''
                 inputs:
@@ -1154,6 +1186,104 @@ flows:
       - action:
           component:
             isPublic: true
+            key: branch
+            version: 7
+          key: branchOnExpression
+        branches:
+          - name: 'Yes'
+            steps:
+              - action:
+                  component:
+                    isPublic: false
+                    key: rillet
+                    version: 27
+                  key: updateInvoiceMetadata
+                description: ''
+                errorConfig:
+                  delaySeconds: null
+                  errorHandlerType: ignore
+                  ignoreFinalError: null
+                  maxAttempts: null
+                  usesExponentialBackoff: null
+                inputs:
+                  connection:
+                    type: configVar
+                    value: Rillet Connection
+                  invoiceId:
+                    type: reference
+                    value: buildInvoiceResponse.results.response.id
+                  metadata:
+                    type: reference
+                    value: mapCustomFields.results.metadata
+                name: Update Invoice Metadata
+          - name: Else
+            steps: []
+        description: ''
+        inputs:
+          conditions:
+            type: complex
+            value:
+              - name: 'Yes'
+                type: complex
+                value:
+                  - and
+                  - - isTrue
+                    - name: ''
+                      type: reference
+                      value: mapCustomFields.results.hasMetadata
+        name: Has Custom Fields
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 11
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: >
+              // What the custom fields write left undone (design 2026-12-11):
+              one sentence in the run's log and the response's
+
+              // `message` (DealHub shows the router's own success text, TARGET
+              Q24). { id, tranId } never changes. Update Invoice
+
+              // Metadata ignores its errors, so Prismatic puts an `error` on
+              its result (shape unverified: both places read).
+
+              module.exports = async ({ logger }, stepResults) => {
+                const response = stepResults.buildInvoiceResponse.results.response;
+                const mapped = stepResults.mapCustomFields.results;
+                const reasons = [...(mapped.warnings ?? [])];
+
+                if (mapped.hasMetadata) {
+                  const step = stepResults.updateInvoiceMetadata;
+                  const error = step?.error ?? step?.results?.error;
+                  if (error) reasons.push(`Rillet refused them (${errorText(error)})`);
+                  else if (step?.results?.held) reasons.push("they wait for approval in Rillet");
+                  else if (!step?.results) reasons.push("Rillet gave no answer");
+                }
+
+                if (!reasons.length) return { data: { response } };
+                const message = `Custom fields not written: ${reasons.join("; ")}.`;
+                logger.warn(message);
+                return { data: { response: { ...response, message } } };
+              };
+
+
+              // The error's own text, or its HTTP status; never the whole
+              object (it can carry headers and response bodies).
+
+              function errorText(error) {
+                if (typeof error === "string" && error.trim()) return error.trim();
+                if (typeof error?.message === "string" && error.message.trim()) return error.message.trim();
+                return error?.status ? `HTTP ${error.status}` : "no reason given";
+              }
+        name: Note Custom Fields
+      - action:
+          component:
+            isPublic: true
             key: stop-execution
             version: 5
           key: stopExecution
@@ -1167,7 +1297,7 @@ flows:
             value: []
           jsonBody:
             type: reference
-            value: buildInvoiceResponse.results.response
+            value: noteCustomFields.results.response
           statusCode:
             type: value
             value: '200'
@@ -1260,7 +1390,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 26
+            version: 27
           key: findCustomerByExternalReference
         description: ''
         errorConfig:
@@ -1399,7 +1529,7 @@ flows:
                           component:
                             isPublic: false
                             key: rillet
-                            version: 26
+                            version: 27
                           key: createCustomer
                         description: ''
                         errorConfig:
@@ -1801,7 +1931,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 26
+            version: 27
           key: rilletWebhook
         description: ''
         inputs:
@@ -2046,7 +2176,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 26
+            version: 27
           key: getInvoice
         description: ''
         inputs:
@@ -2147,7 +2277,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 26
+            version: 27
           key: listInvoicePayments
         description: ''
         inputs:
@@ -2669,7 +2799,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 26
+            version: 27
           key: getCustomer
         description: ''
         inputs:
@@ -3026,7 +3156,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 26
+                    version: 27
                   key: getCustomer
                 description: ''
                 errorConfig:
@@ -3049,7 +3179,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 26
+                    version: 27
                   key: findCustomerByExternalReference
                 description: ''
                 errorConfig:
@@ -3194,7 +3324,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 26
+                    version: 27
                   key: createCustomer
                 description: ''
                 errorConfig:
@@ -3227,7 +3357,7 @@ flows:
                           component:
                             isPublic: false
                             key: rillet
-                            version: 26
+                            version: 27
                           key: findCustomerByExternalReference
                         description: ''
                         errorConfig:
@@ -3269,7 +3399,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 26
+                    version: 27
                   key: updateCustomerFields
                 description: ''
                 errorConfig:
@@ -3643,7 +3773,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 26
+                    version: 27
                   key: listPaymentsUpdatedSince
                 description: ''
                 inputs:
@@ -3929,7 +4059,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 26
+            version: 27
           key: getInvoice
         description: ''
         inputs:
@@ -3944,7 +4074,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 26
+            version: 27
           key: listBankAccounts
         description: ''
         inputs:
@@ -3956,7 +4086,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 26
+            version: 27
           key: listInvoicePayments
         description: ''
         inputs:
@@ -4147,7 +4277,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 26
+                    version: 27
                   key: createInvoicePayment
                 description: ''
                 inputs:
@@ -4720,7 +4850,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 26
+            version: 27
           key: findCreditMemoByExternalReference
         description: ''
         inputs:
@@ -4752,7 +4882,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 26
+                    version: 27
                   key: findProductsByFieldValues
                 description: ''
                 inputs:
@@ -4805,7 +4935,7 @@ flows:
                           component:
                             isPublic: false
                             key: rillet
-                            version: 26
+                            version: 27
                           key: addFieldValues
                         description: ''
                         inputs:
@@ -5032,7 +5162,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 26
+                    version: 27
                   key: createCreditMemo
                 description: ''
                 inputs:
@@ -5297,7 +5427,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 26
+            version: 27
           key: getCreditMemo
         description: ''
         inputs:
@@ -5312,7 +5442,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 26
+            version: 27
           key: getInvoice
         description: ''
         inputs:
@@ -5501,7 +5631,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 26
+                    version: 27
                   key: reconcileCreditMemoApplications
                 description: ''
                 inputs:
@@ -5597,7 +5727,7 @@ requiredConfigVars:
       component:
         isPublic: false
         key: rillet
-        version: 26
+        version: 27
       key: rilletApiKey
     dataType: connection
     inputs:
@@ -5669,7 +5799,7 @@ requiredConfigVars:
       component:
         isPublic: false
         key: rillet
-        version: 26
+        version: 27
       key: subsidiaryMapping
     dataType: jsonForm
     defaultValue: ''
@@ -5720,4 +5850,64 @@ requiredConfigVars:
         type: value
         value: The DealHub entity id (ENT-…) or display id (ENT-1).
     key: Entity Subsidiary Mapping
+    orgOnly: false
+  - dataSource:
+      component:
+        isPublic: false
+        key: rillet
+        version: 27
+      key: metadataMapping
+    dataType: jsonForm
+    defaultValue: ''
+    inputs:
+      connection:
+        meta:
+          orgOnly: true
+          visibleToCustomerDeployer: false
+          visibleToOrgDeployer: false
+        type: configVar
+        value: Rillet Connection
+      contextValue:
+        meta:
+          orgOnly: true
+          visibleToCustomerDeployer: false
+          visibleToOrgDeployer: false
+        type: value
+        value: ''
+      dealhubConnection:
+        meta:
+          orgOnly: true
+          visibleToCustomerDeployer: false
+          visibleToOrgDeployer: false
+        type: value
+        value: Dealhub Billy Connection
+      dealhubObject:
+        meta:
+          orgOnly: true
+          visibleToCustomerDeployer: false
+          visibleToOrgDeployer: false
+        type: value
+        value: INVOICE
+      keyColumn:
+        meta:
+          orgOnly: true
+          visibleToCustomerDeployer: false
+          visibleToOrgDeployer: false
+        type: value
+        value: DealHub Custom Field
+      rilletEntityType:
+        meta:
+          orgOnly: true
+          visibleToCustomerDeployer: false
+          visibleToOrgDeployer: false
+        type: value
+        value: INVOICE
+      savedRowsConfigVar:
+        meta:
+          orgOnly: true
+          visibleToCustomerDeployer: false
+          visibleToOrgDeployer: false
+        type: value
+        value: Invoice Custom Fields
+    key: Invoice Custom Fields
     orgOnly: false
