@@ -260,6 +260,7 @@ created. A plain 400 with a message, no typed code (the PRD's `AMOUNT_MISMATCH`)
 plus one cent) and an amount exactly equal to the balance.
 
 ### Bank accounts per entity (2026-12-07)
+- Tenant feature flags (DEV tenant 1526, DealHub UI settings call, 2026-12-11): `PAYMENT_WITH_BANK_ACCOUNT` and `PAYMENT_BANK_ACCOUNT` are both on, which is likely why `syncPayment` wants a bank account of the invoice's entity. Other flags on: `REVENUE_HUB_ORDER_CREATION`, `REVENUE_HUB_CRM_SUBSCRIPTION_SYNC`, `EU_VAT`, `MULTI_ENTITY_AUTH`, `PRISMATIC`. UNVERIFIED that the flag drives the check.
 
 - `syncPayment` refuses a bank account of another entity: HTTP 400 `Payment bank account entity does not match invoice
   entity.` Seen on every Rillet payment on the UK invoices DH-UK0000000001/2/3 (instance v23, config var "DealHub Bank
