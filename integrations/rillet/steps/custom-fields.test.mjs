@@ -163,3 +163,12 @@ test('noteCustomFields joins several reasons with "; "', async () => {
   const { response } = await note({ warnings: ['a is longer than 256 characters'] }, { error: { message: 'X' } });
   assert.equal(response.message, 'Custom fields not written: a is longer than 256 characters; Rillet refused them (X).');
 });
+
+test('noteCustomFields never forwards a whole error object, only its message or status', async () => {
+  const leaky = { status: 400, config: { headers: { Authorization: 'Bearer SECRET' } }, response: { data: 'Jane Doe' } };
+  const { response, logged } = await note({}, { results: { error: leaky } });
+  assert.equal(response.message, 'Custom fields not written: Rillet refused them (HTTP 400).');
+  assert.equal(JSON.stringify([response, logged]).includes('SECRET'), false);
+  assert.equal(JSON.stringify([response, logged]).includes('Jane Doe'), false);
+  assert.equal((await note({}, { error: {} })).response.message, 'Custom fields not written: Rillet refused them (no reason given).');
+});

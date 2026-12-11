@@ -1059,9 +1059,11 @@ flows:
                 return { data: { response: { ...response, message } } };
               };
 
+              // The error's own text, or its HTTP status; never the whole object (it can carry headers and response bodies).
               function errorText(error) {
-                const text = typeof error === "string" ? error : error?.message ?? JSON.stringify(error);
-                return String(text).trim();
+                if (typeof error === "string" && error.trim()) return error.trim();
+                if (typeof error?.message === "string" && error.message.trim()) return error.message.trim();
+                return error?.status ? `HTTP ${error.status}` : "no reason given";
               }
         name: Note Custom Fields
       - action:
