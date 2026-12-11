@@ -17,7 +17,7 @@ const parseCallback = loadStep('parse-callback.cjs');
 const invoicePayload = async (b) => run(getInvoicePayload, { invoicePostedTrigger: { results: { body: { data: b } } } });
 const validate = async (b) => run(checkLines, { getInvoicePayload: { results: await invoicePayload(b) } });
 
-test('runs lists runs 1 to 20, each with its flow and what to check', () => {
+test('runs lists runs 1 to 21, each with its flow and what to check', () => {
   assert.deepEqual(runs().map((r) => [r.run, r.flow]), [
     [1, 'Account Sync'],
     [2, 'Account Sync'],
@@ -39,6 +39,7 @@ test('runs lists runs 1 to 20, each with its flow and what to check', () => {
     [18, 'Credit Memo Application Sync'],
     [19, 'Credit Memo Application Sync'],
     [20, 'Credit Memo Application Sync'],
+    [21, 'Invoice Posted'],
   ]);
   for (const r of runs()) assert.ok(r.title && r.check, `run ${r.run}`);
 });
@@ -129,8 +130,8 @@ test('run 5 is the router callback for run 3\'s invoice', async () => {
   assert.equal((await body(5, { tag: '7' })).payload.internalId, '<Rillet invoice id>');
 });
 
-test('body needs a run from 1 to 20 and a plain tag', async () => {
-  await assert.rejects(body(21, { tag: '7' }), /run/);
+test('body needs a run from 1 to 21 and a plain tag', async () => {
+  await assert.rejects(body(22, { tag: '7' }), /run/);
   await assert.rejects(body(3, {}), /tag/);
   await assert.rejects(body(3, { tag: '../x' }), /tag/);
 });
@@ -145,7 +146,7 @@ test('the command prints the body on stdout and the checks on stderr', () => {
 test('the command lists the runs, and exits 2 on bad usage', () => {
   assert.match(execFileSync(process.execPath, [CLI, '--list'], { encoding: 'utf8' }), /^6\s+Invoice Posted/m);
   assert.equal(spawnSync(process.execPath, [CLI, '3'], { encoding: 'utf8' }).status, 2);
-  assert.equal(spawnSync(process.execPath, [CLI, '21', '--tag', '1'], { encoding: 'utf8' }).status, 2);
+  assert.equal(spawnSync(process.execPath, [CLI, '22', '--tag', '1'], { encoding: 'utf8' }).status, 2);
   assert.equal(spawnSync(process.execPath, [CLI, '--help'], { encoding: 'utf8' }).status, 0);
 });
 
@@ -202,4 +203,15 @@ test('run 17 applies a given Rillet memo to a given invoice; 18 re-sends it, 19 
   assert.equal((await body(20, options)).dataPayload.settlementApplication.applicationType, 'UNAPPLY_CREDIT');
   await assert.rejects(body(17, { tag: '7', rilletId: 'R', invoice: 'I', amount: '1' }), /--rillet-memo/);
   await assert.rejects(body(17, { ...options, amount: '0' }), /--amount/);
+});
+
+// Custom fields (design 2026-12-11): run 3's account, its own invoice, INV-000013's three custom fields.
+test('run 21 is run 3 with the three DealHub custom fields, on its own invoice', async () => {
+  const b = await body(21, { tag: '7' });
+  assert.equal(b.account.id, 'ACCT-7');
+  assert.equal(b.entityId, 'INV-ID-7-cf');
+  assert.equal(b.dataPayload.invoice.invoiceNumber, 'INV-TEST-7-cf');
+  const names = Object.values(b.dataPayload.invoice.customFields).map((f) => f.name);
+  assert.deepEqual(names.sort(), ['custom_field_1', 'multifield_1', 'pickfield_1']);
+  assert.equal((await validate(b)).valid, true);
 });

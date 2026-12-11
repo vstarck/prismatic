@@ -32,6 +32,7 @@ written: they set the step ids the code reads (`Get Account Input` → `getAccou
 | Rillet Connection | connection, `rillet` → "Rillet API Key" (`rilletApiKey`) | customer | — | environment + API key; Webhook Token (optional, rillet v11): the token of this instance's Rillet webhook, needed by "Rillet Webhook" |
 | External Reference Type | string | org | `dealhub` | customers only; must exist in the customer's Rillet org |
 | Entity Subsidiary Mapping | jsonForm (page "Subsidiaries") | customer | — (no default, PRD) | rows DealHub entity → Rillet subsidiary → DealHub Bank Account → Rillet Bank Account. Form: the rillet component's data source `subsidiaryMapping` (v23, design 2026-12-08): Rillet Subsidiary (a dropdown of `LEGAL_ENTITY` subsidiaries) and **Rillet Bank Account** (a dropdown of active bank accounts, `name · subsidiary · currency · code`, saved as the `account_code`: Payment Sync's cash account) from Rillet; **DealHub Entity typed** (entity id `ENT-…` or display id `ENT-1`; the demo dropdown and its DealHub API Key were removed 2026-12-08: no production API access); **DealHub Bank Account** (`BANK-…`, optional, passed as an Extra Column: inbound Sync Payment's bank account, temporary, TARGET Q22). Saved rows keep their keys |
+| Invoice Custom Fields | jsonForm (page "Custom Fields") | customer | — (optional) | rows DealHub invoice custom field → Rillet invoice metadata field (design 2026-12-11). Form: rillet v27 `metadataMapping` (inputs hidden: Rillet Connection, `INVOICE`/`INVOICE`, DealHub Connection `Dealhub Billy Connection`, Key Column `DealHub Custom Field`, Saved Rows Config Var `Invoice Custom Fields`): both columns dropdowns, one pre-filled row per DealHub field; Rillet Field empty = not synced. Values are sent at Post only |
 | Rillet SKU Field | string | customer | `DealHub SKU` | product mapping (design 2026-12-08, replaces "Rillet Product Id"): the name of the Rillet product custom field holding the DealHub SKU. Create it in Rillet, visible on Product; each product gets its SKU from the dropdown. New SKUs from invoices are added as values (then the invoice fails `PRODUCT_NOT_MAPPED` until mapped) |
 | Payment Sync | picklist (`None`, `Outbound (DealHub -> Rillet)`, `Inbound (Rillet -> DealHub)`) | org | `None` | the instance's **one payment direction** (design 2026-12-08; a tenant runs one direction, DealHub). None: no payment syncs until someone sets it **on purpose**. Inbound: Rillet Webhook → Update Invoice Payments and Rillet Payments Sync run; Payment Sync refuses (`PAYMENT_SYNC_OFF`). Outbound: Payment Sync runs; the inbound flows log and stop. An unknown value (e.g. `As DealHub` from v32 or earlier) fails, naming the three. "As DealHub" returns once DealHub exposes the tenant's direction |
 | Dealhub Billy Connection | connection, `dealhub-billy` | hidden, scoped, on no page | — | select the existing scoped var, as in Xero |
@@ -67,6 +68,7 @@ and ignores the status code. No stop step name may contain "account" (the router
 |---|---|---|---|
 | 1 | Invoice Posted Trigger | webhook-triggers → Universal Webhook | defaults |
 | 2 | Get Invoice Payload | code | `steps/get-invoice-payload.cjs` (also the invoice's `entity`: `{ entityId, displayId, name }`); keeps only the invoice fields later steps read, and for the account flow the account's id and name and the billing email and address |
+| 2a | Map Custom Fields | code | `steps/map-custom-fields.cjs`: Invoice Custom Fields × `invoice.customFields` → `{ hasMetadata, metadata, warnings }`; DealHub's `value` per field (multi-select joined `"; "`), single line, ≤ 256 chars; warnings name fields, never values |
 | 2b | Check Total | code | `steps/check-total.cjs` (PRD Story 8): total > 0 → go on; 0 → `{ tranId }` (success, nothing recorded, logged); < 0 → `{ error: NEGATIVE_INVOICE_TOTAL … }` |
 | 2c | Has Total | branch → If Condition is Met | branch "Yes": `isTrue(ref checkTotal.results.hasTotal)`, no steps; else → 2c.Else.1 |
 | 2c.Else.1 | Return Not Synced | stop-execution → Stop Execution | `statusCode` `200` · `jsonBody` = ref `checkTotal.results.response` |
@@ -75,9 +77,7 @@ and ignores the status code. No stop step name may contain "account" (the router
 | 4 | Account Synced | branch → If Condition is Met | branch "Yes": `isTrue(ref syncAccount.results.accountSynced)`, no steps; else → 4.Else.1 |
 | 4.Else.1 | Return Customer Error | stop-execution → Stop Execution | `statusCode` `200` · `jsonBody` = ref `syncAccount.results.failure` (`{ error: "CUSTOMER_NOT_FOUND_IN_ERP: invoice <n>: the account did not sync. <reason>" }`, without the answer's `ignoreCallback`, so the router still reports the invoice's FAILURE): a failed account sync stops the invoice, as NetSuite |
 | 7 | Find Invoice | rillet → Find Invoice by External Reference | `connection` = cv Rillet Connection · `externalReferenceType` = `CUSTOMER_CUSTOM` · `externalReferenceId` = ref `getInvoicePayload.results.invoiceId` |
-| 8 | Invoice Exists | branch → If Condition is Met | branch "Yes": `isTrue(ref findInvoice.results.found)`; else branch "Else" |
-| 8.Yes.1 | Build Existing Invoice Response | code | `steps/build-invoice-response.cjs`; an invoice found by number in another subsidiary fails (`INVOICE_CREATE_FAILED`) instead of being linked (DealHub numbers per entity) |
-| 8.Yes.2 | Return Existing Invoice | stop-execution → Stop Execution | `statusCode` `200` · `jsonBody` = ref `buildExistingInvoiceResponse.results.response` (`{ id, tranId }`) |
+| 8 | Invoice Exists | branch → If Condition is Met | branch "Yes": `isTrue(ref findInvoice.results.found)`; else branch "Else". Yes-branch empty: a found invoice (re-sent event) goes on to row 9 like a created one (2026-12-11) |
 | 8.Else.1 | Check Lines | code | `steps/check-lines.cjs`, every line before any Rillet call (a bad or forged event writes nothing): id, numeric amount and quantity, quantity zero or more (Rillet's spec; a negative one stops with `VALIDATION_ERROR` and the value), both period dates or neither; then the SKU: `planId` → plan → product `sku` from `getInvoicePayload.results.catalog` (own keys only), trimmed, 1–100 characters, no control characters. Returns `{ valid, skus, lines: [{ id, lineNo, charge, sku }] }` |
 | 8.Else.2 | Lines Valid | branch → If Condition is Met | branch "Yes": `isTrue(ref checkLines.results.valid)`; else → 8.Else.2.Else.1 |
 | 8.Else.2.Else.1 | Return Line Error | stop-execution → Stop Execution | `statusCode` `400` · `jsonBody` = ref `checkLines.results.response` (`{ error: "MAPPING_INCOMPLETE: line <n> of invoice <number> …" }`) |
@@ -95,7 +95,10 @@ and ignores the status code. No stop step name may contain "account" (the router
 | 9 | Build Invoice Response | code | `steps/build-invoice-response.cjs` |
 | 10 | Held For Approval | branch → If Condition is Met | branch "Yes": `isTrue(ref buildInvoiceResponse.results.held)`; else branch "Else" |
 | 10.Yes.1 | Return Approval Pending | stop-execution → Stop Execution | `statusCode` `202` · `jsonBody` = ref `buildInvoiceResponse.results.response` (`{ error: "INVOICE_PENDING_APPROVAL_IN_ERP: …" }`) |
-| 11 | Return Invoice Response | stop-execution → Stop Execution | `statusCode` `200` · `contentType` `application/json` · `jsonBody` = ref `buildInvoiceResponse.results.response` |
+| 11 | Has Custom Fields | branch → If Condition is Met | branch "Yes": `isTrue(ref mapCustomFields.results.hasMetadata)`; else branch "Else" |
+| 11.Yes.1 | Update Invoice Metadata | rillet → Update Invoice Metadata (v27) | `connection` = cv Rillet Connection · `invoiceId` = ref `buildInvoiceResponse.results.response.id` · `metadata` = ref `mapCustomFields.results.metadata` · **errors ignored** (a custom field never fails the invoice) |
+| 12 | Note Custom Fields | code | `steps/note-custom-fields.cjs`: what wasn't written (map warnings, Rillet's refusal, held) → `logger.warn` and the response's `message`; `{ id, tranId }` unchanged |
+| 13 | Return Invoice Response | stop-execution → Stop Execution | `statusCode` `200` · `contentType` `application/json` · `jsonBody` = ref `noteCustomFields.results.response` |
 
 Validation errors in code steps (`MAPPING_INCOMPLETE`) and Rillet errors from the component still throw: the router
 reports those as FAILURE too.
@@ -333,13 +336,14 @@ invented data) on stdout and what to check on stderr; `--list` shows the runs. A
 | 17, 18 | Credit Memo Application Sync | run 14's memo on run 3's invoice (`--rillet-memo <memo id> --rillet-id <invoice id> --invoice INV-ID-<N> --amount 1`; `--invoice` is the invoice's reference: in real events the number, in mocked runs `INV-ID-<N>`), settlement `APP-CM-<N>`: applied, then `already had` (designer, 2026-12-09: applied, amount due 1302.25 → 1301.25) |
 | 19 | Credit Memo Application Sync | run 17 for 999999: `BALANCE_MISMATCH`, nothing written |
 | 20 | Credit Memo Application Sync | run 17 as `UNAPPLY_CREDIT`: `VALIDATION_ERROR`, nothing read |
+| 21 | Invoice Posted | run 3's account, invoice `INV-TEST-<N>-cf` with INV-000013's three custom fields; map CF1 → `metadata.po_reference` on the Custom Fields page first: 200 `{ id, tranId }` without `message`, Update Invoice Metadata ran, the Rillet invoice's `metadata.po_reference` = `wrtitten value`; re-sent: same invoice, written again |
 
 "Rillet Webhook" can't take a pasted body (the trigger checks the signature): send a signed delivery to its test URL
 with `npm run rillet:webhook -- --url <URL> --invoice-id <Rillet invoice id>` (`RILLET_WEBHOOK_TOKEN` in `.env`, the
 same token as the test connection's Webhook Token). `--bad-signature` and `--age-seconds 600` must be rejected.
 
 To check after each run: Create Account returns `{ id, tranId: "ACCT-N" }`; Invoice Posted returns `{ id, tranId: "INV-TEST-N" }`
-(from "Return Invoice Response", or "Return Existing Invoice" on a re-sent tag), and `syncAccount.results` is plain
+(from "Return Invoice Response", also on a re-sent tag), and `syncAccount.results` is plain
 `{ id, tranId }` (observed, run 3, 2026-11-17; not wrapped in `data`). Since 2026-11-18 Invoice Posted runs "Sync Account"
 only when "Find Customer" finds nothing.
 
@@ -364,6 +368,7 @@ five since v1, so an update needs no reconfiguration; adding or renaming a confi
 - The scoped **"Dealhub Billy Connection"** set for that customer (or every callback fails: account callbacks are logged at error level, Dealhub Callback runs fail).
 - **"Payment Sync" set on purpose** (the instance's one direction: Inbound or Outbound; None syncs no payment).
 - The **Rillet connection** (environment + key), **Entity Subsidiary Mapping** (every DealHub entity that invoices; its **Rillet Bank Account** for an Outbound tenant) and **Rillet SKU Field** filled in (the field created in Rillet, visible on Product, and every invoiced DealHub SKU chosen on one active product); each Subsidiaries row's **DealHub
+- Optional: **Invoice Custom Fields** (page "Custom Fields"): each DealHub invoice custom field to sync, with the Rillet invoice metadata field it fills (created in Rillet Settings first). Values must be filled in DealHub before Post; problems never fail the invoice and show only in the run's log.
   Bank Account** too while DealHub requires a bank account on payments (TARGET Q22).
 - The **`dealhub`** external reference type created in their Rillet org (Settings; slug `dealhub`). `CUSTOMER_CUSTOM` needs nothing.
 - Success = the invoice in Rillet, and DealHub shows SUCCESS with ERP ids on the invoice and on the account.

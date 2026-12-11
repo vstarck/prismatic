@@ -37,8 +37,9 @@ const CODES = [
   ['Invoice Posted', 'Resolve Products', 'resolve-products.cjs'],
   ['Invoice Posted', 'Build Line', 'build-line.cjs'],
   ['Invoice Posted', 'Build Invoice', 'build-invoice.cjs'],
-  ['Invoice Posted', 'Build Existing Invoice Response', 'build-invoice-response.cjs'],
+  ['Invoice Posted', 'Map Custom Fields', 'map-custom-fields.cjs'],
   ['Invoice Posted', 'Build Invoice Response', 'build-invoice-response.cjs'],
+  ['Invoice Posted', 'Note Custom Fields', 'note-custom-fields.cjs'],
   ['Dealhub Callback', 'Parse Callback', 'parse-callback.cjs'],
   ['Rillet Webhook', 'Get Event', 'get-event.cjs'],
   ['Update Invoice Payments', 'Get Input', 'get-payments-input.cjs'],
@@ -103,7 +104,7 @@ test('steps use the latest public component versions', () => {
     'webhook-triggers': 9,
     code: 11,
     'cross-flow': 4,
-    rillet: 26,
+    rillet: 27,
     branch: 7,
     'stop-execution': 5,
     'dealhub-billy': 5,
@@ -117,7 +118,7 @@ test('branch names stay strings under YAML 1.1', () => {
     ...(s.branches ?? []).map((b) => b.name),
     ...(s.inputs.conditions?.value ?? []).map((c) => c.name),
   ]));
-  assert.equal(names.length, 100); // +27: the credit memo flows add 9 two-way branches
+  assert.equal(names.length, 103); // +27: the credit memo flows add 9 two-way branches; +3: Has Custom Fields
   assert.ok(names.every((n) => ['Yes', 'Else', 'Payments', 'Account', 'Create', 'Update'].includes(n)), names.join());
   // The same trap for picklist values: an unquoted Off would reach Prismatic as false.
   const lever = parse(render(), { version: '1.1' }).requiredConfigVars.find((v) => v.key === 'Payment Sync');
@@ -130,6 +131,7 @@ test('Invoice Posted gets its customer from Account Sync', () => {
   assert.deepEqual(flow('Invoice Posted').map((s) => s.name), [
     'Invoice Posted Trigger',
     'Get Invoice Payload',
+    'Map Custom Fields',
     'Check Total',
     'Has Total',
     'Get Subsidiary',
@@ -139,6 +141,8 @@ test('Invoice Posted gets its customer from Account Sync', () => {
     'Invoice Exists',
     'Build Invoice Response',
     'Held For Approval',
+    'Has Custom Fields',
+    'Note Custom Fields',
     'Return Invoice Response',
   ]);
   assert.deepEqual(branch('Invoice Posted', 'Has Total', 'Else'), ['Return Not Synced']);
@@ -150,7 +154,8 @@ test('Invoice Posted gets its customer from Account Sync', () => {
   const synced = find('Invoice Posted', 'Account Synced').inputs.conditions.value[0].value;
   assert.deepEqual(synced, ['and', ['isTrue', { name: '', type: 'reference', value: 'syncAccount.results.accountSynced' }]]);
   assert.deepEqual(branch('Invoice Posted', 'Account Synced', 'Else'), ['Return Customer Error']);
-  assert.deepEqual(branch('Invoice Posted', 'Invoice Exists', 'Yes'), ['Build Existing Invoice Response', 'Return Existing Invoice']);
+  // Custom fields (design 2026-12-11): a found invoice goes on to the same response and metadata write as a created one.
+  assert.deepEqual(branch('Invoice Posted', 'Invoice Exists', 'Yes'), []);
   assert.deepEqual(branch('Invoice Posted', 'Invoice Exists', 'Else'), [
     'Check Lines', 'Lines Valid', 'Find Products', 'Get New SKUs', 'Has New SKUs', 'Resolve Products', 'Products Resolved',
     'Loop Over Items', 'Build Invoice', 'Create Invoice',
@@ -231,10 +236,9 @@ test('early returns stop with a status per case', () => {
   assert.deepEqual(branch('Invoice Posted', 'Products Resolved', 'Else'), ['Return Product Error']);
   assert.deepEqual(stop('Invoice Posted', 'Return Product Error'), ['400', 'resolveProducts.results.response']);
   assert.deepEqual(stop('Invoice Posted', 'Return Customer Error'), ['200', 'syncAccount.results.failure']);
-  assert.deepEqual(stop('Invoice Posted', 'Return Existing Invoice'), ['200', 'buildExistingInvoiceResponse.results.response']);
   assert.deepEqual(branch('Invoice Posted', 'Held For Approval', 'Yes'), ['Return Approval Pending']);
   assert.deepEqual(stop('Invoice Posted', 'Return Approval Pending'), ['202', 'buildInvoiceResponse.results.response']);
-  assert.deepEqual(stop('Invoice Posted', 'Return Invoice Response'), ['200', 'buildInvoiceResponse.results.response']);
+  assert.deepEqual(stop('Invoice Posted', 'Return Invoice Response'), ['200', 'noteCustomFields.results.response']);
   assert.deepEqual(branch('Create Account Rillet', 'Has Customer', 'Else'), ['Return Customer Error']);
   // 200: Invoke Flow (Spectral's invokeFlow, a plain axios.post) throws on a non-2xx answer, which would hide the typed
   // reason from its caller. Callers read `error` from the body, as the router does.
@@ -244,7 +248,7 @@ test('early returns stop with a status per case', () => {
 // The router labels the event "account" when the last step's name contains "account" (Subskribe Generic Router).
 test('no Invoice Posted stop step has "account" in its name', () => {
   const stops = allSteps(flow('Invoice Posted')).filter((s) => s.action.key === 'stopExecution').map((s) => s.name);
-  assert.equal(stops.length, 7);
+  assert.equal(stops.length, 6);
   for (const name of stops) assert.doesNotMatch(name, /account/i);
 });
 
@@ -420,10 +424,10 @@ test('Update Invoice Payments: async; Is Ours Else = Return Skipped; loop body =
   }
 });
 
-test('every rillet step pins version 26', () => {
+test('every rillet step pins version 27', () => {
   const rillet = doc.flows.flatMap((f) => allSteps(f.steps)).filter((s) => s.action.component.key === 'rillet');
-  assert.equal(rillet.length, 27); // Invoice Posted 4, Create Account Rillet 2, Account Sync 5, trigger, Get Invoice, List Invoice Payments, Get Customer, List Payments, Payment Sync 4, Credit Memo Sync 4, Credit Memo Application Sync 3
-  for (const s of rillet) assert.equal(s.action.component.version, 26, s.name);
+  assert.equal(rillet.length, 28); // Invoice Posted 5, Create Account Rillet 2, Account Sync 5, trigger, Get Invoice, List Invoice Payments, Get Customer, List Payments, Payment Sync 4, Credit Memo Sync 4, Credit Memo Application Sync 3
+  for (const s of rillet) assert.equal(s.action.component.version, 27, s.name);
 });
 
 // Phase 1 (design 2026-12-07): on demand. { since? } lists the payments updated since; { invoiceIds } skips the listing.
@@ -521,11 +525,11 @@ test('Rillet Connection lists every rilletApiKey input, Webhook Token included, 
 // PRD Story 1: "Mapping tables the admin fills. DealHub entity → Rillet subsidiary", no default. The form is the rillet
 // component's data source again (v23, design 2026-12-08): Rillet subsidiary and bank account dropdowns, the DealHub
 // entity typed, the DealHub bank account as an extra typed column (saved rows keep their keys).
-test('Entity Subsidiary Mapping: the rillet component form (v26), entity typed, DealHub bank account as an extra column', () => {
+test('Entity Subsidiary Mapping: the rillet component form (v27), entity typed, DealHub bank account as an extra column', () => {
   const cv = doc.requiredConfigVars.find((v) => v.key === 'Entity Subsidiary Mapping');
   const hidden = { orgOnly: true, visibleToCustomerDeployer: false, visibleToOrgDeployer: false };
   assert.deepEqual([cv.dataType, cv.defaultValue, cv.orgOnly], ['jsonForm', '', false]);
-  assert.deepEqual(cv.dataSource, { component: { isPublic: false, key: 'rillet', version: 26 }, key: 'subsidiaryMapping' });
+  assert.deepEqual(cv.dataSource, { component: { isPublic: false, key: 'rillet', version: 27 }, key: 'subsidiaryMapping' });
   assert.deepEqual(cv.inputs, {
     connection: { meta: hidden, type: 'configVar', value: 'Rillet Connection' },
     contextValue: { meta: hidden, type: 'value', value: '' },
@@ -543,7 +547,7 @@ test('Entity Subsidiary Mapping: the rillet component form (v26), entity typed, 
     // v25 accordion: each panel headed by the subsidiary's name (the entity is an id until DealHub gives us names).
     headerColumn: { meta: hidden, type: 'value', value: 'Rillet Subsidiary' },
   });
-  assert.deepEqual(doc.configPages.map((p) => p.name), ['Configuration', 'Subsidiaries']);
+  assert.deepEqual(doc.configPages.map((p) => p.name), ['Configuration', 'Subsidiaries', 'Custom Fields']);
   assert.deepEqual(doc.configPages[1].elements, [{ type: 'configVar', value: 'Entity Subsidiary Mapping' }]);
 });
 
@@ -692,4 +696,38 @@ test('no stop step in the credit memo flows has "account" in its name', () => {
 // rillet-export.yml); importing without it might detach the test config (maintainer: keep it).
 test('the integration keeps the designer test configuration reference from the export', () => {
   assert.deepEqual(doc.configuration, { instance: { version: 'c54c255d-6447-49bb-b1e0-cac38bf42760' } });
+});
+
+// Custom fields (design 2026-12-11): DealHub invoice custom field → Rillet invoice metadata, on a page of its own after
+// Subsidiaries; the rillet v27 form lists both sides and keeps saved values that left a list (Saved Rows Config Var).
+test('Invoice Custom Fields: the rillet Metadata Field Mapping form, on the Custom Fields page', () => {
+  const cv = doc.requiredConfigVars.find((v) => v.key === 'Invoice Custom Fields');
+  const hidden = { orgOnly: true, visibleToCustomerDeployer: false, visibleToOrgDeployer: false };
+  assert.deepEqual([cv.dataType, cv.defaultValue, cv.orgOnly], ['jsonForm', '', false]);
+  assert.deepEqual(cv.dataSource, { component: { isPublic: false, key: 'rillet', version: 27 }, key: 'metadataMapping' });
+  assert.deepEqual(cv.inputs, {
+    connection: { meta: hidden, type: 'configVar', value: 'Rillet Connection' },
+    contextValue: { meta: hidden, type: 'value', value: '' },
+    rilletEntityType: { meta: hidden, type: 'value', value: 'INVOICE' },
+    dealhubObject: { meta: hidden, type: 'value', value: 'INVOICE' },
+    dealhubConnection: { meta: hidden, type: 'value', value: 'Dealhub Billy Connection' },
+    keyColumn: { meta: hidden, type: 'value', value: 'DealHub Custom Field' },
+    savedRowsConfigVar: { meta: hidden, type: 'value', value: 'Invoice Custom Fields' },
+  });
+  assert.deepEqual(doc.configPages[2].elements, [{ type: 'configVar', value: 'Invoice Custom Fields' }]);
+});
+
+test('Invoice Posted writes the mapped custom fields after the response, ignoring Rillet errors', () => {
+  assert.deepEqual(branch('Invoice Posted', 'Has Custom Fields', 'Yes'), ['Update Invoice Metadata']);
+  assert.deepEqual(branch('Invoice Posted', 'Has Custom Fields', 'Else'), []);
+  const has = find('Invoice Posted', 'Has Custom Fields').inputs.conditions.value[0].value;
+  assert.deepEqual(has, ['and', ['isTrue', { name: '', type: 'reference', value: 'mapCustomFields.results.hasMetadata' }]]);
+  const write = find('Invoice Posted', 'Update Invoice Metadata');
+  assert.equal(write.action.key, 'updateInvoiceMetadata');
+  assert.equal(write.errorConfig?.errorHandlerType, 'ignore');
+  assert.deepEqual(write.inputs, {
+    connection: { type: 'configVar', value: 'Rillet Connection' },
+    invoiceId: { type: 'reference', value: 'buildInvoiceResponse.results.response.id' },
+    metadata: { type: 'reference', value: 'mapCustomFields.results.metadata' },
+  });
 });

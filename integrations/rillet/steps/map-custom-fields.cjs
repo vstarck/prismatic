@@ -1,8 +1,6 @@
-// DealHub invoice custom fields → Rillet invoice metadata (design 2026-12-11). The rows come from the Custom Fields page
-// ("Invoice Custom Fields": { "DealHub Custom Field", "Rillet Field" }); the values from the event's invoice.customFields,
-// keyed by definition id, each { type, name, label, value, selections }. Every type goes as DealHub's own `value`, the
-// text DealHub shows (a multi-select: choices joined "; "); Rillet takes single-line text up to 256 characters. Never
-// fails the invoice: what can't be sent is a warning, and warnings name fields, never values.
+// DealHub invoice custom fields → Rillet invoice metadata (design 2026-12-11): the Custom Fields page's rows × the
+// event's invoice.customFields. Every type goes as DealHub's own `value` (multi-select: choices joined "; "), single
+// line, ≤ 256 characters. Never fails the invoice: what can't be sent is a warning naming fields, never values.
 const MAX_LENGTH = 256;
 
 module.exports = async ({ logger, configVars }, stepResults) => {

@@ -115,3 +115,51 @@ test('mapCustomFields: an invoice without custom fields and nothing mapped is si
   assert.deepEqual(await map([], strip), { hasMetadata: false, metadata: {}, warnings: [] });
   assert.deepEqual((await map(ROWS.slice(0, 1), strip)).warnings, ['DealHub sent no custom_field_1 (it sent none)']);
 });
+
+// --- Note Custom Fields: what wasn't written, in the run's log and the response's message (DealHub shows the router's
+// success text, TARGET Q24); the response the router reads ({ id, tranId }) never changes. ---
+const noteCustomFields = loadStep('note-custom-fields.cjs');
+const RESPONSE = { id: 'RINV-1', tranId: 'INV-1001' };
+const note = (mapped, update) => {
+  const warnings = [];
+  const logger = { info() {}, warn: (m) => warnings.push(m), error() {}, debug() {} };
+  const stepResults = {
+    buildInvoiceResponse: { results: { held: false, response: RESPONSE } },
+    mapCustomFields: { results: { hasMetadata: true, metadata: { 'metadata.cf1': 'x' }, warnings: [], ...mapped } },
+    ...(update === undefined ? {} : { updateInvoiceMetadata: update }),
+  };
+  return noteCustomFields({ logger, configVars: {} }, stepResults).then((r) => ({ ...r.data, logged: warnings }));
+};
+
+test('noteCustomFields: nothing mapped, or everything written → the response unchanged', async () => {
+  assert.deepEqual(await note({ hasMetadata: false, metadata: {} }), { response: RESPONSE, logged: [] });
+  assert.deepEqual(await note({}, { results: { held: false, metadata: {} } }), { response: RESPONSE, logged: [] });
+});
+
+test("noteCustomFields: the map's warnings → one sentence, logged and in the message", async () => {
+  const result = await note({ warnings: ['custom_field_1 is longer than 256 characters'] }, { results: { held: false } });
+  const sentence = 'Custom fields not written: custom_field_1 is longer than 256 characters.';
+  assert.deepEqual(result, { response: { ...RESPONSE, message: sentence }, logged: [sentence] });
+});
+
+test("noteCustomFields: Rillet refused the write (ignored step error) → the sentence names Rillet's error", async () => {
+  for (const update of [
+    { error: { message: 'VALIDATION_ERROR: Rillet answered 400.' } },
+    { results: { error: { message: 'VALIDATION_ERROR: Rillet answered 400.' } } },
+    { error: 'VALIDATION_ERROR: Rillet answered 400.' },
+  ]) {
+    const { response } = await note({}, update);
+    assert.equal(response.message, 'Custom fields not written: Rillet refused them (VALIDATION_ERROR: Rillet answered 400.).');
+    assert.deepEqual([response.id, response.tranId], [RESPONSE.id, RESPONSE.tranId]);
+  }
+});
+
+test('noteCustomFields: held for approval, or no result at all after a mapped write', async () => {
+  assert.equal((await note({}, { results: { held: true } })).response.message, 'Custom fields not written: they wait for approval in Rillet.');
+  assert.equal((await note({}, {})).response.message, 'Custom fields not written: Rillet gave no answer.');
+});
+
+test('noteCustomFields joins several reasons with "; "', async () => {
+  const { response } = await note({ warnings: ['a is longer than 256 characters'] }, { error: { message: 'X' } });
+  assert.equal(response.message, 'Custom fields not written: a is longer than 256 characters; Rillet refused them (X).');
+});
