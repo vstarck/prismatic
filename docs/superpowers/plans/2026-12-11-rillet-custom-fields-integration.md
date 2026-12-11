@@ -65,7 +65,7 @@
 **Files:**
 - Modify: `integrations/rillet/build-yaml.mjs`
   - `C.rillet.version` 27.
-  - Config var "Invoice Custom Fields": `dataSource: { component: C.rillet, key: 'metadataMapping' }`, `dataType: 'jsonForm'`, `defaultValue: ''`, inputs (all `meta: HIDDEN`): `connection` = cv `Rillet Connection`, `rilletEntityType` `INVOICE`, `dealhubObject` `INVOICE`, `dealhubConnection` `Dealhub Billy Connection`, `keyColumn` `DealHub Custom Field`; `orgOnly: false`.
+  - Config var "Invoice Custom Fields": `dataSource: { component: C.rillet, key: 'metadataMapping' }`, `dataType: 'jsonForm'`, `defaultValue: ''`, inputs (all `meta: HIDDEN`): `connection` = cv `Rillet Connection`, `rilletEntityType` `INVOICE`, `dealhubObject` `INVOICE`, `dealhubConnection` `Dealhub Billy Connection`, `keyColumn` `DealHub Custom Field`, `savedRowsConfigVar` `Invoice Custom Fields` (component review fix, v27); `orgOnly: false`.
   - Config page "Custom Fields" after "Subsidiaries", holding that var.
   - Invoice Posted: "Map Custom Fields" right after "Get Invoice Payload"; branch "Invoice Exists" Yes-branch becomes empty (drop "Build Existing Invoice Response" and "Return Existing Invoice"), so both paths reach "Build Invoice Response"; after "Held For Approval": `ifTrue('Has Custom Fields', 'mapCustomFields.results.hasMetadata', [step(C.rillet, 'updateInvoiceMetadata', 'Update Invoice Metadata', { connection, invoiceId: ref('buildInvoiceResponse.results.response.id'), metadata: ref('mapCustomFields.results.metadata') }, IGNORE_ERRORS)], [])`, then `code('Note Custom Fields', 'note-custom-fields.cjs')`, then "Return Invoice Response" from `noteCustomFields.results.response`.
 - Create: `integrations/rillet/steps/note-custom-fields.cjs`
@@ -89,5 +89,5 @@
 - [ ] **Step 1:** Final whole-branch review (Opus); fix findings; merge `feat/rillet-custom-fields` into main locally (maintainer says when).
 - [ ] **Step 2 (approval):** back up the DEV draft (export, compare, commit), replace-import, re-export == `rillet.yml` (0 diffs), flow test URLs unchanged.
 - [ ] **Step 3 (approval):** designer: the "Custom Fields" page shows both dropdowns (screenshot); map CF1 → the metadata field created in component Task 4; designer runs 2 (re-send) and 21; record results in arc 0010 and README.
-- [ ] **Step 4 (approval):** publish v36; maintainer updates the instance; the instance's own wizard shows the DealHub dropdown (else typed fallback, noted).
+- [ ] **Step 4 (approval):** publish v36; maintainer updates the instance; the instance's own wizard shows the DealHub dropdown (else typed fallback, noted), and a saved row whose DealHub field was renamed still lets the page save (shown marked "not in DealHub now"); record in config-and-connections §4.2.
 - [ ] **Step 5:** End to end: a new DealHub invoice with CF1 (and the picklists, if mapped) filled before Post → Rillet invoice metadata shows the values; DealHub status SUCCESS. Tick arc 0010's exit criteria; log.
