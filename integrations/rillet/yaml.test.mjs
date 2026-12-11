@@ -691,5 +691,5 @@ test('no stop step in the credit memo flows has "account" in its name', () => {
 // Prismatic's export carries the designer's test configuration since 2026-12-09 (configuration.instance.version, seen in
 // rillet-export.yml); importing without it might detach the test config (maintainer: keep it).
 test('the integration keeps the designer test configuration reference from the export', () => {
-  assert.deepEqual(doc.configuration, { instance: { version: '59c2d0ac-1ce6-487d-b39a-71af3847c897' } });
+  assert.deepEqual(doc.configuration, { instance: { version: 'c54c255d-6447-49bb-b1e0-cac38bf42760' } });
 });
