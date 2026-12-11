@@ -20,7 +20,7 @@ configPages:
     userLevelConfigured: false
 configuration:
   instance:
-    version: 59c2d0ac-1ce6-487d-b39a-71af3847c897
+    version: c54c255d-6447-49bb-b1e0-cac38bf42760
 defaultInstanceProfile: Default Instance Profile
 definitionVersion: 7
 description: >-
@@ -109,6 +109,7 @@ flows:
                 return {
                   data: {
                     invoiceId: data.entityId,
+                    document: `invoice ${invoice.invoiceNumber}`,
                     idempotencyKey: `dealhub:invoice:${data.entityId}`,
                     accountId: account.id,
                     customerExternalId: data.customerExternalId || null,
@@ -237,15 +238,15 @@ flows:
           code:
             type: value
             value: >
-              // The Rillet subsidiary of the invoice's DealHub entity, from the
-              wizard's "Entity Subsidiary Mapping" (PRD Story 1: no
+              // The Rillet subsidiary of the invoice's (or credit memo's)
+              DealHub entity, from the wizard's "Entity Subsidiary Mapping"
 
-              // default; Story 8: SUBSIDIARY_NOT_MAPPED). A row names the
-              entity by its id (ENT-…) or display id (ENT-1).
+              // (PRD Story 1: no default; Story 8: SUBSIDIARY_NOT_MAPPED). A
+              row names the entity by its id (ENT-…) or display id (ENT-1).
 
               module.exports = async ({ logger, configVars }, stepResults) => {
-                const { invoice, entity } = stepResults.getInvoicePayload.results;
-                assert(entity, `MAPPING_INCOMPLETE: invoice ${invoice.invoiceNumber} has no entity.`);
+                const { entity, document } = (stepResults.getInvoicePayload ?? stepResults.getCreditMemoPayload).results;
+                assert(entity, `MAPPING_INCOMPLETE: ${document} has no entity.`);
 
                 const names = [entity.entityId, entity.displayId].filter(Boolean).map(normalize);
                 const rowsForEntity = rows(configVars["Entity Subsidiary Mapping"]).filter((row) =>
@@ -359,7 +360,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 25
+            version: 26
           key: findInvoiceByExternalReference
         description: ''
         inputs:
@@ -513,7 +514,7 @@ flows:
                             `VALIDATION_ERROR: invoice ${number} has ${skus.length} distinct SKUs; Rillet product lookups take at most ${MAX_SKUS} per invoice.`,
                           );
                         }
-                        return { data: { valid: true, skus, lines } };
+                        return { data: { valid: true, document: `invoice ${number}`, skus, lines } };
                       };
 
 
@@ -610,7 +611,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 25
+                    version: 26
                   key: findProductsByFieldValues
                 description: ''
                 inputs:
@@ -663,7 +664,7 @@ flows:
                           component:
                             isPublic: false
                             key: rillet
-                            version: 25
+                            version: 26
                           key: addFieldValues
                         description: ''
                         inputs:
@@ -717,8 +718,7 @@ flows:
 
                       module.exports = async ({ logger, configVars },
                       stepResults) => {
-                        const number = stepResults.getInvoicePayload.results.invoice.invoiceNumber;
-                        const { skus, lines } = stepResults.checkLines.results;
+                        const { document, skus, lines } = stepResults.checkLines.results; // "invoice INV-…" or "credit memo CM-…"
                         const found = stepResults.findProducts.results;
                         const adding = stepResults.addFieldValues?.results; // absent when no SKU was new
                         const fieldName = String(configVars["Rillet SKU Field"] || "").trim();
@@ -738,7 +738,7 @@ flows:
                           if (outcome.productId) productBySku.set(sku, outcome.productId);
                           else failures.push(`SKU "${sku}" on ${linesOf(lines, sku)}: ${outcome.reason}`);
                         }
-                        if (failures.length > 0) return stop(`PRODUCT_NOT_MAPPED: invoice ${number}: ${failures.join("; ")}.`);
+                        if (failures.length > 0) return stop(`PRODUCT_NOT_MAPPED: ${document}: ${failures.join("; ")}.`);
 
                         const productByLine = Object.fromEntries(lines.map((line) => [line.id, productBySku.get(line.sku)]));
                         return { data: { resolved: true, productByLine } };
@@ -1026,7 +1026,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 25
+                    version: 26
                   key: createInvoice
                 description: ''
                 inputs:
@@ -1260,7 +1260,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 25
+            version: 26
           key: findCustomerByExternalReference
         description: ''
         errorConfig:
@@ -1399,7 +1399,7 @@ flows:
                           component:
                             isPublic: false
                             key: rillet
-                            version: 25
+                            version: 26
                           key: createCustomer
                         description: ''
                         errorConfig:
@@ -1801,7 +1801,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 25
+            version: 26
           key: rilletWebhook
         description: ''
         inputs:
@@ -2046,7 +2046,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 25
+            version: 26
           key: getInvoice
         description: ''
         inputs:
@@ -2147,7 +2147,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 25
+            version: 26
           key: listInvoicePayments
         description: ''
         inputs:
@@ -2669,7 +2669,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 25
+            version: 26
           key: getCustomer
         description: ''
         inputs:
@@ -2889,6 +2889,7 @@ flows:
                     name: String(account.name || "").trim(),
                     billingContact: billingContactOf(dataPayload.billingAddress, dataPayload.billingEmail),
                     syncSourceId: data.syncSourceId || null,
+                    syncSourceDocument: data.syncSourceDocument || null, // "credit memo CM-…" from Credit Memo Sync; else an invoice
                     objectUpdatedOn: Number.isFinite(account.updatedOn) ? account.updatedOn : null,
                     calledFromInvoicePosted: data.calledFromInvoicePosted === true,
                     idempotencyKey: `dealhub:account:${accountId}`,
@@ -3025,7 +3026,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 25
+                    version: 26
                   key: getCustomer
                 description: ''
                 errorConfig:
@@ -3048,7 +3049,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 25
+                    version: 26
                   key: findCustomerByExternalReference
                 description: ''
                 errorConfig:
@@ -3193,7 +3194,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 25
+                    version: 26
                   key: createCustomer
                 description: ''
                 errorConfig:
@@ -3226,7 +3227,7 @@ flows:
                           component:
                             isPublic: false
                             key: rillet
-                            version: 25
+                            version: 26
                           key: findCustomerByExternalReference
                         description: ''
                         errorConfig:
@@ -3268,7 +3269,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 25
+                    version: 26
                   key: updateCustomerFields
                 description: ''
                 errorConfig:
@@ -3399,7 +3400,8 @@ flows:
                 const answer = { id: id || "", tranId: input.accountId, accountSynced: !error, error: error || "" };
                 answer.ignoreCallback = true;
                 if (!error) return answer;
-                const invoiceError = `CUSTOMER_NOT_FOUND_IN_ERP: invoice ${input.syncSourceId}: the account did not sync. ${error}`;
+                const document = input.syncSourceDocument || `invoice ${input.syncSourceId}`;
+                const invoiceError = `CUSTOMER_NOT_FOUND_IN_ERP: ${document}: the account did not sync. ${error}`;
                 return { ...answer, failure: { error: invoiceError } };
               }
 
@@ -3641,7 +3643,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 25
+                    version: 26
                   key: listPaymentsUpdatedSince
                 description: ''
                 inputs:
@@ -3927,7 +3929,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 25
+            version: 26
           key: getInvoice
         description: ''
         inputs:
@@ -3942,7 +3944,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 25
+            version: 26
           key: listBankAccounts
         description: ''
         inputs:
@@ -3954,7 +3956,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 25
+            version: 26
           key: listInvoicePayments
         description: ''
         inputs:
@@ -4145,7 +4147,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 25
+                    version: 26
                   key: createInvoicePayment
                 description: ''
                 inputs:
@@ -4235,6 +4237,1358 @@ flows:
             type: value
             value: '200'
         name: Return Payment Response
+  - description: >-
+      DealHub → Rillet: creates a posted DealHub credit memo in Rillet
+      (unapplied), once.
+    endpointSecurityType: customer_optional
+    isAgentFlow: false
+    isSynchronous: false
+    name: Credit Memo Sync
+    steps:
+      - action:
+          component:
+            isPublic: true
+            key: webhook-triggers
+            version: 9
+          key: webhook
+        description: ''
+        inputs:
+          body:
+            type: value
+            value: ''
+          contentType:
+            type: value
+            value: ''
+          headers:
+            type: complex
+            value: []
+          statusCode:
+            type: value
+            value: ''
+        isTrigger: true
+        name: Credit Memo Sync Trigger
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 11
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: >
+              // Credit Memo Sync (design 2026-12-09, as Campfire's): a posted,
+              standalone DealHub credit memo. Checks the memo and hands
+
+              // on what later steps read, plus Account Sync's request (Invoice
+              Posted's shape). { valid: false, response: { error } }
+
+              // feeds "Return Input Error" (the router reads `error` as
+              FAILURE).
+
+              const DAY = 86400;
+
+
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                const stop = (error) => ({ data: { valid: false, response: { error } } });
+                const data = stepResults.creditMemoSyncTrigger.results.body?.data;
+                if (!data || typeof data !== "object") return stop("MAPPING_INCOMPLETE: the credit memo event has no body.");
+
+                const dataPayload = data.dataPayload || {};
+                const creditMemo = dataPayload.creditMemo;
+                if (!creditMemo || typeof creditMemo !== "object") return stop("MAPPING_INCOMPLETE: the event has no credit memo.");
+                const number = String(creditMemo.creditMemoNumber || "").trim();
+                if (!number) return stop("MAPPING_INCOMPLETE: the credit memo has no creditMemoNumber.");
+                const document = `credit memo ${number}`;
+                if (creditMemo.status !== "POSTED") {
+                  return stop(`VALIDATION_ERROR: ${document} is ${creditMemo.status || "without a status"}, not POSTED.`);
+                }
+                const account = dataPayload.account || data.account;
+                if (!account || !account.id) return stop(`MAPPING_INCOMPLETE: ${document} has no account id.`);
+                const currency = String(creditMemo.currencyCode || "").trim().toUpperCase();
+                if (!currency) return stop(`MAPPING_INCOMPLETE: ${document} has no currency.`);
+                const lineItems = (creditMemo.lineItems || []).filter(Boolean);
+                if (lineItems.length === 0) return stop(`MAPPING_INCOMPLETE: ${document} has no lines.`);
+                const when = Number(creditMemo.creditMemoDate ?? creditMemo.postedDate);
+                if (!Number.isFinite(when)) return stop(`MAPPING_INCOMPLETE: ${document} has no date.`);
+
+                // Memo lines carry only chargeId: charge → plan → product → sku. fromEntries keeps odd keys ("__proto__") as data.
+                const plans = Object.entries(dataPayload.plans || {}).filter(([, plan]) => plan && typeof plan === "object");
+                const charges = plans.flatMap(([, plan]) => (plan.charges || []).filter((charge) => charge && charge.id));
+                const products = Object.entries(dataPayload.products || {}).filter(([, product]) => product && typeof product === "object");
+
+                return {
+                  data: {
+                    valid: true,
+                    number,
+                    document,
+                    date: notAfterToday(toDay(when)),
+                    currency,
+                    entity: dataPayload.entity ? pick(dataPayload.entity, ["entityId", "displayId", "name"]) : null,
+                    customerExternalId: data.customerExternalId || null,
+                    lineItems,
+                    charges: Object.fromEntries(charges.map((charge) => [charge.id, charge.displayName || charge.name || null])),
+                    catalog: {
+                      planOfCharge: Object.fromEntries(
+                        plans.flatMap(([planId, plan]) => (plan.charges || []).filter((c) => c && c.id).map((c) => [c.id, planId])),
+                      ),
+                      plans: Object.fromEntries(plans.map(([planId, plan]) => [planId, plan.productId ?? null])),
+                      products: Object.fromEntries(products.map(([productId, product]) => [productId, product.sku ?? null])),
+                    },
+                    idempotencyKey: `dealhub:credit-memo:${number}`,
+                    accountSyncRequest: {
+                      calledFromInvoicePosted: true,
+                      eventType: "Credit Memo Sync",
+                      entityId: account.id,
+                      customerExternalId: data.customerExternalId || null,
+                      syncSourceId: number,
+                      syncSourceDocument: document, // Account Sync's failure names the memo, not an invoice
+                      dataPayload: {
+                        account: pick(account, ["id", "name", "updatedOn"]),
+                        accountSyncData: pick(dataPayload.accountSyncData || {}, ["objectType", "erpInternalId"]),
+                        billingAddress: null,
+                        billingEmail: null,
+                      },
+                    },
+                  },
+                };
+              };
+
+
+              function pick(object, keys) {
+                return Object.fromEntries(keys.map((key) => [key, object[key] ?? null]));
+              }
+
+
+              // DealHub dates are Unix seconds. A whole hour is a local
+              midnight: the nearest UTC midnight's date, as invoice dates.
+
+              // Anything else is a timestamp (memo dates are, 2026-12-08): its
+              UTC day. Known gap: a memo made in the last hours of a
+
+              // local day west of UTC gets the next day.
+
+              function toDay(seconds) {
+                const day = seconds % 3600 === 0 ? Math.round(seconds / DAY) : Math.floor(seconds / DAY);
+                return new Date(day * DAY * 1000).toISOString().slice(0, 10);
+              }
+
+
+              function notAfterToday(date) {
+                const today = new Date().toISOString().slice(0, 10);
+                return date > today ? today : date;
+              }
+        name: Get Credit Memo Payload
+      - action:
+          component:
+            isPublic: true
+            key: branch
+            version: 7
+          key: branchOnExpression
+        branches:
+          - name: 'Yes'
+            steps: []
+          - name: Else
+            steps:
+              - action:
+                  component:
+                    isPublic: true
+                    key: stop-execution
+                    version: 5
+                  key: stopExecution
+                description: ''
+                inputs:
+                  contentType:
+                    type: value
+                    value: application/json
+                  headers:
+                    type: complex
+                    value: []
+                  jsonBody:
+                    type: reference
+                    value: getCreditMemoPayload.results.response
+                  statusCode:
+                    type: value
+                    value: '200'
+                name: Return Input Error
+        description: ''
+        inputs:
+          conditions:
+            type: complex
+            value:
+              - name: 'Yes'
+                type: complex
+                value:
+                  - and
+                  - - isTrue
+                    - name: ''
+                      type: reference
+                      value: getCreditMemoPayload.results.valid
+        name: Payload Valid
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 11
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: >
+              // Every credit memo line, before any Rillet call (an event that
+              fails here writes nothing): amount, no tax, its SKU
+
+              // (charge → plan → product `sku`) and period. Step "Check Lines",
+              in Check Lines' shape, so Get New SKUs and Resolve
+
+              // Products work unchanged. { valid: false, response: { error } }
+              feeds "Return Line Error".
+
+              const DAY = 86400;
+
+              const MAX_SKU_LENGTH = 100;
+
+              const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]/;
+
+              const MAX_SKUS = 100; // Find Products takes 1 to 100 values
+
+
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                const { document, currency, lineItems, charges, catalog } = stepResults.getCreditMemoPayload.results;
+                const stop = (error) => ({ data: { valid: false, response: { error } } });
+
+                const lines = [];
+                let total = 0;
+                for (const [index, line] of lineItems.entries()) {
+                  const lineNo = String(index + 1);
+                  const name = `${document} line ${lineNo}`;
+                  const amount = Number(line.amount);
+                  if (line.amount === null || line.amount === "" || !Number.isFinite(amount)) {
+                    return stop(`MAPPING_INCOMPLETE: ${name} has no valid amount.`);
+                  }
+                  if (amount < 0) return stop(`VALIDATION_ERROR: ${name} has a negative amount (${line.amount}).`);
+                  if (Number(line.taxAmount || 0) !== 0) {
+                    return stop(`TAX_NOT_SUPPORTED: ${name} has tax (${line.taxAmount}); Rillet credit memos need a tax rate DealHub doesn't send.`);
+                  }
+                  // Own keys only: a chargeId such as "__proto__" must not reach an object's built-ins.
+                  if (typeof line.chargeId !== "string" || !Object.hasOwn(catalog.planOfCharge, line.chargeId)) {
+                    return stop(`MAPPING_INCOMPLETE: ${name} has no plan for its charge.`);
+                  }
+                  const charge = Object.hasOwn(charges, line.chargeId) ? charges[line.chargeId] : null;
+                  const sku = skuOf(catalog, catalog.planOfCharge[line.chargeId]);
+                  if (!sku) return stop(`MAPPING_INCOMPLETE: ${name}${charge ? ` (${charge})` : ""} has no product SKU.`);
+
+                  const decimals = currencyDecimals(currency);
+                  total += toMinor(amount, decimals);
+                  lines.push({ id: lineNo, lineNo, charge, sku, amount: (toMinor(amount, decimals) / 10 ** decimals).toFixed(decimals), ...period(line) });
+                }
+                if (total === 0) return stop(`VALIDATION_ERROR: ${document} has a zero total.`);
+                const skus = [...new Set(lines.map((line) => line.sku))];
+                if (skus.length > MAX_SKUS) {
+                  return stop(
+                    `VALIDATION_ERROR: ${document} has ${skus.length} distinct SKUs; Rillet product lookups take at most ${MAX_SKUS} per credit memo.`,
+                  );
+                }
+                return { data: { valid: true, document, skus, lines } };
+              };
+
+
+              // The plan's product's SKU, trimmed, or null when any link is
+              missing or the SKU is unusable (as Check Lines).
+
+              function skuOf(catalog, planId) {
+                const productId = Object.hasOwn(catalog.plans, planId) ? catalog.plans[planId] : null;
+                if (typeof productId !== "string" || !Object.hasOwn(catalog.products, productId)) return null;
+                const sku = catalog.products[productId];
+                const trimmed = typeof sku === "string" ? sku.trim() : "";
+                return trimmed.length > 0 && trimmed.length <= MAX_SKU_LENGTH && !CONTROL_CHARACTERS.test(trimmed) ? trimmed : null;
+              }
+
+
+              // Period ends are exclusive in Subskribe and inclusive in Rillet,
+              so one day is taken off; never before the start.
+
+              function period(line) {
+                const start = Number(line.startDate);
+                const end = Number(line.endDate);
+                if (!line.startDate || !line.endDate || !Number.isFinite(start) || !Number.isFinite(end)) return { start: null, end: null };
+                const first = toDay(start);
+                const last = toDay(end - DAY);
+                return { start: first, end: last < first ? first : last };
+              }
+
+
+              // As credit-memo-payload.cjs: a whole hour is a local midnight
+              (nearest UTC midnight), anything else its UTC day.
+
+              function toDay(seconds) {
+                const day = seconds % 3600 === 0 ? Math.round(seconds / DAY) : Math.floor(seconds / DAY);
+                return new Date(day * DAY * 1000).toISOString().slice(0, 10);
+              }
+
+
+              // Amount in minor units (cents) as an integer, so float noise
+              (0.1 + 0.2) rounds away.
+
+              function toMinor(value, decimals) {
+                return Math.round(Number(value) * 10 ** decimals);
+              }
+
+
+              function currencyDecimals(currency) {
+                return new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits;
+              }
+        name: Check Lines
+      - action:
+          component:
+            isPublic: true
+            key: branch
+            version: 7
+          key: branchOnExpression
+        branches:
+          - name: 'Yes'
+            steps: []
+          - name: Else
+            steps:
+              - action:
+                  component:
+                    isPublic: true
+                    key: stop-execution
+                    version: 5
+                  key: stopExecution
+                description: ''
+                inputs:
+                  contentType:
+                    type: value
+                    value: application/json
+                  headers:
+                    type: complex
+                    value: []
+                  jsonBody:
+                    type: reference
+                    value: checkLines.results.response
+                  statusCode:
+                    type: value
+                    value: '200'
+                name: Return Line Error
+        description: ''
+        inputs:
+          conditions:
+            type: complex
+            value:
+              - name: 'Yes'
+                type: complex
+                value:
+                  - and
+                  - - isTrue
+                    - name: ''
+                      type: reference
+                      value: checkLines.results.valid
+        name: Lines Valid
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 11
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: >
+              // The Rillet subsidiary of the invoice's (or credit memo's)
+              DealHub entity, from the wizard's "Entity Subsidiary Mapping"
+
+              // (PRD Story 1: no default; Story 8: SUBSIDIARY_NOT_MAPPED). A
+              row names the entity by its id (ENT-…) or display id (ENT-1).
+
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                const { entity, document } = (stepResults.getInvoicePayload ?? stepResults.getCreditMemoPayload).results;
+                assert(entity, `MAPPING_INCOMPLETE: ${document} has no entity.`);
+
+                const names = [entity.entityId, entity.displayId].filter(Boolean).map(normalize);
+                const rowsForEntity = rows(configVars["Entity Subsidiary Mapping"]).filter((row) =>
+                  names.includes(normalize(row["DealHub Entity"])),
+                );
+                const subsidiaryIds = rowsForEntity.map((row) => String(row["Rillet Subsidiary"] ?? "").trim()).filter(Boolean);
+                const subsidiaries = [...new Set(subsidiaryIds)];
+
+                const label = entity.name || entity.displayId || entity.entityId;
+                assert(
+                  subsidiaries.length > 0,
+                  `SUBSIDIARY_NOT_MAPPED: Entity ${label} has no Rillet subsidiary. Map it in the Prismatic wizard, then resync.`,
+                );
+                assert(
+                  subsidiaries.length === 1,
+                  `MAPPING_INCOMPLETE: entity ${label} is mapped to ${subsidiaries.length} Rillet subsidiaries in the wizard.`,
+                );
+                return { data: { subsidiaryId: subsidiaries[0] } };
+              };
+
+
+              function normalize(value) {
+                return String(value ?? "").trim().toLowerCase();
+              }
+
+
+              // The saved table. Prismatic's API stores it as JSON text;
+              DealHub's other integrations read it as an array: both work.
+
+              function rows(mapping) {
+                if (Array.isArray(mapping)) return mapping;
+                if (typeof mapping !== "string" || !mapping.trim()) return [];
+                try {
+                  const value = JSON.parse(mapping);
+                  return Array.isArray(value) ? value : [];
+                } catch {
+                  throw new Error('MAPPING_INCOMPLETE: config var "Entity Subsidiary Mapping" is not a valid table.');
+                }
+              }
+
+
+              // Throws with `message` when `condition` is falsy. The message
+              becomes the HTTP 400 body of a synchronous flow.
+
+              function assert(condition, message) {
+                if (!condition) throw new Error(message);
+              }
+        name: Get Subsidiary
+      - action:
+          component:
+            isPublic: true
+            key: cross-flow
+            version: 4
+          key: invokeFlow
+        description: ''
+        inputs:
+          data:
+            type: reference
+            value: getCreditMemoPayload.results.accountSyncRequest
+          flowName:
+            type: value
+            value: Account Sync
+        name: Sync Account
+      - action:
+          component:
+            isPublic: true
+            key: branch
+            version: 7
+          key: branchOnExpression
+        branches:
+          - name: 'Yes'
+            steps: []
+          - name: Else
+            steps:
+              - action:
+                  component:
+                    isPublic: true
+                    key: stop-execution
+                    version: 5
+                  key: stopExecution
+                description: ''
+                inputs:
+                  contentType:
+                    type: value
+                    value: application/json
+                  headers:
+                    type: complex
+                    value: []
+                  jsonBody:
+                    type: reference
+                    value: syncAccount.results.failure
+                  statusCode:
+                    type: value
+                    value: '200'
+                name: Return Customer Error
+        description: ''
+        inputs:
+          conditions:
+            type: complex
+            value:
+              - name: 'Yes'
+                type: complex
+                value:
+                  - and
+                  - - isTrue
+                    - name: ''
+                      type: reference
+                      value: syncAccount.results.accountSynced
+        name: Account Synced
+      - action:
+          component:
+            isPublic: false
+            key: rillet
+            version: 26
+          key: findCreditMemoByExternalReference
+        description: ''
+        inputs:
+          connection:
+            type: configVar
+            value: Rillet Connection
+          customerId:
+            type: reference
+            value: syncAccount.results.id
+          externalReferenceId:
+            type: reference
+            value: getCreditMemoPayload.results.number
+          externalReferenceType:
+            type: configVar
+            value: External Reference Type
+        name: Find Credit Memo
+      - action:
+          component:
+            isPublic: true
+            key: branch
+            version: 7
+          key: branchOnExpression
+        branches:
+          - name: 'Yes'
+            steps: []
+          - name: Else
+            steps:
+              - action:
+                  component:
+                    isPublic: false
+                    key: rillet
+                    version: 26
+                  key: findProductsByFieldValues
+                description: ''
+                inputs:
+                  connection:
+                    type: configVar
+                    value: Rillet Connection
+                  fieldName:
+                    type: configVar
+                    value: Rillet SKU Field
+                  values:
+                    type: reference
+                    value: checkLines.results.skus
+                name: Find Products
+              - action:
+                  component:
+                    isPublic: true
+                    key: code
+                    version: 11
+                  key: runCode
+                description: ''
+                inputs:
+                  code:
+                    type: value
+                    value: >
+                      // The invoice's SKUs that Rillet's SKU field lacks (Find
+                      Products found no value for them): "Add Field Values" adds
+
+                      // them, so an admin can pick them on a Rillet product.
+                      None when the field itself is missing (Resolve Products
+                      says so).
+
+                      module.exports = async ({ logger, configVars },
+                      stepResults) => {
+                        const { fieldFound, results } = stepResults.findProducts.results;
+                        const newSkus = fieldFound ? results.filter((result) => result.valueId === null).map((result) => result.value) : [];
+                        if (newSkus.length > 0) logger.info(`Rillet SKU field lacks ${newSkus.length} SKU(s) of this invoice: adding them.`);
+                        return { data: { hasNewSkus: newSkus.length > 0, newSkus } };
+                      };
+                name: Get New SKUs
+              - action:
+                  component:
+                    isPublic: true
+                    key: branch
+                    version: 7
+                  key: branchOnExpression
+                branches:
+                  - name: 'Yes'
+                    steps:
+                      - action:
+                          component:
+                            isPublic: false
+                            key: rillet
+                            version: 26
+                          key: addFieldValues
+                        description: ''
+                        inputs:
+                          connection:
+                            type: configVar
+                            value: Rillet Connection
+                          fieldName:
+                            type: configVar
+                            value: Rillet SKU Field
+                          values:
+                            type: reference
+                            value: getNewSkus.results.newSkus
+                        name: Add Field Values
+                  - name: Else
+                    steps: []
+                description: ''
+                inputs:
+                  conditions:
+                    type: complex
+                    value:
+                      - name: 'Yes'
+                        type: complex
+                        value:
+                          - and
+                          - - isTrue
+                            - name: ''
+                              type: reference
+                              value: getNewSkus.results.hasNewSkus
+                name: Has New SKUs
+              - action:
+                  component:
+                    isPublic: true
+                    key: code
+                    version: 11
+                  key: runCode
+                description: ''
+                inputs:
+                  code:
+                    type: value
+                    value: >
+                      // Each line's Rillet product: the one ACTIVE product
+                      carrying its SKU in the SKU field. Never guesses: every
+                      SKU that
+
+                      // fails is listed, with its lines and why, in one
+                      PRODUCT_NOT_MAPPED, so the admin maps them all before one
+                      resync.
+
+                      // { resolved: false, response: { error } } feeds "Return
+                      Product Error".
+
+                      module.exports = async ({ logger, configVars },
+                      stepResults) => {
+                        const { document, skus, lines } = stepResults.checkLines.results; // "invoice INV-…" or "credit memo CM-…"
+                        const found = stepResults.findProducts.results;
+                        const adding = stepResults.addFieldValues?.results; // absent when no SKU was new
+                        const fieldName = String(configVars["Rillet SKU Field"] || "").trim();
+
+                        const stop = (error) => ({ data: { resolved: false, response: { error } } });
+                        if (!found.fieldFound) {
+                          return stop(
+                            `MAPPING_INCOMPLETE: Rillet has no field named "${fieldName}" (config var "Rillet SKU Field"): create it in Rillet, visible on Product.`,
+                          );
+                        }
+
+                        const productBySku = new Map();
+                        const failures = [];
+                        for (const sku of skus) {
+                          const result = found.results.find((candidate) => candidate.value === sku);
+                          const outcome = resolveSku(sku, result, adding, fieldName);
+                          if (outcome.productId) productBySku.set(sku, outcome.productId);
+                          else failures.push(`SKU "${sku}" on ${linesOf(lines, sku)}: ${outcome.reason}`);
+                        }
+                        if (failures.length > 0) return stop(`PRODUCT_NOT_MAPPED: ${document}: ${failures.join("; ")}.`);
+
+                        const productByLine = Object.fromEntries(lines.map((line) => [line.id, productBySku.get(line.sku)]));
+                        return { data: { resolved: true, productByLine } };
+                      };
+
+
+                      function resolveSku(sku, result, adding, fieldName) {
+                        const clash = adding?.clashes.find((candidate) => candidate.value === sku);
+                        if (clash) {
+                          return {
+                            reason: `Rillet refused it as a duplicate of an existing value (${clash.detail}): change the SKU in DealHub or rename the Rillet value`,
+                          };
+                        }
+                        if (adding?.added.some((candidate) => candidate.value === sku)) {
+                          return { reason: `added to Rillet's "${fieldName}" field: choose it on a Rillet product, then resync` };
+                        }
+                        if (result?.deactivated) return { reason: `deactivated in Rillet's "${fieldName}" field` };
+
+                        const products = result?.products || [];
+                        const active = products.filter((product) => product.status === "ACTIVE");
+                        if (active.length === 1) return { productId: active[0].id };
+                        if (active.length > 1) {
+                          const names = active.map((product) => product.name).join(", ");
+                          return { reason: `${active.length} active Rillet products carry it (${names})` };
+                        }
+                        if (products.length > 0) return { reason: `its Rillet product ${products[0].name} is inactive` };
+                        return { reason: `no Rillet product carries it in "${fieldName}": choose it on a product, then resync` };
+                      }
+
+
+                      function linesOf(lines, sku) {
+                        return lines
+                          .filter((line) => line.sku === sku)
+                          .map((line) => (line.charge ? `line ${line.lineNo} (${line.charge})` : `line ${line.lineNo}`))
+                          .join(", ");
+                      }
+                name: Resolve Products
+              - action:
+                  component:
+                    isPublic: true
+                    key: branch
+                    version: 7
+                  key: branchOnExpression
+                branches:
+                  - name: 'Yes'
+                    steps: []
+                  - name: Else
+                    steps:
+                      - action:
+                          component:
+                            isPublic: true
+                            key: stop-execution
+                            version: 5
+                          key: stopExecution
+                        description: ''
+                        inputs:
+                          contentType:
+                            type: value
+                            value: application/json
+                          headers:
+                            type: complex
+                            value: []
+                          jsonBody:
+                            type: reference
+                            value: resolveProducts.results.response
+                          statusCode:
+                            type: value
+                            value: '200'
+                        name: Return Product Error
+                description: ''
+                inputs:
+                  conditions:
+                    type: complex
+                    value:
+                      - name: 'Yes'
+                        type: complex
+                        value:
+                          - and
+                          - - isTrue
+                            - name: ''
+                              type: reference
+                              value: resolveProducts.results.resolved
+                name: Products Resolved
+              - action:
+                  component:
+                    isPublic: true
+                    key: code
+                    version: 11
+                  key: runCode
+                description: ''
+                inputs:
+                  code:
+                    type: value
+                    value: >
+                      // Rillet's credit memo body (POST /credit-memos):
+                      DealHub's number, the customer Account Sync returned, the
+                      mapped
+
+                      // subsidiary, one item per line (quantity 1, the line
+                      amount) with its resolved product. Memos carry the org
+                      reference
+
+                      // type (config var "External Reference Type"): Rillet
+                      refuses CUSTOMER_CUSTOM on credit memos (probe,
+                      2026-12-09).
+
+                      module.exports = async ({ logger, configVars },
+                      stepResults) => {
+                        const { number, date, currency } = stepResults.getCreditMemoPayload.results;
+                        const { lines } = stepResults.checkLines.results;
+                        const { productByLine } = stepResults.resolveProducts.results;
+                        const customerId = String(stepResults.syncAccount.results.id || "");
+                        const type = String(configVars["External Reference Type"] || "").trim();
+                        assert(customerId, `CUSTOMER_NOT_FOUND_IN_ERP: no Rillet customer came back for credit memo ${number}.`);
+                        assert(type, 'MAPPING_INCOMPLETE: config var "External Reference Type" is empty.');
+
+                        const items = lines.map((line) => {
+                          assert(
+                            Object.hasOwn(productByLine, line.id),
+                            `MAPPING_INCOMPLETE: line ${line.lineNo} of credit memo ${number} has no resolved product.`,
+                          );
+                          const item = {
+                            description: line.charge || `Line ${line.lineNo}`,
+                            price: { product_id: productByLine[line.id], quantity: 1, amount_per_unit: { amount: line.amount, currency } },
+                          };
+                          if (line.start && line.end) item.revenue = { period: { start: line.start, end: line.end } };
+                          return item;
+                        });
+
+                        return {
+                          data: {
+                            credit_memo_number: number,
+                            customer_id: customerId,
+                            subsidiary_id: stepResults.getSubsidiary.results.subsidiaryId,
+                            credit_memo_date: date,
+                            external_references: [{ type, id: number }],
+                            items,
+                          },
+                        };
+                      };
+
+
+                      // Throws with `message` when `condition` is falsy.
+
+                      function assert(condition, message) {
+                        if (!condition) throw new Error(message);
+                      }
+                name: Build Credit Memo
+              - action:
+                  component:
+                    isPublic: false
+                    key: rillet
+                    version: 26
+                  key: createCreditMemo
+                description: ''
+                inputs:
+                  connection:
+                    type: configVar
+                    value: Rillet Connection
+                  creditMemo:
+                    type: reference
+                    value: buildCreditMemo.results
+                  idempotencyKey:
+                    type: reference
+                    value: getCreditMemoPayload.results.idempotencyKey
+                name: Create Credit Memo
+        description: ''
+        inputs:
+          conditions:
+            type: complex
+            value:
+              - name: 'Yes'
+                type: complex
+                value:
+                  - and
+                  - - isTrue
+                    - name: ''
+                      type: reference
+                      value: findCreditMemo.results.found
+        name: Credit Memo Exists
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 11
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: >
+              // The router's answer for Credit Memo Sync: { id, tranId } = the
+              Rillet memo id and the DealHub number (Campfire's
+
+              // shape), whether this run created the memo or found it (a
+              re-sent event).
+
+              module.exports = async ({ logger }, stepResults) => {
+                const { number } = stepResults.getCreditMemoPayload.results;
+                const found = stepResults.findCreditMemo.results;
+                if (found.found) {
+                  logger.info(`Credit memo ${number}: already in Rillet (${found.creditMemo.id}): not created again`);
+                  return { data: { response: { id: found.creditMemo.id, tranId: number, message: `Success. Rillet already had credit memo ${number}.` } } };
+                }
+                const created = stepResults.createCreditMemo?.results?.creditMemo;
+                if (!created?.id) throw new Error(`CREDIT_MEMO_CREATE_FAILED: Rillet returned no credit memo for ${number}.`);
+                logger.info(`Credit memo ${number}: created in Rillet (${created.id})`);
+                return { data: { response: { id: created.id, tranId: number, message: `Success. Rillet created credit memo ${number}.` } } };
+              };
+        name: Build Credit Memo Response
+      - action:
+          component:
+            isPublic: true
+            key: stop-execution
+            version: 5
+          key: stopExecution
+        description: ''
+        inputs:
+          contentType:
+            type: value
+            value: application/json
+          headers:
+            type: complex
+            value: []
+          jsonBody:
+            type: reference
+            value: buildCreditMemoResponse.results.response
+          statusCode:
+            type: value
+            value: '200'
+        name: Return Credit Memo Response
+  - description: >-
+      DealHub → Rillet: applies a synced credit memo to a synced invoice, once
+      (one run at a time).
+    endpointSecurityType: customer_optional
+    isAgentFlow: false
+    isSynchronous: false
+    name: Credit Memo Application Sync
+    queueConfig:
+      singletonExecutions: false
+      usesFifoQueue: true
+    steps:
+      - action:
+          component:
+            isPublic: true
+            key: webhook-triggers
+            version: 9
+          key: webhook
+        description: ''
+        inputs:
+          body:
+            type: value
+            value: ''
+          contentType:
+            type: value
+            value: ''
+          headers:
+            type: complex
+            value: []
+          statusCode:
+            type: value
+            value: ''
+        isTrigger: true
+        name: Credit Memo Application Sync Trigger
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 11
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: >
+              // Credit Memo Application Sync (design 2026-12-09, as
+              Campfire's): one DealHub settlement applies part or all of a
+
+              // synced credit memo to a synced invoice. Only CREDIT is applied
+              (Campfire applies an unapply as a credit; we refuse it).
+
+              // { valid: false, response: { error } } feeds "Return Input
+              Error" (the router reads `error` as FAILURE).
+
+              const DAY = 86400;
+
+
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                const stop = (error) => ({ data: { valid: false, response: { error } } });
+                const data = stepResults.creditMemoApplicationSyncTrigger.results.body?.data;
+                if (!data || typeof data !== "object") return stop("MAPPING_INCOMPLETE: the credit memo application event has no body.");
+
+                const p = data.dataPayload || {};
+                const settlement = p.settlementApplication || {};
+                const settlementId = String(settlement.id || data.entityId || "").trim();
+                if (!settlementId) return stop("MAPPING_INCOMPLETE: the credit memo application has no id.");
+                const name = `credit memo application ${settlementId}`;
+                if (settlement.applicationType !== "CREDIT") {
+                  return stop(`VALIDATION_ERROR: ${name}: application type ${settlement.applicationType || "(none)"} is not supported.`);
+                }
+                const amount = Number(settlement.amount);
+                if (settlement.amount === null || settlement.amount === "" || !Number.isFinite(amount) || amount <= 0) {
+                  return stop(`VALIDATION_ERROR: ${name} has no positive amount (${settlement.amount}).`);
+                }
+                const creditMemoNumber = String(settlement.creditMemoNumber || "").trim();
+                const invoiceNumber = String(settlement.invoiceNumber || "").trim();
+                if (!creditMemoNumber || !invoiceNumber) return stop(`MAPPING_INCOMPLETE: ${name} has no credit memo or invoice number.`);
+                const creditMemoId = String(p.creditMemoSyncData?.erpInternalId || "").trim();
+                if (!creditMemoId) {
+                  return stop(`CREDIT_MEMO_NOT_FOUND_IN_ERP: credit memo ${creditMemoNumber} is not in Rillet yet: sync it, then resync the application.`);
+                }
+                const invoiceId = String(p.invoiceSyncData?.erpInternalId || "").trim();
+                if (!invoiceId) {
+                  return stop(`INVOICE_NOT_FOUND_IN_ERP: invoice ${invoiceNumber} is not in Rillet yet: sync it, then resync the application.`);
+                }
+                const when = Number(settlement.appliedOn ?? settlement.createdOn);
+                if (!Number.isFinite(when)) return stop(`MAPPING_INCOMPLETE: ${name} has no date.`);
+
+                return {
+                  data: {
+                    valid: true,
+                    settlementId,
+                    creditMemoId,
+                    invoiceId,
+                    creditMemoNumber,
+                    invoiceNumber,
+                    amount: cents(amount),
+                    date: notAfterToday(toDay(when)),
+                    expectedInvoiceBalance: balance(p.expectedInvoiceBalance),
+                    expectedCreditMemoBalance: balance(p.expectedCreditMemoBalance),
+                  },
+                };
+              };
+
+
+              // Expected balances (before this application), when DealHub sends
+              them (Campfire reads them; not seen yet).
+
+              function balance(value) {
+                if (value === undefined || value === null || value === "") return null;
+                const n = Number(value);
+                return Number.isFinite(n) ? cents(Math.abs(n)) : null;
+              }
+
+
+              // "50.00": rounded to cents through an integer, so float noise
+              (0.1 + 0.2) rounds away.
+
+              function cents(value) {
+                return (Math.round(Number(value) * 100) / 100).toFixed(2);
+              }
+
+
+              // As credit-memo-payload.cjs: a whole hour is a local midnight
+              (nearest UTC midnight), anything else its UTC day.
+
+              function toDay(seconds) {
+                const day = seconds % 3600 === 0 ? Math.round(seconds / DAY) : Math.floor(seconds / DAY);
+                return new Date(day * DAY * 1000).toISOString().slice(0, 10);
+              }
+
+
+              function notAfterToday(date) {
+                const today = new Date().toISOString().slice(0, 10);
+                return date > today ? today : date;
+              }
+        name: Get Application Input
+      - action:
+          component:
+            isPublic: true
+            key: branch
+            version: 7
+          key: branchOnExpression
+        branches:
+          - name: 'Yes'
+            steps: []
+          - name: Else
+            steps:
+              - action:
+                  component:
+                    isPublic: true
+                    key: stop-execution
+                    version: 5
+                  key: stopExecution
+                description: ''
+                inputs:
+                  contentType:
+                    type: value
+                    value: application/json
+                  headers:
+                    type: complex
+                    value: []
+                  jsonBody:
+                    type: reference
+                    value: getApplicationInput.results.response
+                  statusCode:
+                    type: value
+                    value: '200'
+                name: Return Input Error
+        description: ''
+        inputs:
+          conditions:
+            type: complex
+            value:
+              - name: 'Yes'
+                type: complex
+                value:
+                  - and
+                  - - isTrue
+                    - name: ''
+                      type: reference
+                      value: getApplicationInput.results.valid
+        name: Input Valid
+      - action:
+          component:
+            isPublic: false
+            key: rillet
+            version: 26
+          key: getCreditMemo
+        description: ''
+        inputs:
+          connection:
+            type: configVar
+            value: Rillet Connection
+          creditMemoId:
+            type: reference
+            value: getApplicationInput.results.creditMemoId
+        name: Get Credit Memo
+      - action:
+          component:
+            isPublic: false
+            key: rillet
+            version: 26
+          key: getInvoice
+        description: ''
+        inputs:
+          connection:
+            type: configVar
+            value: Rillet Connection
+          invoiceId:
+            type: reference
+            value: getApplicationInput.results.invoiceId
+        name: Get Invoice
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 11
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: >
+              // Campfire's checks on Rillet's full-set endpoint, before any
+              write: the memo and invoice are ours, same customer and
+
+              // currency; a re-send (same amount already on the invoice, or
+              balances already moved) is "already applied"; otherwise the
+
+              // amount must fit both. The output set keeps the memo's other
+              applications: Rillet removes any left out.
+
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                const input = stepResults.getApplicationInput.results;
+                const { creditMemo } = stepResults.getCreditMemo.results;
+                const { invoice } = stepResults.getInvoice.results;
+                const memoType = String(configVars["External Reference Type"] || "").trim().toLowerCase();
+                const fail = (error) => ({ data: { ok: false, response: { error } } });
+
+                if (!creditMemo || !holds(creditMemo, memoType, input.creditMemoNumber)) {
+                  return fail(`CREDIT_MEMO_NOT_FOUND_IN_ERP: Rillet credit memo ${input.creditMemoId} is not credit memo ${input.creditMemoNumber} of this integration.`);
+                }
+                if (!invoice || !holds(invoice, "customer_custom", input.invoiceNumber)) {
+                  return fail(`INVOICE_NOT_FOUND_IN_ERP: Rillet invoice ${input.invoiceId} is not invoice ${input.invoiceNumber} of this integration.`);
+                }
+                if (creditMemo.customer_id !== invoice.customer_id) {
+                  return fail(`VALIDATION_ERROR: credit memo ${input.creditMemoNumber} and invoice ${input.invoiceNumber} belong to different Rillet customers.`);
+                }
+                const currency = invoice.amount_due?.currency;
+                const memoCurrency = creditMemo.remaining_amount?.currency ?? creditMemo.total?.currency;
+                if (memoCurrency !== currency) {
+                  return fail(`CURRENCY_MISMATCH: credit memo ${input.creditMemoNumber} is in ${memoCurrency}, Rillet invoice ${input.invoiceNumber} in ${currency}.`);
+                }
+
+                const decimals = currencyDecimals(currency);
+                const minor = (value) => Math.round(Number(value) * 10 ** decimals);
+                const show = (units) => `${(units / 10 ** decimals).toFixed(decimals)} ${currency}`;
+                const amount = minor(input.amount);
+                const due = minor(invoice.amount_due.amount);
+                const left = minor(creditMemo.remaining_amount?.amount ?? 0);
+                const applications = creditMemo.applications || [];
+                const ours = applications.find((application) => application.invoice_id === input.invoiceId);
+                const label = {
+                  creditMemoNumber: input.creditMemoNumber,
+                  invoiceNumber: input.invoiceNumber,
+                  settlementId: input.settlementId,
+                  amount: (amount / 10 ** decimals).toFixed(decimals),
+                  currency,
+                  dueAfter: ((due - amount) / 10 ** decimals).toFixed(decimals),
+                };
+                const already = () => {
+                  logger.info(`Credit memo application ${input.settlementId}: already in Rillet: not applied again`);
+                  return { data: { ok: true, alreadyApplied: true, applicationId: ours?.id ?? null, label } };
+                };
+
+                if (input.expectedInvoiceBalance !== null && input.expectedCreditMemoBalance !== null) {
+                  const expectedDue = minor(input.expectedInvoiceBalance);
+                  const expectedLeft = minor(input.expectedCreditMemoBalance);
+                  if (due === expectedDue - amount && left === expectedLeft - amount) return already();
+                  if (due !== expectedDue || left !== expectedLeft) {
+                    return fail(
+                      `BALANCE_MISMATCH: DealHub expected invoice ${input.invoiceNumber} at ${show(expectedDue)} and credit memo ` +
+                        `${input.creditMemoNumber} at ${show(expectedLeft)}; Rillet has ${show(due)} and ${show(left)}.`,
+                    );
+                  }
+                } else if (ours && minor(ours.amount?.amount) === amount) {
+                  return already();
+                }
+                if (amount > left) {
+                  return fail(`BALANCE_MISMATCH: credit memo ${input.creditMemoNumber} has ${show(left)} left; the application is ${show(amount)}.`);
+                }
+                if (amount > due) {
+                  return fail(`BALANCE_MISMATCH: invoice ${input.invoiceNumber} has ${show(due)} due; the application is ${show(amount)}.`);
+                }
+
+                // Rillet keeps one application per memo and invoice: ours grows by this amount (its date kept), or is added.
+                const set = applications.map((application) =>
+                  application === ours
+                    ? setOf(application, { amount: { amount: ((minor(ours.amount.amount) + amount) / 10 ** decimals).toFixed(decimals), currency } })
+                    : setOf(application),
+                );
+                if (!ours) set.push({ invoice_id: input.invoiceId, amount: { amount: label.amount, currency }, application_date: input.date });
+                return { data: { ok: true, alreadyApplied: false, creditMemoId: input.creditMemoId, applications: set, label } };
+              };
+
+
+              // An application as Rillet takes it back (the read model has more
+              fields).
+
+              function setOf(application, change = {}) {
+                const { invoice_id, amount, application_date } = application;
+                return { invoice_id, amount, application_date, ...change };
+              }
+
+
+              // Whether a Rillet object holds our reference: type in any case
+              (Rillet stores CUSTOMER_CUSTOM as Customer_Custom), id exactly.
+
+              function holds(object, type, id) {
+                return (object.external_references || []).some(
+                  (reference) => String(reference.type ?? "").toLowerCase() === type && reference.id === id,
+                );
+              }
+
+
+              function currencyDecimals(currency) {
+                return new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits;
+              }
+        name: Check Application
+      - action:
+          component:
+            isPublic: true
+            key: branch
+            version: 7
+          key: branchOnExpression
+        branches:
+          - name: 'Yes'
+            steps: []
+          - name: Else
+            steps:
+              - action:
+                  component:
+                    isPublic: true
+                    key: stop-execution
+                    version: 5
+                  key: stopExecution
+                description: ''
+                inputs:
+                  contentType:
+                    type: value
+                    value: application/json
+                  headers:
+                    type: complex
+                    value: []
+                  jsonBody:
+                    type: reference
+                    value: checkApplication.results.response
+                  statusCode:
+                    type: value
+                    value: '200'
+                name: Return Application Error
+        description: ''
+        inputs:
+          conditions:
+            type: complex
+            value:
+              - name: 'Yes'
+                type: complex
+                value:
+                  - and
+                  - - isTrue
+                    - name: ''
+                      type: reference
+                      value: checkApplication.results.ok
+        name: Application OK
+      - action:
+          component:
+            isPublic: true
+            key: branch
+            version: 7
+          key: branchOnExpression
+        branches:
+          - name: 'Yes'
+            steps: []
+          - name: Else
+            steps:
+              - action:
+                  component:
+                    isPublic: false
+                    key: rillet
+                    version: 26
+                  key: reconcileCreditMemoApplications
+                description: ''
+                inputs:
+                  applications:
+                    type: reference
+                    value: checkApplication.results.applications
+                  connection:
+                    type: configVar
+                    value: Rillet Connection
+                  creditMemoId:
+                    type: reference
+                    value: checkApplication.results.creditMemoId
+                name: Apply Credit Memo
+        description: ''
+        inputs:
+          conditions:
+            type: complex
+            value:
+              - name: 'Yes'
+                type: complex
+                value:
+                  - and
+                  - - isTrue
+                    - name: ''
+                      type: reference
+                      value: checkApplication.results.alreadyApplied
+        name: Already Applied
+      - action:
+          component:
+            isPublic: true
+            key: code
+            version: 11
+          key: runCode
+        description: ''
+        inputs:
+          code:
+            type: value
+            value: >
+              // The router's answer for Credit Memo Application Sync: { id,
+              tranId } = the Rillet application id and the DealHub
+
+              // settlement id (Campfire's shape). After the write, the memo
+              must hold an application on our invoice.
+
+              module.exports = async ({ logger }, stepResults) => {
+                const { invoiceId } = stepResults.getApplicationInput.results;
+                const { alreadyApplied, applicationId, label } = stepResults.checkApplication.results;
+                const { creditMemoNumber: memo, invoiceNumber: invoice, settlementId, amount, currency, dueAfter } = label;
+                if (alreadyApplied) {
+                  return { data: { response: { id: applicationId, tranId: settlementId, message: `Success. Rillet already had this application of ${memo} on ${invoice}.` } } };
+                }
+                const applications = stepResults.applyCreditMemo?.results?.creditMemo?.applications || [];
+                const ours = applications.find((application) => application.invoice_id === invoiceId);
+                if (!ours?.id) throw new Error(`CREDIT_MEMO_APPLY_FAILED: Rillet kept no application of ${memo} on ${invoice}.`);
+                logger.info(`Credit memo ${memo}: ${amount} ${currency} applied to ${invoice} (${ours.id})`);
+                return {
+                  data: {
+                    response: {
+                      id: ours.id,
+                      tranId: settlementId,
+                      message: `Success. Rillet applied ${memo} to ${invoice} (${amount} ${currency}). Amount due now ${dueAfter} ${currency}.`,
+                    },
+                  },
+                };
+              };
+        name: Build Application Response
+      - action:
+          component:
+            isPublic: true
+            key: stop-execution
+            version: 5
+          key: stopExecution
+        description: ''
+        inputs:
+          contentType:
+            type: value
+            value: application/json
+          headers:
+            type: complex
+            value: []
+          jsonBody:
+            type: reference
+            value: buildApplicationResponse.results.response
+          statusCode:
+            type: value
+            value: '200'
+        name: Return Application Response
 labels:
   - revhub
 name: Rillet
@@ -4243,7 +5597,7 @@ requiredConfigVars:
       component:
         isPublic: false
         key: rillet
-        version: 25
+        version: 26
       key: rilletApiKey
     dataType: connection
     inputs:
@@ -4315,7 +5669,7 @@ requiredConfigVars:
       component:
         isPublic: false
         key: rillet
-        version: 25
+        version: 26
       key: subsidiaryMapping
     dataType: jsonForm
     defaultValue: ''
