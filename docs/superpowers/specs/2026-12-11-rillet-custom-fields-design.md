@@ -1,6 +1,6 @@
 # Rillet: DealHub invoice custom fields → Rillet invoice metadata — design
 
-Date: 2026-12-11 · Arc 0010 · Status: draft
+Date: 2026-12-11 · Arc 0010 · Status: for approval
 
 ## Why
 
@@ -53,6 +53,11 @@ DealHub custom field, the ERP field picked from a dropdown, an empty ERP side me
   `PATCH /invoices/{id}/metadata` `{ metadata: { <key>: <text> } }`: partial, atomic (one bad key fails all, 400), TEXT
   ≤ 256 chars, no line breaks; 202 when held for approval. Revenue-recognition-only invoice creates take no metadata, so
   the write is a separate call. The sandbox has no definitions yet.
+- **The Invoice Posted event carries them** (INV-000013, DEV, 2026-12-11): `dataPayload.invoice.customFields`, keyed by
+  definition id, same shape as the API minus `selections`/`options` on STRING and `value` on unset fields. STRING
+  `"wrtitten value"`; PICKLIST `value: ">Weird Value',;><"`, `selections: [same]`; MULTISELECT
+  `value: "Value \"3\"; Value >2<; Value '4'"`, `selections` in pick order; `options` are plain strings. Labels can hold
+  quotes, `<>`, `;`, `°`, `%`, `Ñ` (`>Lab3l°"""0;'`, `Pickfield Ñ@' " % Pickfield`).
 - Values must be set in DealHub before Post: Invoice Posted is the only invoice event (DH-UK0000000005 got CF1 after
   posting; it never reached Rillet).
 
@@ -118,8 +123,10 @@ reason). Sends `X-Rillet-API-Version: 4` as every call does.
   Post are fixed by hand in Rillet; the message says which. The Exists-path write only covers DealHub's own re-sends.
   - Code step **"Map Custom Fields"**: rows × `invoice.customFields` → `{ metadata, warnings }`.
     - Match the row's DealHub field by `name` (then `label`), case-insensitively.
-    - Value: STRING → `value`; PICKLIST → its one selection (or `value`); MULTISELECT → selections joined `", "`.
-      Trimmed; line breaks → spaces. Empty → not sent (no clearing). Over 256 chars → not sent, warning.
+    - Value: DealHub's own `value`, for every type: it is the text DealHub shows (a multi-select's choices joined
+      `"; "` in the order picked; options are plain strings, no ids). If `value` is empty but `selections` isn't, the
+      selections joined `"; "`. Trimmed; line breaks → spaces. Empty or absent → not sent (no clearing). Over 256
+      chars → not sent, warning. Quotes, `<>`, `;`, `°`, `Ñ` pass through unchanged (Rillet takes any single-line text).
     - Warnings name fields, never values. A mapped field DealHub didn't send → warning listing the names it sent.
   - If `metadata` has keys and there is an invoice id: **"Update Invoice Metadata"** with errors ignored
     (`IGNORE_ERRORS`), so a 400 (unknown/archived key) never fails the run.
@@ -145,9 +152,7 @@ reason). Sends `X-Rillet-API-Version: 4` as every call does.
   matching; response messages; YAML pins.
 - Sandbox (writes approved per action): create one invoice metadata definition (maintainer, Rillet Settings), PATCH it on
   a revenue-recognition-only invoice; a mocked designer run.
-- **Before the plan:** a DEV invoice posted with STRING, PICKLIST and MULTISELECT custom fields filled; read its Invoice
-  Posted trigger payload and `GET /invoices/{number}`. Settles whether the event carries `invoice.customFields` (if not,
-  the flow needs a DealHub read first) and what `selections` hold (labels or ids).
+- Fixture from INV-000013's values (below), unusual characters included.
 - DEV end to end: a new DealHub invoice with CF1 filled **before Post** → Rillet invoice shows the value.
 - At release, on the instance's own wizard (not only the designer): the DealHub dropdown appears. If it doesn't, the
   page falls back to typed names (nothing breaks).

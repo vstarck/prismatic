@@ -426,3 +426,6 @@ router's HMAC secret is committed.
   source: "USER", defaultValue } }`. A picklist's choice is in `selections`.
 - DH-UK0000000005 has CF1 = "test" but was posted 2026-12-08, before the field existed: the value was set after posting
   and no event carried it. Values only reach the ERP if set before Post (Invoice Posted is the only invoice event).
+- The Invoice Posted event carries them as `dataPayload.invoice.customFields` (INV-000013, 2026-12-11), keyed by id.
+  A multi-select's `value` is DealHub's text: selections joined `"; "` in pick order; `options` are plain strings (no ids).
+  Unset fields come without `value`. Labels and options take any characters (tested with quotes, `<>`, `;`, `°`, `Ñ`).
