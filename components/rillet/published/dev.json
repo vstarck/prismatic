@@ -1,9 +1,9 @@
 {
-  "version": 26,
-  "signature": "39ccaf18e2f72f0b01b92b3af4ab80f0c0382d34",
-  "date": "2026-12-09T16:44:48.511Z",
-  "componentCommit": "da4841d02c8aabb5933c6874a2ffbdf87b343a9c",
-  "repoCommit": "0e38d5ac028a7aa929f4db731a2bd3eca11b2e59",
+  "version": 27,
+  "signature": "36996e7bd1ff4aa84b828c1589519f1b59b0464e",
+  "date": "2026-12-11T19:54:01.396Z",
+  "componentCommit": "15d6b37a90251d9c4ecd438c7e97e95af1c86b4d",
+  "repoCommit": "e8f62c9738ba64ea850a4e02a6429ab0a78e4fc0",
   "surface": {
     "actions": {
       "addFieldValues": {
@@ -277,9 +277,53 @@
             "required": true
           }
         }
+      },
+      "updateInvoiceMetadata": {
+        "inputs": {
+          "connection": {
+            "type": "connection",
+            "required": true
+          },
+          "invoiceId": {
+            "type": "string",
+            "required": true
+          },
+          "metadata": {
+            "type": "code",
+            "required": true
+          }
+        }
       }
     },
     "dataSources": {
+      "metadataMapping": {
+        "inputs": {
+          "connection": {
+            "type": "connection",
+            "required": true
+          },
+          "dealhubConnection": {
+            "type": "string",
+            "required": false
+          },
+          "dealhubObject": {
+            "type": "string",
+            "required": false
+          },
+          "keyColumn": {
+            "type": "string",
+            "required": false
+          },
+          "rilletEntityType": {
+            "type": "string",
+            "required": false
+          },
+          "savedRowsConfigVar": {
+            "type": "string",
+            "required": false
+          }
+        }
+      },
       "subsidiaryMapping": {
         "inputs": {
           "connection": {
