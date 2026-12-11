@@ -1,0 +1,67 @@
+{
+  "connection": {
+    "key": "rilletApiKey",
+    "values": {
+      "environment": "sandbox"
+    }
+  },
+  "cases": [
+    {
+      "name": "written",
+      "expect": "success",
+      "inputs": {
+        "invoiceId": "0199e21a-14c2-7abc-9d3e-223344556677",
+        "metadata": "{\"metadata.po_reference\":\"PO-1001\"}"
+      },
+      "http": [
+        {
+          "method": "PATCH",
+          "url": "https://sandbox.api.rillet.com/invoices/0199e21a-14c2-7abc-9d3e-223344556677/metadata",
+          "status": 200,
+          "body": {
+            "metadata": {
+              "metadata.po_reference": "PO-1001"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "held for approval",
+      "expect": "success",
+      "inputs": {
+        "invoiceId": "0199e21a-14c2-7abc-9d3e-223344556677",
+        "metadata": "{\"metadata.po_reference\":\"PO-1001\"}"
+      },
+      "http": [
+        {
+          "method": "PATCH",
+          "url": "https://sandbox.api.rillet.com/invoices/0199e21a-14c2-7abc-9d3e-223344556677/metadata",
+          "status": 202,
+          "body": {
+            "invoice_id": "0199e21a-14c2-7abc-9d3e-223344556677",
+            "status": "PENDING"
+          }
+        }
+      ]
+    },
+    {
+      "name": "unknown key",
+      "expect": "error",
+      "inputs": {
+        "invoiceId": "0199e21a-14c2-7abc-9d3e-223344556677",
+        "metadata": "{\"metadata.unknown\":\"x\"}"
+      },
+      "http": [
+        {
+          "method": "PATCH",
+          "url": "https://sandbox.api.rillet.com/invoices/0199e21a-14c2-7abc-9d3e-223344556677/metadata",
+          "status": 400,
+          "body": {
+            "detail": "Unknown metadata key for {{PII}}"
+          }
+        }
+      ]
+    }
+  ]
+}

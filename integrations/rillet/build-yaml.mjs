@@ -24,7 +24,7 @@ const C = {
   branch: { isPublic: true, key: 'branch', version: 7 },
   crossFlow: { isPublic: true, key: 'cross-flow', version: 4 },
   stop: { isPublic: true, key: 'stop-execution', version: 5 },
-  rillet: { isPublic: false, key: 'rillet', version: 26 },
+  rillet: { isPublic: false, key: 'rillet', version: 27 },
   billy: { isPublic: false, key: 'dealhub-billy', version: 5 },
   loop: { isPublic: true, key: 'loop', version: 6 },
 };
@@ -111,6 +111,8 @@ const flow = (name, description, isSynchronous, steps, extra = {}) => ({
 const invoicePosted = flow('Invoice Posted', 'Subskribe Generic Router event: records a posted DealHub invoice in Rillet (revenue recognition only).', false, [
   webhookTrigger('Invoice Posted Trigger'),
   code('Get Invoice Payload', 'get-invoice-payload.cjs'),
+  // Custom fields (design 2026-12-11): DealHub invoice custom fields → Rillet metadata, written after the response below.
+  code('Map Custom Fields', 'map-custom-fields.cjs'),
   // PRD Story 8: zero-total invoices don't sync (a success, nothing created); negative ones fail. Before any mapping.
   code('Check Total', 'check-total.cjs'),
   ifTrue('Has Total', 'checkTotal.results.hasTotal', [], [respond('Return Not Synced', 'checkTotal.results.response')]),
@@ -124,10 +126,8 @@ const invoicePosted = flow('Invoice Posted', 'Subskribe Generic Router event: re
     externalReferenceId: ref('getInvoicePayload.results.invoiceId'),
     externalReferenceType: value('CUSTOMER_CUSTOM'),
   }),
-  ifTrue('Invoice Exists', 'findInvoice.results.found', [
-    code('Build Existing Invoice Response', 'build-invoice-response.cjs'),
-    respond('Return Existing Invoice', 'buildExistingInvoiceResponse.results.response'),
-  ], [
+  // A found invoice (a re-sent event) goes on to the same response and custom fields write as a created one.
+  ifTrue('Invoice Exists', 'findInvoice.results.found', [], [
     // Every line checked before any Rillet call (design 2026-12-08): a bad or forged event writes nothing.
     code('Check Lines', 'check-lines.cjs'),
     ifTrue('Lines Valid', 'checkLines.results.valid', [], [respond('Return Line Error', 'checkLines.results.response', '400')]),
@@ -158,7 +158,16 @@ const invoicePosted = flow('Invoice Posted', 'Subskribe Generic Router event: re
   ]),
   code('Build Invoice Response', 'build-invoice-response.cjs'),
   ifTrue('Held For Approval', 'buildInvoiceResponse.results.held', [respond('Return Approval Pending', 'buildInvoiceResponse.results.response', '202')], []),
-  respond('Return Invoice Response', 'buildInvoiceResponse.results.response'),
+  // A custom field never fails the invoice: Rillet's refusal is ignored here and reported by Note Custom Fields.
+  ifTrue('Has Custom Fields', 'mapCustomFields.results.hasMetadata', [
+    step(C.rillet, 'updateInvoiceMetadata', 'Update Invoice Metadata', {
+      connection: cv('Rillet Connection'),
+      invoiceId: ref('buildInvoiceResponse.results.response.id'),
+      metadata: ref('mapCustomFields.results.metadata'),
+    }, IGNORE_ERRORS),
+  ], []),
+  code('Note Custom Fields', 'note-custom-fields.cjs'),
+  respond('Return Invoice Response', 'noteCustomFields.results.response'),
 ]);
 
 const createAccount = flow('Create Account Rillet', 'Finds or creates the Rillet customer for a DealHub account. Invoked by Invoice Posted.', true, [
@@ -479,6 +488,24 @@ const requiredConfigVars = [
   },
   // PRD Story 1: DealHub entity → Rillet subsidiary, filled by the admin, no default (design 2026-12-02).
   rilletForm('Entity Subsidiary Mapping'),
+  // Custom fields (design 2026-12-11): DealHub invoice custom field → Rillet invoice metadata, both from dropdowns; the
+  // DealHub list comes from the Billy connection (the form reads it from the instance's config vars). Optional.
+  {
+    dataSource: { component: C.rillet, key: 'metadataMapping' },
+    dataType: 'jsonForm',
+    defaultValue: '',
+    inputs: {
+      connection: { meta: HIDDEN, ...cv('Rillet Connection') },
+      contextValue: { meta: HIDDEN, ...value('') },
+      rilletEntityType: { meta: HIDDEN, ...value('INVOICE') },
+      dealhubObject: { meta: HIDDEN, ...value('INVOICE') },
+      dealhubConnection: { meta: HIDDEN, ...value('Dealhub Billy Connection') },
+      keyColumn: { meta: HIDDEN, ...value('DealHub Custom Field') },
+      savedRowsConfigVar: { meta: HIDDEN, ...value('Invoice Custom Fields') },
+    },
+    key: 'Invoice Custom Fields',
+    orgOnly: false,
+  },
 ];
 
 export function integration() {
@@ -497,6 +524,12 @@ export function integration() {
       {
         elements: [{ type: 'configVar', value: 'Entity Subsidiary Mapping' }],
         name: 'Subsidiaries',
+        tagline: '',
+        userLevelConfigured: false,
+      },
+      {
+        elements: [{ type: 'configVar', value: 'Invoice Custom Fields' }],
+        name: 'Custom Fields',
         tagline: '',
         userLevelConfigured: false,
       },

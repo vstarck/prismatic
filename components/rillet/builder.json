@@ -1,9 +1,10 @@
 {
   "source": "external/prismatic/components/rillet",
   "orgs": { "dev": { "profile": "dealhub-dev" } },
-  "surface": { "actions": ["healthCheck", "findCustomerByExternalReference", "getCustomer", "updateCustomerFields", "createCustomer", "findInvoiceByExternalReference", "getInvoice", "listInvoicePayments", "getCreditMemo", "findCreditMemoByExternalReference", "listPaymentsUpdatedSince", "listBankAccounts", "findProductsByFieldValues", "addFieldValues", "createInvoice", "createInvoicePayment", "createCreditMemo", "reconcileCreditMemoApplications"], "dataSources": ["subsidiaryMapping"], "triggers": ["rilletWebhook"] },
+  "surface": { "actions": ["healthCheck", "findCustomerByExternalReference", "getCustomer", "updateCustomerFields", "createCustomer", "findInvoiceByExternalReference", "getInvoice", "listInvoicePayments", "getCreditMemo", "findCreditMemoByExternalReference", "listPaymentsUpdatedSince", "listBankAccounts", "findProductsByFieldValues", "addFieldValues", "createInvoice", "createInvoicePayment", "createCreditMemo", "reconcileCreditMemoApplications", "updateInvoiceMetadata"], "dataSources": ["subsidiaryMapping", "metadataMapping"], "triggers": ["rilletWebhook"] },
   "allow": [
     { "rule": "probe-incomplete", "item": "dataSource:subsidiaryMapping", "reason": "Never throws on a Rillet error by design: the wizard page must open, so the error becomes form text (method, path and status only, no body). Its probe's API-error case runs as a success case" },
+    { "rule": "probe-incomplete", "item": "dataSource:metadataMapping", "reason": "Never throws on a Rillet or DealHub error by design: the wizard page must open, so the error becomes column description text. Its probe's API-error case runs as a success case" },
     { "rule": "dist:assigned-secret", "item": "index.js#assigned-secret#14d2edd6", "reason": "Spectral testing.js JSDoc example key; Spectral's entry re-exports testing, so it is bundled" },
     { "rule": "dist:email", "item": "index.js#email#edf4f743", "reason": "Spectral testing.js placeholder user email in a test fixture, not personal data" },
     { "rule": "dist:phone", "item": "index.js#phone#6b4e519b", "reason": "date-fns parseISO JSDoc example: an extended-year date string, not a phone number" },

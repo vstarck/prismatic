@@ -25,7 +25,7 @@ const RUNS = [
   { run: 3, flow: 'Invoice Posted', title: 'new invoice',
     check: '200 { id, tranId: "INV-TEST-<tag>" }; Loop Over Items results = 2 Rillet items in line order (LINE-1-<tag> first)' },
   { run: 4, flow: 'Invoice Posted', title: 'same invoice re-sent',
-    check: '200 from "Return Existing Invoice"; still one invoice and one customer in Rillet' },
+    check: '200 from "Return Invoice Response" (Find Invoice found it); still one invoice and one customer in Rillet' },
   { run: 5, flow: 'Dealhub Callback', title: "router callback for run 3's invoice",
     check: 'Parse Callback output right; the Billy step fails and so does the run (no connection in the test config)' },
   { run: 6, flow: 'Invoice Posted', title: "bad line (line 1 has no amount), run 3's account",
@@ -56,6 +56,8 @@ const RUNS = [
     check: '200 { error: "BALANCE_MISMATCH: credit memo CM-TEST-<tag> has … left; the application is 999999.00 USD." }; Apply Credit Memo never ran' },
   { run: 20, flow: 'Credit Memo Application Sync', title: 'run 17 as UNAPPLY_CREDIT',
     check: '200 { error: "VALIDATION_ERROR: credit memo application APP-CM-<tag>: application type UNAPPLY_CREDIT is not supported." }; nothing read from Rillet' },
+  { run: 21, flow: 'Invoice Posted', title: "run 3's account, invoice INV-TEST-<tag>-cf with INV-000013's three custom fields (map CF1 → metadata.po_reference on the Custom Fields page first)",
+    check: '200 { id, tranId: "INV-TEST-<tag>-cf" }, no message; Update Invoice Metadata ran; the Rillet invoice\'s metadata.po_reference = "wrtitten value". Re-send it: same invoice, written again' },
 ];
 
 /** The runs, with their flow and what to check. */
@@ -78,6 +80,7 @@ export const body = async (run, { tag, rilletId, rilletMemo, invoice, amount } =
   if (run >= 17 && run <= 20) return creditMemoApplication(run, tag, { rilletMemo, rilletId, invoice, amount });
   if (run === 3 || run === 4) return invoicePosted(tag, tag);
   if (run === 10) return withSku(invoicePosted(tag, `${tag}-sku`), `TEST-SKU-${tag}`);
+  if (run === 21) return withCustomFields(invoicePosted(tag, `${tag}-cf`));
   if (run === 9) return renamed(await body(1, { tag }));
   // Runs 1 and 2: what Invoice Posted sends to "Account Sync" through Invoke Flow ("Sync Account").
   const trigger = { invoicePostedTrigger: { results: { body: { data: invoicePosted(tag, tag) } } } };
@@ -100,6 +103,13 @@ function invoicePosted(account, invoice) {
   b.dataPayload.invoice.invoiceNumber = `INV-TEST-${invoice}`;
   b.dataPayload.entity.entityId = 'ENT-WNKGYB2'; // DealHub DEV's ENT-1, mapped to Rillet US in the test config
   for (const line of b.dataPayload.invoice.invoiceItems) line.id = `${line.id}-${invoice}`;
+  return b;
+}
+
+// Run 21: INV-000013's custom fields as the DEV event sent them (fixtures/invoice-posted-custom-fields.json).
+function withCustomFields(b) {
+  const source = JSON.parse(readFileSync(new URL('./fixtures/invoice-posted-custom-fields.json', import.meta.url), 'utf8'));
+  b.dataPayload.invoice.customFields = source.dataPayload.invoice.customFields;
   return b;
 }
 
@@ -189,7 +199,7 @@ function callback(tag, rilletId = '<Rillet invoice id>') {
   };
 }
 
-const USAGE = `usage: mocked-runs.mjs <run 1-20> [--tag <N>] [--rillet-id <id>] [--rillet-memo <id>] [--invoice <number>] [--amount <n>]
+const USAGE = `usage: mocked-runs.mjs <run 1-21> [--tag <N>] [--rillet-id <id>] [--rillet-memo <id>] [--invoice <number>] [--amount <n>]
        mocked-runs.mjs --list
 Prints a mocked run's trigger body (JSON) on stdout, its flow and what to check on stderr.
 `;

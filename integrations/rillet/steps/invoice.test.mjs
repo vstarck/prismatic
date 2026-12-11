@@ -46,7 +46,7 @@ test('getInvoicePayload builds the Account Sync request', async () => {
 // Personal data only where it is used (maintainer, 2026-12-02): the later steps read these invoice fields alone.
 test('getInvoicePayload keeps only the invoice fields the flow reads', async () => {
   const p = await payload();
-  assert.deepEqual(Object.keys(p.invoice), ['invoiceNumber', 'invoiceDate', 'dueDate', 'currency', 'total', 'invoiceItems']);
+  assert.deepEqual(Object.keys(p.invoice), ['invoiceNumber', 'invoiceDate', 'dueDate', 'currency', 'total', 'invoiceItems', 'customFields']);
 });
 
 test('getInvoicePayload passes no billing contact on when the invoice has none', async () => {

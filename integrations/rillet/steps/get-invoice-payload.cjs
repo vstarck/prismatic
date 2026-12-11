@@ -35,7 +35,7 @@ module.exports = async ({ logger, configVars }, stepResults) => {
       idempotencyKey: `dealhub:invoice:${data.entityId}`,
       accountId: account.id,
       customerExternalId: data.customerExternalId || null,
-      invoice: pick(invoice, ["invoiceNumber", "invoiceDate", "dueDate", "currency", "total", "invoiceItems"]),
+      invoice: pick(invoice, ["invoiceNumber", "invoiceDate", "dueDate", "currency", "total", "invoiceItems", "customFields"]),
       entity: dataPayload.entity ? pick(dataPayload.entity, ["entityId", "displayId", "name"]) : null,
       charges,
       catalog,

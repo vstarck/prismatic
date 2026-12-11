@@ -287,6 +287,22 @@ Inc." `01a25666-…`, US subsidiary, product Enterprise Package, 1.00 USD each.
   - `PROBE-CM-1796833820`, applied to INV-TEST-1208;
   - `PROBE-CM-1796833820-K` and `-K4`, unapplied.
 
+## Metadata (custom fields on records)
+
+Source: OpenAPI (`docs/apps/rillet/openapi.json`) and sandbox, 2026-12-11 (arc 0010).
+- Definitions: `GET /metadata-definitions` → `{ metadata_definitions: [{ id, key, name, description, value_type: TEXT,
+  max_length: 256, entity_types: [INVOICE|CUSTOMER|ACCOUNT|BILL|CONTRACT|JOURNAL_ENTRY], status }] }`. At most 50
+  active. **No create endpoint:** definitions are made in Rillet Settings (the sandbox's first, by the maintainer:
+  `metadata.po_reference` "PO Reference", INVOICE). The `key` is permanent (derived from the name at creation).
+- Values: `GET`/`PUT`/`PATCH /invoices/{id}/metadata` (and the same on customers). PATCH is partial and atomic (one bad
+  key → 400, nothing written); null/empty clears one key; TEXT ≤ 256 chars, no line breaks; 202 when held for approval.
+- Revenue-recognition-only invoice creates take no metadata, so it is written after the create.
+- **Live (approved write, 2026-12-11):** rillet's Update Invoice Metadata set `metadata.po_reference` on INV-TEST-1208
+  (`8b7facd6-…`, revenue recognition only) to a value with quotes, `<>`, `;` and `,`: 200, and `GET …/metadata` read
+  it back unchanged.
+- Not the same as custom **fields** (`/fields`): those are pick lists (dimensions) on customers, products and lines,
+  carried to journal entries.
+
 ## Webhooks
 
 | Topic | Fact |
