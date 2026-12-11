@@ -1,0 +1,117 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { CONFIG_VARS, fixture, loadStep, run } from './_harness.mjs';
+
+const getInvoicePayload = loadStep('get-invoice-payload.cjs');
+const mapCustomFields = loadStep('map-custom-fields.cjs');
+
+// DealHub invoice custom fields → Rillet invoice metadata (design 2026-12-11). The fixture carries INV-000013's three
+// custom fields as the DEV event sent them (STRING, MULTISELECT_PICKLIST, PICKLIST; odd characters on purpose).
+const ROWS = [
+  { 'DealHub Custom Field': 'custom_field_1', 'Rillet Field': 'metadata.cf1' },
+  { 'DealHub Custom Field': 'multifield_1', 'Rillet Field': 'metadata.multi' },
+  { 'DealHub Custom Field': 'pickfield_1', 'Rillet Field': 'metadata.pick' },
+];
+const payload = async (change = () => {}) => {
+  const body = fixture('invoice-posted-custom-fields');
+  change(body.dataPayload.invoice.customFields, body);
+  return run(getInvoicePayload, { invoicePostedTrigger: { results: { body: { data: body } } } });
+};
+const map = async (rows = ROWS, change) =>
+  run(mapCustomFields, { getInvoicePayload: { results: await payload(change) } }, { ...CONFIG_VARS, 'Invoice Custom Fields': rows });
+const field = (fields, name) => Object.values(fields).find((f) => f.name === name);
+
+test('getInvoicePayload keeps invoice.customFields', async () => {
+  assert.equal(Object.keys((await payload()).invoice.customFields).length, 3);
+});
+
+test("mapCustomFields: STRING, PICKLIST and MULTISELECT go as DealHub's value, verbatim", async () => {
+  assert.deepEqual(await map(), {
+    hasMetadata: true,
+    metadata: {
+      'metadata.cf1': 'wrtitten value',
+      'metadata.multi': 'Value "3"; Value >2<; Value \'4\'',
+      'metadata.pick': ">Weird Value',;><",
+    },
+    warnings: [],
+  });
+});
+
+test('mapCustomFields matches by name, then by label, case-insensitively', async () => {
+  const result = await map([
+    { 'DealHub Custom Field': 'CF1', 'Rillet Field': 'metadata.a' },
+    { 'DealHub Custom Field': 'CUSTOM_FIELD_1', 'Rillet Field': 'metadata.b' },
+    { 'DealHub Custom Field': 'customFields.pickfield_1', 'Rillet Field': 'metadata.c' },
+  ]);
+  assert.deepEqual(result.metadata, {
+    'metadata.a': 'wrtitten value',
+    'metadata.b': 'wrtitten value',
+    'metadata.c': ">Weird Value',;><",
+  });
+});
+
+test('mapCustomFields joins the selections with "; " when value is empty', async () => {
+  const result = await map(ROWS.slice(1, 2), (fields) => {
+    field(fields, 'multifield_1').value = '';
+  });
+  assert.equal(result.metadata['metadata.multi'], 'Value "3"; Value >2<; Value \'4\'');
+});
+
+test('mapCustomFields skips empty or absent values, and rows without a Rillet field, without a warning', async () => {
+  const result = await map(
+    [...ROWS, { 'DealHub Custom Field': 'pickfield_1', 'Rillet Field': '' }],
+    (fields) => {
+      delete field(fields, 'custom_field_1').value;
+      field(fields, 'pickfield_1').value = '   ';
+      field(fields, 'pickfield_1').selections = [];
+    },
+  );
+  assert.deepEqual(result, { hasMetadata: true, metadata: { 'metadata.multi': 'Value "3"; Value >2<; Value \'4\'' }, warnings: [] });
+});
+
+test('mapCustomFields: line breaks become single spaces; over 256 characters is not sent and is warned', async () => {
+  const result = await map(ROWS.slice(0, 1), (fields) => {
+    field(fields, 'custom_field_1').value = 'a\r\n b\nc';
+  });
+  assert.equal(result.metadata['metadata.cf1'], 'a b c');
+  const long = await map(ROWS.slice(0, 1), (fields) => {
+    field(fields, 'custom_field_1').value = 'x'.repeat(257);
+  });
+  assert.deepEqual(long.metadata, {});
+  assert.equal(long.hasMetadata, false);
+  assert.deepEqual(long.warnings, ['custom_field_1 is longer than 256 characters']);
+  assert.equal(long.warnings.join('').includes('xxx'), false);
+});
+
+test('mapCustomFields warns about a mapped field DealHub did not send, naming the ones it sent', async () => {
+  const result = await map([{ 'DealHub Custom Field': 'gone_field', 'Rillet Field': 'metadata.g' }, ...ROWS.slice(0, 1)]);
+  assert.deepEqual(result.metadata, { 'metadata.cf1': 'wrtitten value' });
+  assert.deepEqual(result.warnings, ['DealHub sent no gone_field (it sent custom_field_1, multifield_1, pickfield_1)']);
+});
+
+test('mapCustomFields: two rows to the same Rillet field, the first value wins and the other is warned', async () => {
+  const result = await map([
+    { 'DealHub Custom Field': 'custom_field_1', 'Rillet Field': 'metadata.x' },
+    { 'DealHub Custom Field': 'pickfield_1', 'Rillet Field': 'metadata.x' },
+  ]);
+  assert.deepEqual(result.metadata, { 'metadata.x': 'wrtitten value' });
+  assert.deepEqual(result.warnings, ['pickfield_1 not sent: metadata.x already takes custom_field_1']);
+});
+
+test('mapCustomFields: the config var empty, "", JSON text or malformed', async () => {
+  for (const rows of [null, '', []]) {
+    assert.deepEqual(await map(rows), { hasMetadata: false, metadata: {}, warnings: [] }, String(rows));
+  }
+  const absent = await run(mapCustomFields, { getInvoicePayload: { results: await payload() } }, { 'Rillet SKU Field': 'DealHub SKU' });
+  assert.deepEqual(absent, { hasMetadata: false, metadata: {}, warnings: [] });
+  assert.equal((await map(JSON.stringify(ROWS))).hasMetadata, true);
+  assert.deepEqual(await map('{not json'), { hasMetadata: false, metadata: {}, warnings: ['the Invoice Custom Fields mapping is not valid JSON'] });
+});
+
+test('mapCustomFields: an invoice without custom fields and nothing mapped is silent; mapped fields are warned', async () => {
+  const strip = (_fields, body) => {
+    delete body.dataPayload.invoice.customFields;
+  };
+  assert.deepEqual(await map([], strip), { hasMetadata: false, metadata: {}, warnings: [] });
+  assert.deepEqual((await map(ROWS.slice(0, 1), strip)).warnings, ['DealHub sent no custom_field_1 (it sent none)']);
+});

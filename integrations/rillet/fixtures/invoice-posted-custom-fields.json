@@ -1,0 +1,270 @@
+{
+  "dataPayload": {
+    "account": {
+      "id": "ACCT-0001",
+      "name": "Acme Test Inc.",
+      "currency": "USD",
+      "description": "Invented test account",
+      "entityIds": [
+        "ENT-0001"
+      ],
+      "excludeFromBatchOperations": false,
+      "excludeFromDunning": false,
+      "hasAutomaticPayment": false,
+      "isReseller": false,
+      "supportedPaymentTypes": [
+        "CHECK",
+        "ACH",
+        "WIRE",
+        "CARD"
+      ],
+      "updatedOn": 1793952000
+    },
+    "entity": {
+      "entityId": "ENT-0001",
+      "displayId": "ENT-1",
+      "name": "Test Selling Entity",
+      "functionalCurrency": "USD",
+      "invoiceConfigId": "INVCFG-0001",
+      "prorationMode": "NORMALIZED",
+      "prorationScheme": "CALENDAR_DAYS",
+      "companyContact": {
+        "firstName": "Test",
+        "lastName": "Seller",
+        "email": "seller@example.com",
+        "address": {
+          "streetAddressLine1": "1 Seller Street",
+          "city": "Testville",
+          "country": "US"
+        }
+      }
+    },
+    "invoice": {
+      "accountId": "ACCT-0001",
+      "entityId": "ENT-0001",
+      "invoiceNumber": "INV-1001",
+      "status": "POSTED",
+      "currency": "USD",
+      "invoiceDate": 1793952000,
+      "dueDate": 1796544000,
+      "postedDate": 1793952000,
+      "paymentTerm": "NET30",
+      "generationMethod": "API_INITIATED",
+      "generatedBy": "test-user",
+      "subscriptionId": "SUB-0001",
+      "purchaseOrderRequired": false,
+      "emailNotifiersList": [],
+      "subTotal": 1200.3,
+      "taxTotal": 103.95,
+      "total": 1304.25,
+      "totalDiscount": 0,
+      "functionalSubTotal": 1200.3,
+      "functionalTaxTotal": 103.95,
+      "functionalTotal": 1304.25,
+      "functionalTotalDiscount": 0,
+      "taxTransactionCode": "TAX-TXN-0001",
+      "billingContact": {
+        "id": "CONT-0001",
+        "accountId": "ACCT-0001",
+        "firstName": "Bill",
+        "lastName": "Payer",
+        "fullName": "Bill Payer",
+        "title": "Accounts Payable",
+        "email": "billing@example.com",
+        "phoneNumber": "+1 555 0100",
+        "erpId": null,
+        "externalId": null,
+        "eventObjectId": "EVT-CONT-0001",
+        "address": {
+          "streetAddressLine1": "100 Test Avenue",
+          "city": "Testville",
+          "state": "CA",
+          "zipcode": "90000",
+          "country": "US"
+        }
+      },
+      "shippingContact": {
+        "id": "CONT-0002",
+        "accountId": "ACCT-0001",
+        "firstName": "Ship",
+        "lastName": "Receiver",
+        "fullName": "Ship Receiver",
+        "title": "Operations",
+        "email": "shipping@example.com",
+        "phoneNumber": "+1 555 0101",
+        "erpId": null,
+        "externalId": null,
+        "eventObjectId": "EVT-CONT-0002",
+        "address": {
+          "streetAddressLine1": "200 Test Avenue",
+          "city": "Testville",
+          "state": "CA",
+          "zipcode": "90001",
+          "country": "US"
+        }
+      },
+      "invoiceItems": [
+        {
+          "id": "LINE-1",
+          "invoiceLineNumber": "1",
+          "chargeId": "CHRG-1",
+          "planId": "PLAN-0001",
+          "orderId": "ORD-0001",
+          "orderLineItemId": "OLI-0001",
+          "subscriptionChargeId": "SC-0001",
+          "subscriptionChargeGroupId": "SCG-0001",
+          "quantity": 1,
+          "listUnitPrice": 1200,
+          "sellUnitPrice": 1200,
+          "listAmount": 1200,
+          "discountAmount": 0,
+          "amount": 1200,
+          "taxAmount": 103.95,
+          "functionalListAmount": 1200,
+          "functionalDiscountAmount": 0,
+          "functionalAmount": 1200,
+          "functionalTaxAmount": 103.95,
+          "periodStartDate": 1793952000,
+          "periodEndDate": 1825484400,
+          "taxRate": {
+            "id": "TAXRATE-0001",
+            "name": "Test tax 8.6625%",
+            "description": "invented",
+            "taxPercentage": 0.086625,
+            "taxInclusive": false,
+            "status": "ACTIVE"
+          }
+        },
+        {
+          "id": "LINE-2",
+          "invoiceLineNumber": "2",
+          "chargeId": "CHRG-UNKNOWN",
+          "planId": "PLAN-0001",
+          "orderId": "ORD-0001",
+          "orderLineItemId": "OLI-0002",
+          "subscriptionChargeId": "SC-0002",
+          "subscriptionChargeGroupId": "SCG-0001",
+          "quantity": 2,
+          "listUnitPrice": 0.15,
+          "sellUnitPrice": 0.15,
+          "listAmount": 0.3,
+          "discountAmount": 0,
+          "amount": 0.3,
+          "taxAmount": 0,
+          "functionalListAmount": 0.3,
+          "functionalDiscountAmount": 0,
+          "functionalAmount": 0.3,
+          "functionalTaxAmount": 0
+        }
+      ],
+      "customFields": {
+        "CF-BC0HHBT0": {
+          "type": "STRING",
+          "name": "custom_field_1",
+          "label": "CF1",
+          "value": "wrtitten value",
+          "required": false,
+          "source": "USER"
+        },
+        "CF-3HJPJWF6": {
+          "type": "MULTISELECT_PICKLIST",
+          "name": "multifield_1",
+          "label": ">Lab3l°\"\"\"0;'",
+          "value": "Value \"3\"; Value >2<; Value '4'",
+          "selections": [
+            "Value \"3\"",
+            "Value >2<",
+            "Value '4'"
+          ],
+          "options": [
+            "Value 1",
+            "Value >2<",
+            "Value \"3\"",
+            "Value '4'"
+          ],
+          "required": false,
+          "source": "USER"
+        },
+        "CF-ET4CP4FD": {
+          "type": "PICKLIST",
+          "name": "pickfield_1",
+          "label": "Pickfield Ñ@' \" % Pickfield",
+          "value": ">Weird Value',;><",
+          "selections": [
+            ">Weird Value',;><"
+          ],
+          "options": [
+            "Sane value",
+            "Weird value$33°#\"''>",
+            ">Weird Value',;><"
+          ],
+          "required": false,
+          "source": "USER"
+        }
+      }
+    },
+    "plans": {
+      "PLAN-0001": {
+        "id": "PLAN-0001",
+        "name": "enterprise-plan",
+        "displayName": "Enterprise",
+        "description": "Invented plan",
+        "currency": "USD",
+        "status": "ACTIVE",
+        "productId": "PRODUCT-0001",
+        "entityIds": [
+          "ENT-0001"
+        ],
+        "eventObjectId": "EVT-PLAN-0001",
+        "updatedOn": 1793952000,
+        "charges": [
+          {
+            "id": "CHRG-1",
+            "planId": "PLAN-0001",
+            "name": "enterprise",
+            "displayName": "Enterprise Plan",
+            "amount": 1200,
+            "type": "RECURRING",
+            "chargeModel": "FLAT_FEE",
+            "billingCycle": "YEAR",
+            "billingTerm": "UP_FRONT",
+            "isRenewable": true,
+            "shouldTrackArr": true,
+            "taxRateStrategyId": "TRS-0001",
+            "eventObjectId": "EVT-CHRG-0001",
+            "recurrence": {
+              "cycle": "YEAR",
+              "step": 1
+            }
+          }
+        ]
+      }
+    },
+    "products": {
+      "PRODUCT-0001": {
+        "id": "PRODUCT-0001",
+        "name": "Enterprise Package",
+        "sku": "RH-ENTERPISE",
+        "externalId": "RH-ENTERPISE"
+      }
+    }
+  },
+  "account": {
+    "id": "ACCT-0001",
+    "name": "Acme Test Inc.",
+    "currency": "USD",
+    "entityIds": [
+      "ENT-0001"
+    ],
+    "supportedPaymentTypes": [
+      "CHECK",
+      "ACH",
+      "WIRE",
+      "CARD"
+    ],
+    "updatedOn": 1793952000
+  },
+  "entityId": "INV-ID-0001",
+  "entity": "INVOICE",
+  "customerExternalId": "TENANT-0001"
+}
