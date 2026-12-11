@@ -29,7 +29,7 @@ Account custom fields (none in DealHub's UI yet; built generic for later), line 
 - [x] Design approved (2026-12-11)
 - [x] DEV event capture: STRING, PICKLIST and MULTISELECT values in a posted invoice's event (INV-000013, 2026-12-11)
 - [x] Plans: `docs/superpowers/plans/2026-12-11-rillet-custom-fields-{component,integration}.md` (2026-12-11)
-- [ ] Component rillet v27 (DealHub module, Metadata Field Mapping, Update Invoice Metadata), published
+- [x] Component rillet v27 (DealHub module, Metadata Field Mapping, Update Invoice Metadata), published (2026-12-11)
 - [ ] Integration (page, Map/Note Custom Fields, write), release, end to end
 
 ## Open questions
@@ -39,3 +39,4 @@ Account custom fields (none in DealHub's UI yet; built generic for later), line 
 - 2026-12-11: Arc opened. Maintainer picked approach A (dropdowns on both sides; the DealHub part behind a module with a contract; "the component knows only Rillet" is a guideline). Spike passed (approved imports; backup `d20114f`; draft restored, 0 diffs). Builder check raised four questions: event shape and picklist `selections` (to capture on DEV), Resync after SUCCESS (DealHub refuses it: values missed at Post are fixed by hand in Rillet, builder's call), instance wizard vs designer (checked at release; typed fallback).
 - 2026-12-11: Design approved. Correction while planning: on success the router sends DealHub its own text (TARGET Q24), so custom field warnings live in the run's logs (and the response's `message`), not in DealHub. Plans written (component v27, integration).
 - 2026-12-11: rillet v27 built (DealHub `8751630`..`4fea55f`): DealHub module, Update Invoice Metadata, Metadata Field Mapping; 277 tests, builder check PASS, surface +updateInvoiceMetadata +metadataMapping. Maintainer created `metadata.po_reference` (PO Reference, INVOICE) in the sandbox; live read PASS; approved live write on INV-TEST-1208 PASS (value with quotes, `<>`, `;` read back unchanged). Waiting: push + publish v27 (maintainer).
+- 2026-12-11: Integration built and reviewed (Opus; one fix: Note Custom Fields never forwards a whole error object). Merged to main (`bcddb37`, 515 tests). DEV draft replace-imported (approved): backup == the restored v35 source (`d20114f`, unchanged), re-export == `rillet.yml` (0 diffs), the 11 flow test URLs unchanged. Next: designer checks (page, runs 4, 21, 21 with a bad key), publish v36.
