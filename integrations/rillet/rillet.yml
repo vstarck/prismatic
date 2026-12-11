@@ -408,7 +408,7 @@ flows:
           component: &a4
             isPublic: false
             key: rillet
-            version: 27
+            version: 28
           key: findInvoiceByExternalReference
         description: ""
         inputs:
@@ -4799,6 +4799,10 @@ requiredConfigVars:
         meta: *a11
         type: value
         value: ""
+      dealhubBillyConnection:
+        meta: *a11
+        type: configVar
+        value: Dealhub Billy Connection
       dealhubConnection:
         meta: *a11
         type: value
