@@ -1,0 +1,52 @@
+{
+  "connection": {
+    "key": "rilletApiKey",
+    "values": {
+      "environment": "sandbox"
+    }
+  },
+  "cases": [
+    {
+      "name": "lists invoice metadata fields; DealHub typed without config vars",
+      "expect": "success",
+      "inputs": {},
+      "http": [
+        {
+          "method": "GET",
+          "url": "https://sandbox.api.rillet.com/metadata-definitions",
+          "status": 200,
+          "body": {
+            "metadata_definitions": [
+              {
+                "id": "0199e21a-14c2-7abc-9d3e-000000000021",
+                "key": "metadata.po_reference",
+                "name": "PO Reference",
+                "value_type": "TEXT",
+                "max_length": 256,
+                "entity_types": [
+                  "INVOICE"
+                ],
+                "status": "ACTIVE"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Rillet refuses: the page still opens",
+      "expect": "success",
+      "inputs": {},
+      "http": [
+        {
+          "method": "GET",
+          "url": "https://sandbox.api.rillet.com/metadata-definitions",
+          "status": 401,
+          "body": {
+            "detail": "Unauthorized"
+          }
+        }
+      ]
+    }
+  ]
+}
