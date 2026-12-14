@@ -31,13 +31,13 @@ configPages:
           Field empty to skip a field. Values are sent when the invoice is
           posted: fill them in DealHub before Post.</p>
       - type: configVar
-        value: Invoice Custom Fields
+        value: Invoice Custom Field Map
     name: Custom Fields
     tagline: ''
     userLevelConfigured: false
 configuration:
   instance:
-    version: 12fa8448-ad6b-4c20-a658-8346b3dc087b
+    version: 8c5c1f2e-f1a1-40e8-b0ed-d0c923a2836a
 defaultInstanceProfile: Default Instance Profile
 definitionVersion: 7
 description: >-
@@ -189,7 +189,7 @@ flows:
 
               module.exports = async ({ logger, configVars }, stepResults) => {
                 const warnings = [];
-                const rows = mappingRows(configVars["Invoice Custom Fields"], warnings);
+                const rows = mappingRows(configVars["Invoice Custom Field Map"], warnings);
                 const fields = Object.values(stepResults.getInvoicePayload.results.invoice?.customFields ?? {}).filter(
                   (f) => f && typeof f === "object",
                 );
@@ -237,7 +237,7 @@ flows:
                   try {
                     saved = JSON.parse(saved);
                   } catch {
-                    warnings.push("the Invoice Custom Fields mapping is not valid JSON");
+                    warnings.push("the Invoice Custom Field Map is not valid JSON");
                     return [];
                   }
                 }
@@ -5933,6 +5933,6 @@ requiredConfigVars:
           visibleToCustomerDeployer: false
           visibleToOrgDeployer: false
         type: value
-        value: Invoice Custom Fields
-    key: Invoice Custom Fields
+        value: Invoice Custom Field Map
+    key: Invoice Custom Field Map
     orgOnly: false
