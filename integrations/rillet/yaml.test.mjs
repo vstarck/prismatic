@@ -700,8 +700,10 @@ test('the integration keeps the designer test configuration reference from the e
 
 // Custom fields (design 2026-12-11): DealHub invoice custom field → Rillet invoice metadata, on a page of its own after
 // Subsidiaries; the rillet v27 form lists both sides and keeps saved values that left a list (Saved Rows Config Var).
-test('Invoice Custom Fields: the rillet Metadata Field Mapping form, on the Custom Fields page', () => {
-  const cv = doc.requiredConfigVars.find((v) => v.key === 'Invoice Custom Fields');
+test('Invoice Custom Field Map: the rillet Metadata Field Mapping form, on the Custom Fields page', () => {
+  // A new key (2026-12-14): v36's stored array under "Invoice Custom Fields" blocks the wizard against the object schema.
+  assert.equal(doc.requiredConfigVars.some((v) => v.key === 'Invoice Custom Fields'), false);
+  const cv = doc.requiredConfigVars.find((v) => v.key === 'Invoice Custom Field Map');
   const hidden = { orgOnly: true, visibleToCustomerDeployer: false, visibleToOrgDeployer: false };
   assert.deepEqual([cv.dataType, cv.defaultValue, cv.orgOnly], ['jsonForm', '', false]);
   assert.deepEqual(cv.dataSource, { component: { isPublic: false, key: 'rillet', version: 31 }, key: 'metadataMapping' });
@@ -714,7 +716,7 @@ test('Invoice Custom Fields: the rillet Metadata Field Mapping form, on the Cust
     // v28: wired as the spike's page was (designer 2026-12-11: context.configVars alone didn't carry it).
     dealhubBillyConnection: { meta: hidden, type: 'configVar', value: 'Dealhub Billy Connection' },
     keyColumn: { meta: hidden, type: 'value', value: 'DealHub Custom Field' },
-    savedRowsConfigVar: { meta: hidden, type: 'value', value: 'Invoice Custom Fields' },
+    savedRowsConfigVar: { meta: hidden, type: 'value', value: 'Invoice Custom Field Map' },
   });
   // Campfire's page format (stuff/campfire-export-2.yml:19-47): the page's text as HTML elements, the form without text.
   assert.deepEqual(doc.configPages[2].elements, [
@@ -726,7 +728,7 @@ test('Invoice Custom Fields: the rillet Metadata Field Mapping form, on the Cust
         '<h3>Invoice</h3>\n<p>DealHub invoice custom fields → the Rillet invoice. Leave Rillet Field empty to skip a field. ' +
         'Values are sent when the invoice is posted: fill them in DealHub before Post.</p>',
     },
-    { type: 'configVar', value: 'Invoice Custom Fields' },
+    { type: 'configVar', value: 'Invoice Custom Field Map' },
   ]);
 });
 

@@ -5,7 +5,7 @@ const MAX_LENGTH = 256;
 
 module.exports = async ({ logger, configVars }, stepResults) => {
   const warnings = [];
-  const rows = mappingRows(configVars["Invoice Custom Fields"], warnings);
+  const rows = mappingRows(configVars["Invoice Custom Field Map"], warnings);
   const fields = Object.values(stepResults.getInvoicePayload.results.invoice?.customFields ?? {}).filter(
     (f) => f && typeof f === "object",
   );
@@ -48,7 +48,7 @@ function mappingRows(value, warnings) {
     try {
       saved = JSON.parse(saved);
     } catch {
-      warnings.push("the Invoice Custom Fields mapping is not valid JSON");
+      warnings.push("the Invoice Custom Field Map is not valid JSON");
       return [];
     }
   }

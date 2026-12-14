@@ -29,7 +29,7 @@ configPages:
           <h3>Invoice</h3>
           <p>DealHub invoice custom fields → the Rillet invoice. Leave Rillet Field empty to skip a field. Values are sent when the invoice is posted: fill them in DealHub before Post.</p>
       - type: configVar
-        value: Invoice Custom Fields
+        value: Invoice Custom Field Map
     name: Custom Fields
     tagline: ""
     userLevelConfigured: false
@@ -163,7 +163,7 @@ flows:
 
               module.exports = async ({ logger, configVars }, stepResults) => {
                 const warnings = [];
-                const rows = mappingRows(configVars["Invoice Custom Fields"], warnings);
+                const rows = mappingRows(configVars["Invoice Custom Field Map"], warnings);
                 const fields = Object.values(stepResults.getInvoicePayload.results.invoice?.customFields ?? {}).filter(
                   (f) => f && typeof f === "object",
                 );
@@ -206,7 +206,7 @@ flows:
                   try {
                     saved = JSON.parse(saved);
                   } catch {
-                    warnings.push("the Invoice Custom Fields mapping is not valid JSON");
+                    warnings.push("the Invoice Custom Field Map is not valid JSON");
                     return [];
                   }
                 }
@@ -4835,6 +4835,6 @@ requiredConfigVars:
       savedRowsConfigVar:
         meta: *a11
         type: value
-        value: Invoice Custom Fields
-    key: Invoice Custom Fields
+        value: Invoice Custom Field Map
+    key: Invoice Custom Field Map
     orgOnly: false
