@@ -148,9 +148,9 @@ flows:
           code:
             type: value
             value: |
-              // DealHub invoice custom fields → Rillet invoice metadata (design 2026-12-11): the Custom Fields page's rows × the
-              // event's invoice.customFields. Every type goes as DealHub's own `value` (multi-select: choices joined "; "), single
-              // line, ≤ 256 characters. Never fails the invoice: what can't be sent is a warning naming fields, never values.
+              // DealHub invoice custom fields → Rillet invoice metadata (design 2026-12-11): the page's mapping (v29's object, or v36's
+              // rows) × the event's invoice.customFields. Each type goes as DealHub's own `value`, single line, ≤ 256 characters.
+              // Never fails the invoice: what can't be sent is a warning naming fields, never values.
               const MAX_LENGTH = 256;
 
               module.exports = async ({ logger, configVars }, stepResults) => {
@@ -189,22 +189,27 @@ flows:
                 return { data: { hasMetadata: keys.length > 0, metadata, warnings } };
               };
 
-              // The page's rows with both sides filled (an array or its JSON text). A `customFields.` prefix is tolerated.
+              // The page's mapping as rows with both sides filled: the object (in DealHub name order, as the page shows it), v36's
+              // rows (in saved order), or the JSON text of either. A `customFields.` prefix is tolerated.
               function mappingRows(value, warnings) {
-                let rows = value;
-                if (typeof rows === "string") {
-                  if (!rows.trim()) return [];
+                let saved = value;
+                if (typeof saved === "string") {
+                  if (!saved.trim()) return [];
                   try {
-                    rows = JSON.parse(rows);
+                    saved = JSON.parse(saved);
                   } catch {
                     warnings.push("the Invoice Custom Fields mapping is not valid JSON");
                     return [];
                   }
                 }
-                return (Array.isArray(rows) ? rows : [])
-                  .map((row) => ({
-                    dealhub: String(row?.["DealHub Custom Field"] ?? "").trim().replace(/^customFields\./, ""),
-                    rillet: String(row?.["Rillet Field"] ?? "").trim(),
+                if (!saved || typeof saved !== "object") return [];
+                const pairs = Array.isArray(saved)
+                  ? saved.map((row) => [row?.["DealHub Custom Field"], row?.["Rillet Field"]])
+                  : Object.entries(saved).sort(([a], [b]) => a.toLowerCase().localeCompare(b.toLowerCase()));
+                return pairs
+                  .map(([dealhub, rillet]) => ({
+                    dealhub: String(dealhub ?? "").trim().replace(/^customFields\./, ""),
+                    rillet: String(rillet ?? "").trim(),
                   }))
                   .filter((row) => row.dealhub && row.rillet);
               }
@@ -408,7 +413,7 @@ flows:
           component: &a4
             isPublic: false
             key: rillet
-            version: 28
+            version: 29
           key: findInvoiceByExternalReference
         description: ""
         inputs:
