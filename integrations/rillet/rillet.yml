@@ -35,7 +35,7 @@ configPages:
     userLevelConfigured: false
 configuration:
   instance:
-    version: 12fa8448-ad6b-4c20-a658-8346b3dc087b
+    version: 8c5c1f2e-f1a1-40e8-b0ed-d0c923a2836a
 defaultInstanceProfile: Default Instance Profile
 definitionVersion: 7
 description: "DealHub (Subskribe) → Rillet: posted invoices and their customers. MVP: happy paths, fixed mapping."
@@ -421,7 +421,7 @@ flows:
           component: &a4
             isPublic: false
             key: rillet
-            version: 31
+            version: 32
           key: findInvoiceByExternalReference
         description: ""
         inputs:

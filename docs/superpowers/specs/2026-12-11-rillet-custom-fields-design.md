@@ -130,6 +130,17 @@ shows add and delete; an object schema (layout B) gives fixed rows. Replaces the
   order with a value wins and the other is warned (as v36).
 - Map Custom Fields reads both shapes: the object, and v36's rows (instances saved on v36 keep working until re-saved).
 
+**Amendment 2026-12-14 (rillet v32), stale DealHub names dropped.** On the v37 instance the "(not in DealHub now)" row
+(`custom_field_1`, after the maintainer deleted that DealHub field) rendered as an empty gap: it couldn't be set to None,
+and every Finish saved it again, because the page's `data` carries it. The maintainer approved dropping such names
+instead. Replaces "A saved DealHub name no longer in DealHub's list still gets a row" above:
+
+- DealHub lists at least one name: the rows are DealHub's names only, and `data` keeps only their saved mappings, so
+  Finish removes the rest. Saved Rillet keys gone from Rillet are offered only for the kept rows.
+- DealHub lists none (it can't be listed, or has no field): every saved name keeps its row, unmarked, as before. An outage
+  must not wipe the mapping, and the page can't tell "no field" from a bad answer.
+- Cost: a mapping to a renamed or deleted DealHub field is lost at the next Finish (it wasn't syncing anyway).
+
 ### 3. Rillet action "Update Invoice Metadata"
 
 New action: `PATCH /invoices/{id}/metadata` with `{ metadata }`. Inputs: connection, invoice id, metadata (object or JSON
