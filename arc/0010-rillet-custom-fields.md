@@ -60,3 +60,4 @@ Account custom fields (none in DealHub's UI yet; built generic for later), line 
   reference, moved again by Prismatic to `12fa8448…`; build-yaml follows it, `8a9fe6d`). Replace-import (approved):
   re-export == rillet.yml (0 diffs), 11 flow test URLs unchanged. Next: designer checks (page with v36's saved array,
   None, run 21 re-sent), publish v37.
+- 2026-12-14: Page text in Campfire's format (maintainer: the form's bold Label couldn't be styled in the playground): rillet v30 (DealHub `13aaa53`, record `f8c9cb4`) drops the intro Label; the Custom Fields page carries h2/p/h3 HTML elements. Merged (`72e01ad`, 519 tests), backup `4512836` (draft == layout B source, 0 diffs), replace-import (approved): re-export 0 diffs, 11 test URLs unchanged. Next: maintainer checks the page and None; run 21 re-sent; publish v37.
