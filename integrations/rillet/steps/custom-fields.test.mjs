@@ -18,7 +18,7 @@ const payload = async (change = () => {}) => {
   return run(getInvoicePayload, { invoicePostedTrigger: { results: { body: { data: body } } } });
 };
 const map = async (rows = ROWS, change) =>
-  run(mapCustomFields, { getInvoicePayload: { results: await payload(change) } }, { ...CONFIG_VARS, 'Invoice Custom Fields': rows });
+  run(mapCustomFields, { getInvoicePayload: { results: await payload(change) } }, { ...CONFIG_VARS, 'Invoice Custom Field Map': rows });
 const field = (fields, name) => Object.values(fields).find((f) => f.name === name);
 
 test('getInvoicePayload keeps invoice.customFields', async () => {
@@ -105,7 +105,7 @@ test('mapCustomFields: the config var empty, "", JSON text or malformed', async 
   const absent = await run(mapCustomFields, { getInvoicePayload: { results: await payload() } }, { 'Rillet SKU Field': 'DealHub SKU' });
   assert.deepEqual(absent, { hasMetadata: false, metadata: {}, warnings: [] });
   assert.equal((await map(JSON.stringify(ROWS))).hasMetadata, true);
-  assert.deepEqual(await map('{not json'), { hasMetadata: false, metadata: {}, warnings: ['the Invoice Custom Fields mapping is not valid JSON'] });
+  assert.deepEqual(await map('{not json'), { hasMetadata: false, metadata: {}, warnings: ['the Invoice Custom Field Map is not valid JSON'] });
 });
 
 test('mapCustomFields: an invoice without custom fields and nothing mapped is silent; mapped fields are warned', async () => {
@@ -114,6 +114,11 @@ test('mapCustomFields: an invoice without custom fields and nothing mapped is si
   };
   assert.deepEqual(await map([], strip), { hasMetadata: false, metadata: {}, warnings: [] });
   assert.deepEqual((await map(ROWS.slice(0, 1), strip)).warnings, ['DealHub sent no custom_field_1 (it sent none)']);
+});
+
+test('mapCustomFields ignores the old "Invoice Custom Fields" key (v36)', async () => {
+  const result = await run(mapCustomFields, { getInvoicePayload: { results: await payload() } }, { ...CONFIG_VARS, 'Invoice Custom Fields': ROWS });
+  assert.deepEqual(result, { hasMetadata: false, metadata: {}, warnings: [] });
 });
 
 // The page's layout B (rillet v29, 2026-12-14) saves { <DealHub name>: <Rillet key> }; v36's rows above still work.

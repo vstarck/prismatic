@@ -503,9 +503,10 @@ const requiredConfigVars = [
       // v28: wired like the spike's page; context.configVars alone didn't carry the scoped connection (designer, 2026-12-11).
       dealhubBillyConnection: { meta: HIDDEN, ...cv('Dealhub Billy Connection') },
       keyColumn: { meta: HIDDEN, ...value('DealHub Custom Field') },
-      savedRowsConfigVar: { meta: HIDDEN, ...value('Invoice Custom Fields') },
+      savedRowsConfigVar: { meta: HIDDEN, ...value('Invoice Custom Field Map') },
     },
-    key: 'Invoice Custom Fields',
+    // Not "Invoice Custom Fields": v36's stored array blocks the wizard against v29's object schema (2026-12-14).
+    key: 'Invoice Custom Field Map',
     orgOnly: false,
   },
 ];
@@ -540,7 +541,7 @@ export function integration() {
               '<h3>Invoice</h3>\n<p>DealHub invoice custom fields → the Rillet invoice. Leave Rillet Field empty to skip a field. ' +
               'Values are sent when the invoice is posted: fill them in DealHub before Post.</p>',
           },
-          { type: 'configVar', value: 'Invoice Custom Fields' },
+          { type: 'configVar', value: 'Invoice Custom Field Map' },
         ],
         name: 'Custom Fields',
         tagline: '',
