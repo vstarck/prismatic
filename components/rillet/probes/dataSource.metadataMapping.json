@@ -7,7 +7,7 @@
   },
   "cases": [
     {
-      "name": "lists invoice metadata fields; DealHub typed without config vars",
+      "name": "lists invoice metadata fields; no DealHub rows without config vars",
       "expect": "success",
       "inputs": {},
       "http": [

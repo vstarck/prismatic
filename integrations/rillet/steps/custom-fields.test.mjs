@@ -116,6 +116,40 @@ test('mapCustomFields: an invoice without custom fields and nothing mapped is si
   assert.deepEqual((await map(ROWS.slice(0, 1), strip)).warnings, ['DealHub sent no custom_field_1 (it sent none)']);
 });
 
+// The page's layout B (rillet v29, 2026-12-14) saves { <DealHub name>: <Rillet key> }; v36's rows above still work.
+const MAPPING = { custom_field_1: 'metadata.cf1', pickfield_1: 'metadata.pick', multifield_1: 'metadata.multi' };
+
+test("mapCustomFields reads the page's object: STRING, PICKLIST, MULTISELECT", async () => {
+  const expected = {
+    hasMetadata: true,
+    metadata: {
+      'metadata.cf1': 'wrtitten value',
+      'metadata.multi': 'Value "3"; Value >2<; Value \'4\'',
+      'metadata.pick': ">Weird Value',;><",
+    },
+    warnings: [],
+  };
+  assert.deepEqual(await map(MAPPING), expected);
+  assert.deepEqual(await map(JSON.stringify(MAPPING)), expected);
+});
+
+test('mapCustomFields: None stored as absent, "" or null maps nothing, silently', async () => {
+  assert.deepEqual(await map({ custom_field_1: '', pickfield_1: null }), { hasMetadata: false, metadata: {}, warnings: [] });
+  assert.deepEqual(await map({}), { hasMetadata: false, metadata: {}, warnings: [] });
+});
+
+test('mapCustomFields: two names to one Rillet key, the first by name wins whatever the key order', async () => {
+  const result = await map({ pickfield_1: 'metadata.x', custom_field_1: 'metadata.x' });
+  assert.deepEqual(result.metadata, { 'metadata.x': 'wrtitten value' });
+  assert.deepEqual(result.warnings, ['pickfield_1 not sent: metadata.x already takes custom_field_1']);
+});
+
+test("mapCustomFields: an object name DealHub didn't send is warned", async () => {
+  const result = await map({ renamed_field: 'metadata.g', custom_field_1: 'metadata.cf1' });
+  assert.deepEqual(result.metadata, { 'metadata.cf1': 'wrtitten value' });
+  assert.deepEqual(result.warnings, ['DealHub sent no renamed_field (it sent custom_field_1, multifield_1, pickfield_1)']);
+});
+
 // --- Note Custom Fields: what wasn't written, in the run's log and the response's message (DealHub shows the router's
 // success text, TARGET Q24); the response the router reads ({ id, tranId }) never changes. ---
 const noteCustomFields = loadStep('note-custom-fields.cjs');
