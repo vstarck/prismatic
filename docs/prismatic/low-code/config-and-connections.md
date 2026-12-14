@@ -227,6 +227,13 @@ Sources: https://prismatic.io/docs/components/code ; llms-full #229 Code Compone
   property is accepted. A `oneOf` dropdown offers **None** to clear it. A fixed set of rows without add/remove: an
   object schema with one property per row, laid out as `HorizontalLayout [Label, Control label: false]`; the Label sits
   a little higher than the dropdown (no documented option aligns them).
+- **Observed (designer, 2026-12-14, rillet v29–v31):** changing a jsonForm's schema **type** (array → object) leaves the
+  stored value (an array) invalid against the new schema, and the wizard's **Finish** stays disabled with no message
+  (the error is on the root, and no Control renders `#`); changing rows doesn't help. Clearing the value by API
+  (`updateInstanceConfigVariables`, value `""`) fixed it. The form meanwhile showed neither the stored value nor the
+  data source's `data` converted from it, so how Prismatic picks the initial data is still unknown. Changing a form's
+  shape therefore needs a new config var key (or a cleared value). The saved object leaves untouched rows out (none
+  stored as `""` or `null`).
 - **Data Source Reset** controls what happens on reconfigure when the data source inputs change.
   **Never** (default) keeps the customer's previous data. **Prompt** offers a reset to the data source's `data`.
   **Always** overwrites with it. The YAML key is UNVERIFIED.
