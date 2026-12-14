@@ -30,7 +30,9 @@ Account custom fields (none in DealHub's UI yet; built generic for later), line 
 - [x] DEV event capture: STRING, PICKLIST and MULTISELECT values in a posted invoice's event (INV-000013, 2026-12-11)
 - [x] Plans: `docs/superpowers/plans/2026-12-11-rillet-custom-fields-{component,integration}.md` (2026-12-11)
 - [x] Component rillet v27 (DealHub module, Metadata Field Mapping, Update Invoice Metadata), published (2026-12-11)
-- [ ] Integration (page, Map/Note Custom Fields, write), release, end to end
+- [ ] Integration (page, Map/Note Custom Fields, write), release, end to end (v36 released 2026-12-11; end to end open)
+- [x] Page layout B chosen in the playground; spec amended, plan written (2026-12-14)
+- [ ] rillet v29 (layout B) and integration v37 (reads both shapes), release, end to end
 
 ## Open questions
 - Will DealHub accounts carry custom fields for Rillet tenants, and from where? (Account section)
@@ -46,3 +48,9 @@ Account custom fields (none in DealHub's UI yet; built generic for later), line 
 - 2026-12-11: Custom Fields page on v28 (maintainer screenshot): DealHub Custom Field is a dropdown (custom_field_1, multifield_1, pickfield_1); the saved custom_field_1 → PO Reference row kept. Exit criterion 1 met in the designer; the instance's own wizard checks after v36.
 - 2026-12-11: v36 published to DEV (approved) from `2cdcdba` (draft == rillet.yml, 0 diffs; version id `SW50ZWdyYXRpb246NjMyZDE4YzItZTNhOS00MGExLTlkMjQtMGFlOWNmNTliMTI5`): custom fields, rillet v28. Next: maintainer updates the instance; instance wizard checks; end to end.
 - 2026-12-11: Instance on v36 (maintainer): the instance's own Custom Fields page shows the DealHub dropdown (exit criterion 1 met). UI feedback: pre-filled but removable rows, and mapping one DealHub field several times, are wrong. Wanted: no accordion; two columns { DealHub field, read-only | Rillet dropdown or empty }. Playground variants in `.tmp/playground/custom-fields/` (git-ignored): **B** (recommended) an object with one property per DealHub field (stored `{ <dealhub name>: <metadata key> }`; Label | Control rows; no duplicates, new DealHub fields appear even with saved values; a stale key is a test case), **A** the array table with a read-only DealHub column and `disableAdd`/`disableRemove`. Prismatic's playground was down; to try later. B means rillet v29 + Map Custom Fields reading both shapes.
+- 2026-12-14: Playground (maintainer screenshots). **A fails**: `disableAdd`/`disableRemove` ignored (add button and
+  delete icons still show). **B works**: two columns, None clears a dropdown, no add/remove; the label sits slightly
+  above the dropdown (cosmetic). The playground's Data pane is input only: what None stores, and whether a stale key
+  survives a save, can't be seen there (checked in the designer at release). Maintainer: go with B; two DealHub fields
+  to one Rillet field allowed (first in page order wins, warned, as v36). Spec amended (§2), plan
+  `docs/superpowers/plans/2026-12-14-rillet-custom-fields-layout-b.md` (rillet v29, integration v37).

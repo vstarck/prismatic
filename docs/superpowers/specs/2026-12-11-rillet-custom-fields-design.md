@@ -1,6 +1,6 @@
 # Rillet: DealHub invoice custom fields → Rillet invoice metadata — design
 
-Date: 2026-12-11 · Arc 0010 · Status: approved (maintainer, 2026-12-11)
+Date: 2026-12-11 · Arc 0010 · Status: approved (maintainer, 2026-12-11) · Amended 2026-12-14: page layout B (§2)
 
 ## Why
 
@@ -14,7 +14,8 @@ DealHub custom field, the ERP field picked from a dropdown, an empty ERP side me
 ## Goals
 
 - A wizard page "Custom Fields" where the admin maps each DealHub **invoice** custom field to a Rillet **invoice
-  metadata** field, both picked from dropdowns, in the Subsidiaries page's format (accordion of rows).
+  metadata** field, both picked from dropdowns, in the Subsidiaries page's format (accordion of rows). *Amended
+  2026-12-14:* one fixed row per DealHub field, the Rillet side a dropdown (§2, layout B).
 - A posted DealHub invoice reaches Rillet with those metadata values set.
 - The DealHub part (listing DealHub's custom fields) sits behind one small module with a stated contract, so it can be
   replaced (a signed endpoint, a `dealhub-billy` data source, typed names) without touching the rest.
@@ -107,6 +108,27 @@ New `components/rillet/src/dataSources/metadataMapping.ts`, generic over the rec
 - A `Label` at the top: one line on what the page does and the before-Post rule.
 - Saved rows: kept as they are (same mechanism as Subsidiaries). A saved row whose DealHub field no longer exists stays
   and is reported at sync time, not removed.
+
+**Amendment 2026-12-14 (rillet v29), layout B.** On the v36 instance the maintainer rejected the rows above: pre-filled
+rows can be removed, and one DealHub field can be mapped several times. Wanted: two columns, the DealHub field read-only,
+the Rillet field a dropdown or empty. Playground (2026-12-14): an array with `disableAdd`/`disableRemove` (layout A) still
+shows add and delete; an object schema (layout B) gives fixed rows. Replaces the rows, pre-fill and accordion above:
+
+- Stored value: an object `{ "<DealHub name>": "<Rillet metadata key>" }`; None clears a row (stored as absent, `""` or
+  `null`: not observed, all three mean "not synced").
+- Schema: `type: object`, one property per DealHub name (sorted case-insensitively), each a Rillet dropdown
+  (`oneOf`, saved keys gone from Rillet kept and marked, as before). A saved DealHub name no longer in DealHub's list
+  still gets a row, its label marked "(not in DealHub now)", so the admin can set it to None.
+- UI schema: the intro `Label`; a header row `[Label keyColumn, Label "Rillet Field"]`; per name a
+  `HorizontalLayout [Label <name>, Control #/properties/<name> label: false]` (JSON Pointer escaped: `~` → `~0`,
+  `/` → `~1`). The label sits slightly above its dropdown (cosmetic, accepted).
+- DealHub can't be listed: rows for the saved names only, and a second `Label` with the reason and what the page saw
+  (the v28 diagnostics). No typed fallback: a mapping needs DealHub's names.
+- Rillet can't be listed: each row a typed key, the reason in the intro `Label`.
+- `data`: the saved mapping as an object (the v36 rows converted), or `{}`.
+- Two DealHub fields may point to one Rillet field (maintainer, 2026-12-14): allowed; at sync time the first in page
+  order with a value wins and the other is warned (as v36).
+- Map Custom Fields reads both shapes: the object, and v36's rows (instances saved on v36 keep working until re-saved).
 
 ### 3. Rillet action "Update Invoice Metadata"
 

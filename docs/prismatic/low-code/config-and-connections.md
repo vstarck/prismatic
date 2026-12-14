@@ -222,6 +222,11 @@ Sources: https://prismatic.io/docs/components/code ; llms-full #229 Code Compone
   columns; no documented option widens a column (`trim` only narrows). An `Accordion` with a `detail` layout (fields two
   per line) gives every field room; its panel header (`elementLabelProp`) shows a `oneOf` column's **title**, not the
   stored value (playground and wizard, rillet v25). Scopes with spaces (`#/properties/DealHub Entity`) work.
+- **Observed (playground, 2026-12-14, custom fields variants):** on a root array Control, `options.disableAdd` and
+  `disableRemove` are ignored: the "Add to …" button and per-row delete icons still show. `readOnly: true` on an item
+  property is accepted. A `oneOf` dropdown offers **None** to clear it. A fixed set of rows without add/remove: an
+  object schema with one property per row, laid out as `HorizontalLayout [Label, Control label: false]`; the Label sits
+  a little higher than the dropdown (no documented option aligns them).
 - **Data Source Reset** controls what happens on reconfigure when the data source inputs change.
   **Never** (default) keeps the customer's previous data. **Prompt** offers a reset to the data source's `data`.
   **Always** overwrites with it. The YAML key is UNVERIFIED.
