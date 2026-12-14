@@ -24,7 +24,7 @@ const C = {
   branch: { isPublic: true, key: 'branch', version: 7 },
   crossFlow: { isPublic: true, key: 'cross-flow', version: 4 },
   stop: { isPublic: true, key: 'stop-execution', version: 5 },
-  rillet: { isPublic: false, key: 'rillet', version: 29 },
+  rillet: { isPublic: false, key: 'rillet', version: 30 },
   billy: { isPublic: false, key: 'dealhub-billy', version: 5 },
   loop: { isPublic: true, key: 'loop', version: 6 },
 };
@@ -530,7 +530,18 @@ export function integration() {
         userLevelConfigured: false,
       },
       {
-        elements: [{ type: 'configVar', value: 'Invoice Custom Fields' }],
+        // Campfire's page format: the text as HTML elements (regular weight), the form without text (rillet v30).
+        elements: [
+          { type: 'htmlElement', value: '<h2>Custom Fields</h2>' },
+          { type: 'htmlElement', value: '<p>Sync your DealHub custom fields to Rillet metadata fields.</p>' },
+          {
+            type: 'htmlElement',
+            value:
+              '<h3>Invoice</h3>\n<p>DealHub invoice custom fields → the Rillet invoice. Leave Rillet Field empty to skip a field. ' +
+              'Values are sent when the invoice is posted: fill them in DealHub before Post.</p>',
+          },
+          { type: 'configVar', value: 'Invoice Custom Fields' },
+        ],
         name: 'Custom Fields',
         tagline: '',
         userLevelConfigured: false,

@@ -20,6 +20,14 @@ configPages:
     tagline: ""
     userLevelConfigured: false
   - elements:
+      - type: htmlElement
+        value: <h2>Custom Fields</h2>
+      - type: htmlElement
+        value: <p>Sync your DealHub custom fields to Rillet metadata fields.</p>
+      - type: htmlElement
+        value: |-
+          <h3>Invoice</h3>
+          <p>DealHub invoice custom fields → the Rillet invoice. Leave Rillet Field empty to skip a field. Values are sent when the invoice is posted: fill them in DealHub before Post.</p>
       - type: configVar
         value: Invoice Custom Fields
     name: Custom Fields
@@ -413,7 +421,7 @@ flows:
           component: &a4
             isPublic: false
             key: rillet
-            version: 29
+            version: 30
           key: findInvoiceByExternalReference
         description: ""
         inputs:
