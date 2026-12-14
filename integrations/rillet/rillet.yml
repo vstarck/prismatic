@@ -421,7 +421,7 @@ flows:
           component: &a4
             isPublic: false
             key: rillet
-            version: 31
+            version: 32
           key: findInvoiceByExternalReference
         description: ""
         inputs:
