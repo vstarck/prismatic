@@ -19,10 +19,10 @@ Account custom fields (none in DealHub's UI yet; built generic for later), line 
 (dimensions), DealHub standard fields, updates after posting.
 
 ## Exit criteria
-- [ ] The "Custom Fields" page lists DealHub's invoice custom fields and Rillet's invoice metadata fields as dropdowns (instance wizard, DEV)
-- [ ] A DEV invoice posted with mapped custom fields shows the values as Rillet invoice metadata
+- [x] The "Custom Fields" page lists DealHub's invoice custom fields and Rillet's invoice metadata fields as dropdowns (instance wizard, DEV)
+- [x] A DEV invoice posted with mapped custom fields shows the values as Rillet invoice metadata
 - [ ] A custom field problem never fails the invoice; DealHub's message says what wasn't written
-- [ ] Tests (`npm test`, component vitest), component published, build sheet and importable YAML committed
+- [x] Tests (`npm test`, component vitest), component published, build sheet and importable YAML committed
 
 ## Tasks
 - [x] Spike: a page's data source sees the Billy connection in `context.configVars`; DealHub's schema lists the fields (2026-12-11)
@@ -30,9 +30,9 @@ Account custom fields (none in DealHub's UI yet; built generic for later), line 
 - [x] DEV event capture: STRING, PICKLIST and MULTISELECT values in a posted invoice's event (INV-000013, 2026-12-11)
 - [x] Plans: `docs/superpowers/plans/2026-12-11-rillet-custom-fields-{component,integration}.md` (2026-12-11)
 - [x] Component rillet v27 (DealHub module, Metadata Field Mapping, Update Invoice Metadata), published (2026-12-11)
-- [ ] Integration (page, Map/Note Custom Fields, write), release, end to end (v36 released 2026-12-11; end to end open)
+- [x] Integration (page, Map/Note Custom Fields, write), release, end to end (v36 released 2026-12-11; end to end on v37, 2026-12-14)
 - [x] Page layout B chosen in the playground; spec amended, plan written (2026-12-14)
-- [ ] rillet v29 (layout B) and integration v37 (reads both shapes), release, end to end
+- [x] rillet v29–v31 (layout B, page text, alignment) and integration v37 (new key), release, end to end (2026-12-14)
 
 ## Open questions
 - Will DealHub accounts carry custom fields for Rillet tenants, and from where? (Account section)
@@ -66,3 +66,4 @@ Account custom fields (none in DealHub's UI yet; built generic for later), line 
 - 2026-12-14: Config var renamed "Invoice Custom Fields" → "Invoice Custom Field Map" (maintainer: new key; no renameAttributes so no v36 array carries over). Merged (`26ad6d8`, 520 tests), backup `49302b0` (draft == alignment source), replace-import (approved; Prismatic warned the old var is gone, expected): re-export 0 diffs, 11 test URLs unchanged. Next: maintainer maps custom_field_1 → PO Reference and Finishes; run 21 re-sent; publish v37.
 - 2026-12-14: Designer: Custom Fields page saved (Finish works) as `{"custom_field_1":"metadata.po_reference"}` under the new key. Run 21 re-sent (`flows test --yes`, INV-TEST-1208-cf): Map Custom Fields → `metadata.po_reference` = "wrtitten value", warnings []; Find Invoice found it (`1dcbb0d3-…`, no second invoice); Update Invoice Metadata `held: false`; response 200 `{ id, tranId }` without `message`; Rillet `GET …/metadata` reads the value back. (The CLI ends with `status: timed-out` after the last step: its tail, not the flow.) Next: publish v37 (approval).
 - 2026-12-14: v37 published to DEV (approved) from `4b06c49` (draft == rillet.yml, 0 diffs; version id `SW50ZWdyYXRpb246NzliMzA3MWItZjEyYy00Y2M4LWEwOTQtOTliNDkyODZjYTI3`): layout B, page text, rillet v31, config var Invoice Custom Field Map. Next: maintainer updates the instance and maps custom_field_1 → PO Reference (new key, nothing carried over); end to end with CF1 filled before Post.
+- 2026-12-14: **End to end on the instance (v37)**, exit criteria 1, 2 and 4 met. INV-000014–16 posted with CF1 empty: the events carry `custom_field_1` with no `value` key, Map Custom Fields `hasMetadata: false`, no warnings (by design; but nothing in the logs says a mapped field arrived empty, so it looked like a failure). INV-000017 with CF1 = "test": three Invoice Posted runs (14:53:18 created it, 14:53:25 and 14:56:35 found it), each Map Custom Fields → `metadata.po_reference` = "test", Update Invoice Metadata `held: false`, warnings []; Rillet shows PO Reference = "test" (maintainer screenshot). Open: criterion 3 (a problem never fails the invoice; since 2026-12-11 the warning lives in the run's logs, not DealHub's message) has unit tests but no live run with a bad key.
