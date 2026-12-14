@@ -429,3 +429,6 @@ router's HMAC secret is committed.
 - The Invoice Posted event carries them as `dataPayload.invoice.customFields` (INV-000013, 2026-12-11), keyed by id.
   A multi-select's `value` is DealHub's text: selections joined `"; "` in pick order; `options` are plain strings (no ids).
   Unset fields come without `value`. Labels and options take any characters (tested with quotes, `<>`, `;`, `°`, `Ñ`).
+- In `GET /prismatic/schema?object=INVOICE`, `Invoice.properties.customFields` names each defined field under
+  `properties`. With **no field defined** it has only `{ type, additionalProperties }`, with no `properties` key (DEV
+  tenant 1526 after the maintainer deleted its three fields, 2026-12-14). The same shape is on `Account`, `Plan` and `Subscription`.
