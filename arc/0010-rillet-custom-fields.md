@@ -78,3 +78,9 @@ Account custom fields (none in DealHub's UI yet; built generic for later), line 
   `feat/rillet-custom-fields-stale` (520 tests). Waiting: push and publish v32.
 - 2026-12-14: rillet v32 published (record `5b586d8`); validate-yaml valid. Prismatic moved the designer test configuration reference again (`8c5c1f2e…`; build follows it, `3447b14`). Backup `fdb920d` (draft == v37 source except that reference), merged (`b708268`, 520 tests), replace-import (approved): re-export 0 diffs, 11 test URLs unchanged. Next: designer page check (three rows, no gap), publish v38, instance update and Finish.
 - 2026-12-14: v38 published to DEV (approved) from `b708268` (draft == rillet.yml, 0 diffs; version id `SW50ZWdyYXRpb246NTA5OTY2MzMtNzkwMC00MDdjLWE3YjEtNGMxMzUwZDRjMzVh`): rillet v32. Designer check skipped (its test instance has no stale key). Next: maintainer updates the instance, opens Custom Fields (three rows, no gap), Finish; mapping read back without `custom_field_1`.
+- 2026-12-14: The gap survived v38, so `custom_field_1` was not its cause. Maintainer's devtools: the wizard's
+  VerticalLayout is a MUI Grid `column wrap` container whose `grid-xs-true` rows (flex-grow 1) stretch to 151px around
+  107px of content. Turning off the select's `nowrap` removes it. **Firefox only** (Chrome shows no gap): ignored
+  (maintainer). The v31 "ghost" was probably the same layout: the hidden fourth row fits a wrapped column, UNVERIFIED.
+  v32 stays: a stale DealHub name is still a row an admin can't act on, and dropping it ends the warning. Notes in
+  `docs/prismatic/low-code/config-and-connections.md` §4.2.

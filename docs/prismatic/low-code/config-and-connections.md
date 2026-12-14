@@ -234,6 +234,12 @@ Sources: https://prismatic.io/docs/components/code ; llms-full #229 Code Compone
   data source's `data` converted from it, so how Prismatic picks the initial data is still unknown. Changing a form's
   shape therefore needs a new config var key (or a cleared value). The saved object leaves untouched rows out (none
   stored as `""` or `null`).
+- **Observed (instance wizard, 2026-12-14, rillet v31/v32, Firefox only):** a `VerticalLayout` renders as a MUI Grid
+  column container with `flex-flow: column wrap`, and each child is a `grid-xs-true` item, which has `flex-grow: 1`.
+  In Firefox the container came out taller than its rows: rows with filled `oneOf` dropdowns measured 151px for 107px
+  of content, which left empty gaps between rows. Turning off the select's `white-space: nowrap` in devtools removed
+  the gaps. Chrome shows no gap, so we left it alone (maintainer). On v31 a fourth row was also missing from view. That
+  fits the column wrapping into a hidden second column, but it wasn't checked (UNVERIFIED).
 - **Data Source Reset** controls what happens on reconfigure when the data source inputs change.
   **Never** (default) keeps the customer's previous data. **Prompt** offers a reset to the data source's `data`.
   **Always** overwrites with it. The YAML key is UNVERIFIED.
