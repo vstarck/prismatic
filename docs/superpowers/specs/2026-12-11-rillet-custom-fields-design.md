@@ -140,6 +140,12 @@ instead. Replaces "A saved DealHub name no longer in DealHub's list still gets a
 - DealHub lists none (it can't be listed, or has no field): every saved name keeps its row, unmarked, as before. An outage
   must not wipe the mapping, and the page can't tell "no field" from a bad answer.
 - Cost: a mapping to a renamed or deleted DealHub field is lost at the next Finish (it wasn't syncing anyway).
+- **Correction (same day, v38 on the instance):** neither the gap nor the removal works as written above. The gap was
+  a Firefox-only layout quirk, unrelated to the stale row. And Prismatic ignores the page's `data` once a value is
+  saved: the config var's Data Source Reset defaults to **Never**, which shows "the customer's previous selections".
+  So the stored stale key stays in the form, which has no row for it, and Finish saves it again. `data` only seeds a
+  first save. Removing stale keys from saved values is still open: quiet the sync's warning (planned), or try
+  `dataSourceReset: always` in the designer.
 
 ### 3. Rillet action "Update Invoice Metadata"
 

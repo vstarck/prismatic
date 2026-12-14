@@ -84,3 +84,10 @@ Account custom fields (none in DealHub's UI yet; built generic for later), line 
   (maintainer). The v31 "ghost" was probably the same layout: the hidden fourth row fits a wrapped column, UNVERIFIED.
   v32 stays: a stale DealHub name is still a row an admin can't act on, and dropping it ends the warning. Notes in
   `docs/prismatic/low-code/config-and-connections.md` §4.2.
+- 2026-12-14: **v32 didn't remove the key.** The instance on v38, saved by the maintainer in Chrome (23:47Z), still held
+  `custom_field_1`. Prismatic's docs ("Configuring data source reset behavior"): with customer data saved, Prismatic
+  "ignores the default `data` … in favor of the customer's previous selections" (Data Source Reset **Never**, the
+  default). Spec amendment corrected. Cleared by API (approved: `updateInstanceConfigVariables`, old values in
+  `.tmp/instance-cv-before.json`): the stored mapping is now the three keys only. Planned for 2026-12-15 (maintainer):
+  C, the sync logs a mapped name DealHub didn't send as info instead of a warning. Optional: try
+  `meta.dataSourceReset: always` (the key is in Xero's export) in the designer.
