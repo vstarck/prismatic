@@ -76,3 +76,4 @@ Account custom fields (none in DealHub's UI yet; built generic for later), line 
   rillet v32 (DealHub `74bc890`): when DealHub lists names, the rows and `data` hold only those; when it lists none,
   every saved row stays. 284 tests, builder check PASS, surface unchanged. Integration pinned to v32 on
   `feat/rillet-custom-fields-stale` (520 tests). Waiting: push and publish v32.
+- 2026-12-14: rillet v32 published (record `5b586d8`); validate-yaml valid. Prismatic moved the designer test configuration reference again (`8c5c1f2e…`; build follows it, `3447b14`). Backup `fdb920d` (draft == v37 source except that reference), merged (`b708268`, 520 tests), replace-import (approved): re-export 0 diffs, 11 test URLs unchanged. Next: designer page check (three rows, no gap), publish v38, instance update and Finish.
