@@ -54,3 +54,9 @@ Account custom fields (none in DealHub's UI yet; built generic for later), line 
   survives a save, can't be seen there (checked in the designer at release). Maintainer: go with B; two DealHub fields
   to one Rillet field allowed (first in page order wins, warned, as v36). Spec amended (§2), plan
   `docs/superpowers/plans/2026-12-14-rillet-custom-fields-layout-b.md` (rillet v29, integration v37).
+- 2026-12-14: Layout B built (plan executed inline; final review by a fresh reviewer: 1 Important fixed, unlisted DealHub
+  no longer marks saved rows gone). rillet v29 published from DealHub `fdaf1a0` (record `3fe061f`); validate-yaml valid.
+  Merged to main (`310a9f8`, 519 tests). Backup `363ded7` (draft == v36 source except the designer test configuration
+  reference, moved again by Prismatic to `12fa8448…`; build-yaml follows it, `8a9fe6d`). Replace-import (approved):
+  re-export == rillet.yml (0 diffs), 11 flow test URLs unchanged. Next: designer checks (page with v36's saved array,
+  None, run 21 re-sent), publish v37.
