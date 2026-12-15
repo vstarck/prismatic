@@ -98,3 +98,7 @@ Account custom fields (none in DealHub's UI yet; built generic for later), line 
   seems to have turned off account editing in DealHub (asked their developer). To learn: whether a CRM-mapped field
   becomes a custom field definition or reaches the account event (`account.customFields`?), only after an account
   syncs from Salesforce.
+- 2026-12-15: Account custom fields are not the invoice kind: they're defined in the DealHub CPQ project (publishing a
+  new project version) and filled from the CRM, while invoice ones are made in the billing UI (maintainer). Our page
+  reads billing's definitions, so a CPQ field won't show there unless billing carries it. Next question for DealHub:
+  does a CPQ account field reach the billing account / account event, and under which name?

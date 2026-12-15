@@ -432,3 +432,8 @@ router's HMAC secret is committed.
 - In `GET /prismatic/schema?object=INVOICE`, `Invoice.properties.customFields` names each defined field under
   `properties`. With **no field defined** it has only `{ type, additionalProperties }`, with no `properties` key (DEV
   tenant 1526 after the maintainer deleted its three fields, 2026-12-14). The same shape is on `Account`, `Plan` and `Subscription`.
+- **Account custom fields are another kind** (maintainer, from DealHub's backend, 2026-12-15). They're defined in the
+  DealHub (CPQ) project, which needs a new project version published, and are filled from the CRM through the Salesforce
+  integration's "Account Input Mapping" (DEV: "Account Custom1" ← `Account.Id`). Invoice custom fields are made in the
+  billing UI. On tenant 1526, neither `/customFieldDefinition/ACCOUNT` nor the ACCOUNT schema lists the CPQ field.
+  Whether its value ever reaches the billing account or the account event is unknown.
