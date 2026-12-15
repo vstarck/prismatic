@@ -161,3 +161,51 @@ test('mapAccountCustomFields: findField and valueOf are verbatim copies of map-c
     assert.equal(block(text('./map-account-custom-fields.cjs'), name), original, name);
   }
 });
+
+// --- Task 3: Note Account Custom Fields ---
+
+const noteAccountCustomFields = loadStep('note-account-custom-fields.cjs');
+
+const noteRun = async (mapped, update) => {
+  const logs = [];
+  const logger = Object.fromEntries(['info', 'warn', 'error', 'debug'].map((l) => [l, (m) => logs.push(`${l} ${m}`)]));
+  const stepResults = { mapAccountCustomFields: { results: mapped } };
+  if (update !== undefined) stepResults.updateCustomerMetadata = update;
+  const { data } = await noteAccountCustomFields({ logger, configVars: {} }, stepResults);
+  return { data, logs };
+};
+const MAPPED = { hasMetadata: true, metadata: { 'metadata.segment': 'E' }, cleared: [], warnings: [] };
+
+test('noteAccountCustomFields: all written or nothing mapped → no reasons, no log', async () => {
+  const written = await noteRun(MAPPED, { results: { metadata: { 'metadata.segment': 'E' } } });
+  assert.deepEqual(written, { data: { reasons: [] }, logs: [] });
+  const nothing = await noteRun({ hasMetadata: false, metadata: {}, cleared: [], warnings: [] });
+  assert.deepEqual(nothing, { data: { reasons: [] }, logs: [] });
+});
+
+test('noteAccountCustomFields: Rillet refused (ignored step error) → one warn naming the error text only', async () => {
+  const error = { message: 'Rillet VALIDATION_ERROR: PATCH /customers/x/metadata failed: HTTP 400', response: { data: 'SECRET-BODY' } };
+  for (const update of [{ error }, { results: { error } }]) {
+    const { data, logs } = await noteRun(MAPPED, update);
+    assert.deepEqual(data.reasons, [`Rillet refused them (${error.message})`]);
+    assert.deepEqual(logs, [`warn Account custom fields not written: Rillet refused them (${error.message}).`]);
+    assert.ok(!logs.join('').includes('SECRET-BODY'));
+  }
+  const { data } = await noteRun(MAPPED, {});
+  assert.deepEqual(data.reasons, ['Rillet gave no answer']);
+});
+
+test('noteAccountCustomFields: the map\'s warnings are joined with "; "', async () => {
+  const mapped = { ...MAPPED, warnings: ['a is longer than 256 characters', 'b not sent: k already takes a'] };
+  const { logs } = await noteRun(mapped, { results: { metadata: {} } });
+  assert.deepEqual(logs, ['warn Account custom fields not written: a is longer than 256 characters; b not sent: k already takes a.']);
+});
+
+test('noteAccountCustomFields: errorText is a verbatim copy of note-custom-fields.cjs', async () => {
+  const { readFileSync } = await import('node:fs');
+  const text = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
+  const block = (src) => src.match(/function errorText\([\s\S]*?\n}\n/)?.[0];
+  const original = block(text('./note-custom-fields.cjs'));
+  assert.ok(original);
+  assert.equal(block(text('./note-account-custom-fields.cjs')), original);
+});
