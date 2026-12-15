@@ -88,6 +88,6 @@ Account custom fields (none in DealHub's UI yet; built generic for later), line 
   `custom_field_1`. Prismatic's docs ("Configuring data source reset behavior"): with customer data saved, Prismatic
   "ignores the default `data` … in favor of the customer's previous selections" (Data Source Reset **Never**, the
   default). Spec amendment corrected. Cleared by API (approved: `updateInstanceConfigVariables`, old values in
-  `.tmp/instance-cv-before.json`): the stored mapping is now the three keys only. Planned for 2026-12-15 (maintainer):
+  `.tmp/instance-cv-before.json`): the stored mapping is now the three keys only; redeployed on v38 (approved, 2026-12-15T00:01Z). Planned for 2026-12-15 (maintainer):
   C, the sync logs a mapped name DealHub didn't send as info instead of a warning. Optional: try
   `meta.dataSourceReset: always` (the key is in Xero's export) in the designer.
