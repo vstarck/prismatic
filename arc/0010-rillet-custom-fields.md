@@ -102,3 +102,9 @@ Account custom fields (none in DealHub's UI yet; built generic for later), line 
   new project version) and filled from the CRM, while invoice ones are made in the billing UI (maintainer). Our page
   reads billing's definitions, so a CPQ field won't show there unless billing carries it. Next question for DealHub:
   does a CPQ account field reach the billing account / account event, and under which name?
+- 2026-12-15: How DealHub's other ERP integrations take account custom fields (read-only reviews). Campfire v12
+  ("Customer Custom Fields") and NetSuite (DealHub `origin/DealHub` 74987d9, "Account Field Mapping") both list them
+  from billing's `/prismatic/schema?object=ACCOUNT` (`Account.customFields.properties`). Both read the value from the
+  account event's `customFields`, keyed by id and matched by `name` → `value` (the invoice shape). Campfire falls back
+  to a typed name when none are listed. Neither has a CPQ or Salesforce path (NetSuite only matches accounts by
+  `crmId`). So a CPQ account field reaches any ERP only if billing carries it: the question for DealHub stands.
