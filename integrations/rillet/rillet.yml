@@ -30,6 +30,12 @@ configPages:
           <p>DealHub invoice custom fields → the Rillet invoice. Leave Rillet Field empty to skip a field. Values are sent when the invoice is posted: fill them in DealHub before Post.</p>
       - type: configVar
         value: Invoice Custom Field Map
+      - type: htmlElement
+        value: |-
+          <h3>Account</h3>
+          <p>DealHub account custom fields → the Rillet customer. Leave Rillet Field empty to skip a field. A value cleared in DealHub is cleared in Rillet.</p>
+      - type: configVar
+        value: Account Custom Field Map
     name: Custom Fields
     tagline: ""
     userLevelConfigured: false
@@ -427,7 +433,7 @@ flows:
           component: &a4
             isPublic: false
             key: rillet
-            version: 32
+            version: 33
           key: findInvoiceByExternalReference
         description: ""
         inputs:
@@ -3004,6 +3010,182 @@ flows:
                       value: getAccountInput.results.calledFromInvoicePosted
         name: Called From Invoice Posted
       - action:
+          component: *a1
+          key: runCode
+        description: ""
+        inputs:
+          code:
+            type: value
+            value: |
+              // DealHub account custom fields → Rillet customer metadata (design 2026-12-15): the page's mapping × the account's
+              // customFields. DealHub is the source of truth: a field it shows empty is cleared, but only from an account event (a
+              // copy carried by Invoice Posted or Credit Memo Sync may be older). Never fails the account: problems are warnings.
+              const MAX_LENGTH = 256;
+              const NONE = { hasMetadata: false, metadata: {}, cleared: [], warnings: [] };
+
+              module.exports = async ({ logger, configVars }, stepResults) => {
+                const input = stepResults.getAccountInput.results;
+                if (!stepResults.buildAccountResponse.results.customerId) return { data: NONE };
+
+                const warnings = [];
+                const rows = mappingRows(configVars["Account Custom Field Map"], warnings);
+                const customFields = input.customFields;
+                if (!rows.length || !customFields || typeof customFields !== "object") {
+                  if (rows.length) logger.info("Account custom fields: the account event carried none.");
+                  for (const warning of warnings) logger.warn(`Account custom fields: ${warning}`);
+                  return { data: { ...NONE, warnings } };
+                }
+                const fields = Object.values(customFields).filter((f) => f && typeof f === "object");
+
+                const metadata = {};
+                const source = {}; // Rillet key → the DealHub field that filled it
+                const emptyKeys = new Map(); // Rillet key → true while every field mapped to it is present and empty
+                for (const row of rows) {
+                  const field = findField(fields, row.dealhub);
+                  if (!field) {
+                    const sent = fields.map((f) => f.name).filter(Boolean);
+                    logger.info(`Account custom fields: DealHub sent no ${row.dealhub} (it sent ${sent.length ? sent.join(", ") : "none"}).`);
+                    emptyKeys.set(row.rillet, false);
+                    continue;
+                  }
+                  const text = valueOf(field);
+                  if (!text) {
+                    if (!emptyKeys.has(row.rillet)) emptyKeys.set(row.rillet, true);
+                    continue;
+                  }
+                  emptyKeys.set(row.rillet, false);
+                  if (text.length > MAX_LENGTH) {
+                    warnings.push(`${row.dealhub} is longer than ${MAX_LENGTH} characters`);
+                    continue;
+                  }
+                  if (row.rillet in metadata) {
+                    warnings.push(`${row.dealhub} not sent: ${row.rillet} already takes ${source[row.rillet]}`);
+                    continue;
+                  }
+                  metadata[row.rillet] = text;
+                  source[row.rillet] = row.dealhub;
+                }
+
+                const set = Object.keys(metadata);
+                const cleared = input.calledFromInvoicePosted === true
+                  ? []
+                  : [...emptyKeys].filter(([key, empty]) => empty && !(key in metadata)).map(([key]) => key);
+                for (const key of cleared) metadata[key] = null;
+
+                if (set.length) logger.info(`Account custom fields to write: ${set.join(", ")}`);
+                if (cleared.length) logger.info(`Account custom fields cleared: ${cleared.join(", ")}`);
+                for (const warning of warnings) logger.warn(`Account custom fields: ${warning}`);
+                return { data: { hasMetadata: Object.keys(metadata).length > 0, metadata, cleared, warnings } };
+              };
+
+              // The page's mapping as rows with both sides filled, in DealHub name order (as the page shows it): the object, or its
+              // JSON text. A `customFields.` prefix is tolerated.
+              function mappingRows(value, warnings) {
+                let saved = value;
+                if (typeof saved === "string") {
+                  if (!saved.trim()) return [];
+                  try {
+                    saved = JSON.parse(saved);
+                  } catch {
+                    warnings.push("the Account Custom Field Map is not valid JSON");
+                    return [];
+                  }
+                }
+                if (!saved || typeof saved !== "object" || Array.isArray(saved)) return [];
+                return Object.entries(saved)
+                  .sort(([a], [b]) => a.toLowerCase().localeCompare(b.toLowerCase()))
+                  .map(([dealhub, rillet]) => ({
+                    dealhub: String(dealhub ?? "").trim().replace(/^customFields\./, ""),
+                    rillet: String(rillet ?? "").trim(),
+                  }))
+                  .filter((row) => row.dealhub && row.rillet);
+              }
+
+              // The DealHub field by name, else by label, case-insensitively.
+              function findField(fields, wanted) {
+                const same = (n) => typeof n === "string" && n.toLowerCase() === wanted.toLowerCase();
+                return fields.find((f) => same(f.name)) ?? fields.find((f) => same(f.label));
+              }
+
+              // DealHub's value; else the selections joined "; " (as DealHub joins them). Single line, trimmed; "" when empty.
+              function valueOf(field) {
+                let text = typeof field.value === "string" ? field.value : field.value == null ? "" : String(field.value);
+                if (!text.trim() && Array.isArray(field.selections)) text = field.selections.map(String).join("; ");
+                return text.replace(/\s*[\r\n]+\s*/g, " ").trim();
+              }
+        name: Map Account Custom Fields
+      - action:
+          component: *a2
+          key: branchOnExpression
+        branches:
+          - name: "Yes"
+            steps:
+              - action:
+                  component: *a4
+                  key: updateCustomerMetadata
+                description: ""
+                errorConfig: *a6
+                inputs:
+                  connection:
+                    type: configVar
+                    value: Rillet Connection
+                  customerId:
+                    type: reference
+                    value: buildAccountResponse.results.customerId
+                  metadata:
+                    type: reference
+                    value: mapAccountCustomFields.results.metadata
+                name: Update Customer Metadata
+          - name: Else
+            steps: []
+        description: ""
+        inputs:
+          conditions:
+            type: complex
+            value:
+              - name: "Yes"
+                type: complex
+                value:
+                  - and
+                  - - isTrue
+                    - name: ""
+                      type: reference
+                      value: mapAccountCustomFields.results.hasMetadata
+        name: Has Account Custom Fields
+      - action:
+          component: *a1
+          key: runCode
+        description: ""
+        inputs:
+          code:
+            type: value
+            value: |
+              // What the account custom fields write left undone (design 2026-12-15): one warning in the run's log. Never changes
+              // Account Sync's answer. Update Customer Metadata ignores its errors, so Prismatic puts an `error` on its result
+              // (shape unverified: both places read, as Note Custom Fields).
+              module.exports = async ({ logger }, stepResults) => {
+                const mapped = stepResults.mapAccountCustomFields.results;
+                const reasons = [...(mapped.warnings ?? [])];
+
+                if (mapped.hasMetadata) {
+                  const step = stepResults.updateCustomerMetadata;
+                  const error = step?.error ?? step?.results?.error;
+                  if (error) reasons.push(`Rillet refused them (${errorText(error)})`);
+                  else if (!step?.results) reasons.push("Rillet gave no answer");
+                }
+
+                if (reasons.length) logger.warn(`Account custom fields not written: ${reasons.join("; ")}.`);
+                return { data: { reasons } };
+              };
+
+              // The error's own text, or its HTTP status; never the whole object (it can carry headers and response bodies).
+              function errorText(error) {
+                if (typeof error === "string" && error.trim()) return error.trim();
+                if (typeof error?.message === "string" && error.message.trim()) return error.message.trim();
+                return error?.status ? `HTTP ${error.status}` : "no reason given";
+              }
+        name: Note Account Custom Fields
+      - action:
           component: *a3
           key: stopExecution
         description: ""
@@ -4856,4 +5038,44 @@ requiredConfigVars:
         type: value
         value: Invoice Custom Field Map
     key: Invoice Custom Field Map
+    orgOnly: false
+  - dataSource:
+      component: *a4
+      key: metadataMapping
+    dataType: jsonForm
+    defaultValue: ""
+    inputs:
+      connection:
+        meta: *a11
+        type: configVar
+        value: Rillet Connection
+      contextValue:
+        meta: *a11
+        type: value
+        value: ""
+      dealhubBillyConnection:
+        meta: *a11
+        type: configVar
+        value: Dealhub Billy Connection
+      dealhubConnection:
+        meta: *a11
+        type: value
+        value: Dealhub Billy Connection
+      dealhubObject:
+        meta: *a11
+        type: value
+        value: ACCOUNT
+      keyColumn:
+        meta: *a11
+        type: value
+        value: DealHub Custom Field
+      rilletEntityType:
+        meta: *a11
+        type: value
+        value: CUSTOMER
+      savedRowsConfigVar:
+        meta: *a11
+        type: value
+        value: Account Custom Field Map
+    key: Account Custom Field Map
     orgOnly: false

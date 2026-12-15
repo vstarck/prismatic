@@ -24,7 +24,7 @@ const C = {
   branch: { isPublic: true, key: 'branch', version: 7 },
   crossFlow: { isPublic: true, key: 'cross-flow', version: 4 },
   stop: { isPublic: true, key: 'stop-execution', version: 5 },
-  rillet: { isPublic: false, key: 'rillet', version: 32 },
+  rillet: { isPublic: false, key: 'rillet', version: 33 },
   billy: { isPublic: false, key: 'dealhub-billy', version: 5 },
   loop: { isPublic: true, key: 'loop', version: 6 },
 };
@@ -309,6 +309,16 @@ const dealhubAccountSync = flow('Account Sync', 'DealHub → Rillet: finds the R
     }, IGNORE_ERRORS),
     code('Check Account Callback', 'check-account-callback.cjs'),
   ], []),
+  // Account custom fields (design 2026-12-15): after the answer is built and sent, so they never change it.
+  code('Map Account Custom Fields', 'map-account-custom-fields.cjs'),
+  ifTrue('Has Account Custom Fields', 'mapAccountCustomFields.results.hasMetadata', [
+    step(C.rillet, 'updateCustomerMetadata', 'Update Customer Metadata', {
+      connection: cv('Rillet Connection'),
+      customerId: ref('buildAccountResponse.results.customerId'),
+      metadata: ref('mapAccountCustomFields.results.metadata'),
+    }, IGNORE_ERRORS),
+  ], []),
+  code('Note Account Custom Fields', 'note-account-custom-fields.cjs'),
   respond('Return Account Response', 'buildAccountResponse.results.response'),
 ]);
 
@@ -490,26 +500,33 @@ const requiredConfigVars = [
   rilletForm('Entity Subsidiary Mapping'),
   // Custom fields (design 2026-12-11): DealHub invoice custom field → Rillet invoice metadata, both from dropdowns; the
   // DealHub list comes from the Billy connection (the form reads it from the instance's config vars). Optional.
-  {
+  // Not "Invoice Custom Fields": v36's stored array blocks the wizard against v29's object schema (2026-12-14).
+  metadataForm('Invoice Custom Field Map', 'INVOICE', 'INVOICE'),
+  // Account custom fields (design 2026-12-15): DealHub account custom field → Rillet customer metadata. Optional.
+  metadataForm('Account Custom Field Map', 'CUSTOMER', 'ACCOUNT'),
+];
+
+// A Custom Fields page form: the rillet component's Metadata Field Mapping for one Rillet record and DealHub object.
+function metadataForm(key, rilletEntityType, dealhubObject) {
+  return {
     dataSource: { component: C.rillet, key: 'metadataMapping' },
     dataType: 'jsonForm',
     defaultValue: '',
     inputs: {
       connection: { meta: HIDDEN, ...cv('Rillet Connection') },
       contextValue: { meta: HIDDEN, ...value('') },
-      rilletEntityType: { meta: HIDDEN, ...value('INVOICE') },
-      dealhubObject: { meta: HIDDEN, ...value('INVOICE') },
+      rilletEntityType: { meta: HIDDEN, ...value(rilletEntityType) },
+      dealhubObject: { meta: HIDDEN, ...value(dealhubObject) },
       dealhubConnection: { meta: HIDDEN, ...value('Dealhub Billy Connection') },
       // v28: wired like the spike's page; context.configVars alone didn't carry the scoped connection (designer, 2026-12-11).
       dealhubBillyConnection: { meta: HIDDEN, ...cv('Dealhub Billy Connection') },
       keyColumn: { meta: HIDDEN, ...value('DealHub Custom Field') },
-      savedRowsConfigVar: { meta: HIDDEN, ...value('Invoice Custom Field Map') },
+      savedRowsConfigVar: { meta: HIDDEN, ...value(key) },
     },
-    // Not "Invoice Custom Fields": v36's stored array blocks the wizard against v29's object schema (2026-12-14).
-    key: 'Invoice Custom Field Map',
+    key,
     orgOnly: false,
-  },
-];
+  };
+}
 
 export function integration() {
   return {
@@ -542,6 +559,13 @@ export function integration() {
               'Values are sent when the invoice is posted: fill them in DealHub before Post.</p>',
           },
           { type: 'configVar', value: 'Invoice Custom Field Map' },
+          {
+            type: 'htmlElement',
+            value:
+              '<h3>Account</h3>\n<p>DealHub account custom fields → the Rillet customer. Leave Rillet Field empty to skip a field. ' +
+              'A value cleared in DealHub is cleared in Rillet.</p>',
+          },
+          { type: 'configVar', value: 'Account Custom Field Map' },
         ],
         name: 'Custom Fields',
         tagline: '',
