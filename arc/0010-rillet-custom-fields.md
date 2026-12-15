@@ -91,3 +91,10 @@ Account custom fields (none in DealHub's UI yet; built generic for later), line 
   `.tmp/instance-cv-before.json`): the stored mapping is now the three keys only; redeployed on v38 (approved, 2026-12-15T00:01Z). Planned for 2026-12-15 (maintainer):
   C, the sync logs a mapped name DealHub didn't send as info instead of a warning. Optional: try
   `meta.dataSourceReset: always` (the key is in Xero's export) in the designer.
+- 2026-12-15: Account custom fields (open question): DealHub enabled the Salesforce integration on DEV and mapped one
+  field in its "Account Input Mapping" ("Account Custom1" ← `Account.Id`, type id; maintainer screenshot of their
+  backend). Tenant 1526 still has **no** account custom field: `/prismatic/schema?object=ACCOUNT` lists no
+  `customFields` properties and `GET /customFieldDefinition/ACCOUNT` is empty (both read-only). Enabling Salesforce
+  seems to have turned off account editing in DealHub (asked their developer). To learn: whether a CRM-mapped field
+  becomes a custom field definition or reaches the account event (`account.customFields`?), only after an account
+  syncs from Salesforce.
