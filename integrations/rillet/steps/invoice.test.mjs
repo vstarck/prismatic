@@ -33,7 +33,7 @@ test('getInvoicePayload builds the Account Sync request', async () => {
     customerExternalId: 'TENANT-0001',
     syncSourceId: 'INV-1001',
     dataPayload: {
-      account: { id: 'ACCT-0001', name: 'Acme Test Inc.', updatedOn: 1793952000 },
+      account: { id: 'ACCT-0001', name: 'Acme Test Inc.', updatedOn: 1793952000, customFields: null },
       accountSyncData: { objectType: 'ACCOUNT', erpInternalId: 'CUS-9' },
       billingAddress: { streetAddressLine1: '100 Test Avenue', city: 'Testville', state: 'CA', zipcode: '90000', country: 'US' },
       billingEmail: 'billing@example.com',
