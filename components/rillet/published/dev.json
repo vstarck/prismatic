@@ -1,9 +1,9 @@
 {
-  "version": 32,
-  "signature": "d74d6e697bcda97419c93d1dae69e317838096f9",
-  "date": "2026-12-14T19:40:51.768Z",
-  "componentCommit": "74bc8901d9e7a0ffa1365879ca0c0814731f3a7d",
-  "repoCommit": "bec225e3825e0f36906a29d7e304b5d2d49a8e74",
+  "version": 33,
+  "signature": "a2186c950281373605bc03e86b70afebb4b8d80c",
+  "date": "2026-12-15T15:06:41.752Z",
+  "componentCommit": "cd13901a7b19052ab743c16171389afea7129e71",
+  "repoCommit": "122922d62e43a3b3ccf0f635ba8a7a87dcb172a1",
   "surface": {
     "actions": {
       "addFieldValues": {
@@ -273,6 +273,22 @@
             "required": true
           },
           "fields": {
+            "type": "code",
+            "required": true
+          }
+        }
+      },
+      "updateCustomerMetadata": {
+        "inputs": {
+          "connection": {
+            "type": "connection",
+            "required": true
+          },
+          "customerId": {
+            "type": "string",
+            "required": true
+          },
+          "metadata": {
             "type": "code",
             "required": true
           }

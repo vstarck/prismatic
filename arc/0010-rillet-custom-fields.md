@@ -108,3 +108,9 @@ Account custom fields (none in DealHub's UI yet; built generic for later), line 
   account event's `customFields`, keyed by id and matched by `name` → `value` (the invoice shape). Campfire falls back
   to a typed name when none are listed. Neither has a CPQ or Salesforce path (NetSuite only matches accounts by
   `crmId`). So a CPQ account field reaches any ERP only if billing carries it: the question for DealHub stands.
+- 2026-12-15: Account custom fields design approved (`docs/superpowers/specs/2026-12-15-rillet-account-custom-fields-design.md`,
+  `e0eb9bd`). DealHub is the source of truth (their developer), so a value cleared in DealHub is cleared in Rillet, but
+  only from account events (option B). rillet v33 published (DealHub `7e77ef0`, `cd13901`; record on
+  `feat/rillet-account-custom-fields`): Update Customer Metadata, and the page says plainly when DealHub answered with
+  no field. 295 tests, builder check PASS, surface `+updateCustomerMetadata`; final review (opus): 0 Critical/Important,
+  4 minors in TODO. Next: the integration plan (page section, Map Account Custom Fields, flows).

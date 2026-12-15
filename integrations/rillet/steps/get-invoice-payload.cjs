@@ -46,7 +46,7 @@ module.exports = async ({ logger, configVars }, stepResults) => {
         customerExternalId: data.customerExternalId || null,
         syncSourceId: invoice.invoiceNumber,
         dataPayload: {
-          account: pick(account, ["id", "name", "updatedOn"]),
+          account: { ...pick(account, ["id", "name", "updatedOn"]), customFields: customFieldsOf(dataPayload.account, data.account) },
           accountSyncData: pick(dataPayload.accountSyncData || {}, ["objectType", "erpInternalId"]),
           billingAddress: invoice.billingContact?.address ?? null,
           billingEmail: invoice.billingContact?.email ?? null,
@@ -55,6 +55,12 @@ module.exports = async ({ logger, configVars }, stepResults) => {
     },
   };
 };
+
+// The account's custom fields (account custom fields design 2026-12-15): dataPayload.account's, else the envelope's.
+function customFieldsOf(...accounts) {
+  const found = accounts.find((a) => a?.customFields && typeof a.customFields === "object");
+  return found ? found.customFields : null;
+}
 
 function pick(object, keys) {
   return Object.fromEntries(keys.map((key) => [key, object[key] ?? null]));

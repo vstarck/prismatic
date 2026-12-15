@@ -58,7 +58,7 @@ module.exports = async ({ logger, configVars }, stepResults) => {
         syncSourceId: number,
         syncSourceDocument: document, // Account Sync's failure names the memo, not an invoice
         dataPayload: {
-          account: pick(account, ["id", "name", "updatedOn"]),
+          account: { ...pick(account, ["id", "name", "updatedOn"]), customFields: customFieldsOf(dataPayload.account, data.account) },
           accountSyncData: pick(dataPayload.accountSyncData || {}, ["objectType", "erpInternalId"]),
           billingAddress: null,
           billingEmail: null,
@@ -67,6 +67,12 @@ module.exports = async ({ logger, configVars }, stepResults) => {
     },
   };
 };
+
+// The account's custom fields (account custom fields design 2026-12-15): dataPayload.account's, else the envelope's.
+function customFieldsOf(...accounts) {
+  const found = accounts.find((a) => a?.customFields && typeof a.customFields === "object");
+  return found ? found.customFields : null;
+}
 
 function pick(object, keys) {
   return Object.fromEntries(keys.map((key) => [key, object[key] ?? null]));

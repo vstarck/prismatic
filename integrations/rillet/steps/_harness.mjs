@@ -9,6 +9,7 @@ export const CONFIG_VARS = {
   'Entity Subsidiary Mapping': [{ 'DealHub Entity': 'ENT-0001', 'Rillet Subsidiary': 'SUB-1' }],
   'Rillet SKU Field': 'DealHub SKU',
   'Invoice Custom Field Map': [],
+  'Account Custom Field Map': {},
 };
 
 const silent = { info() {}, warn() {}, error() {}, debug() {} };

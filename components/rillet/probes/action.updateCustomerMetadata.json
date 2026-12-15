@@ -1,0 +1,66 @@
+{
+  "connection": {
+    "key": "rilletApiKey",
+    "values": {
+      "environment": "sandbox"
+    }
+  },
+  "cases": [
+    {
+      "name": "written",
+      "expect": "success",
+      "inputs": {
+        "customerId": "0199e21a-14c2-7abc-9d3e-112233445566",
+        "metadata": "{\"metadata.segment\":\"Enterprise\"}"
+      },
+      "http": [
+        {
+          "method": "PATCH",
+          "url": "https://sandbox.api.rillet.com/customers/0199e21a-14c2-7abc-9d3e-112233445566/metadata",
+          "status": 200,
+          "body": {
+            "metadata": {
+              "metadata.segment": "Enterprise"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "cleared",
+      "expect": "success",
+      "inputs": {
+        "customerId": "0199e21a-14c2-7abc-9d3e-112233445566",
+        "metadata": "{\"metadata.segment\":null}"
+      },
+      "http": [
+        {
+          "method": "PATCH",
+          "url": "https://sandbox.api.rillet.com/customers/0199e21a-14c2-7abc-9d3e-112233445566/metadata",
+          "status": 200,
+          "body": {
+            "metadata": {}
+          }
+        }
+      ]
+    },
+    {
+      "name": "unknown key",
+      "expect": "error",
+      "inputs": {
+        "customerId": "0199e21a-14c2-7abc-9d3e-112233445566",
+        "metadata": "{\"metadata.unknown\":\"x\"}"
+      },
+      "http": [
+        {
+          "method": "PATCH",
+          "url": "https://sandbox.api.rillet.com/customers/0199e21a-14c2-7abc-9d3e-112233445566/metadata",
+          "status": 400,
+          "body": {
+            "detail": "Unknown metadata key for {{PII}}"
+          }
+        }
+      ]
+    }
+  ]
+}

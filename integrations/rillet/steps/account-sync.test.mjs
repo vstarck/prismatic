@@ -134,6 +134,7 @@ test('account-sync-input: reads the router event (Order Executed)', async () => 
     syncSourceDocument: null,
     objectUpdatedOn: 1796300000000,
     calledFromInvoicePosted: false,
+    customFields: null,
     idempotencyKey: 'dealhub:account:ACCT-OE-1',
   });
 });
