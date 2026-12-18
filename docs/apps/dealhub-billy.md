@@ -196,7 +196,7 @@ required to access this resource." So not (yet) a `/prismatic/` endpoint there; 
 `/prismatic/entities` and `/prismatic/entity` are 404 signed and unsigned (the path, not the auth).
 
 **NetSuite "Account Sync" (DealHub's own, read 2026-12-03):** DealHub's repo, branch `DEV-52862` (`df8e1b7`,
-vbodak, 2026-11-30; also `DEV-51775` `a027bac`), `integrations/netsuite/net-suite-export.yml` flow #9; **not merged**
+vbodak, 2026-11-30; also `DEV-51775` `a027bac`), `integrations/netsuite/net-suite-export.yml` flow #9; **not merged** then, merged into `DealHub` since (PR #69, `db6947c`; branch deleted, seen 2026-12-18)
 into `DealHub`/`master`. Synchronous, 38 steps. What it does:
 - Envelope: `body.data.dataPayload` = `{ account, accountSyncData, billingAddress, shippingAddress, entity | entities }`,
   plus `CustomerExternalId`, `EventType` (default "Account Sync"), `SyncSourceId`, `Id` (account id),
