@@ -35,7 +35,8 @@ Account custom fields (none in DealHub's UI yet; built generic for later), line 
 - [x] rillet v29–v31 (layout B, page text, alignment) and integration v37 (new key), release, end to end (2026-12-14)
 
 ## Open questions
-- Will DealHub accounts carry custom fields for Rillet tenants, and from where? (Account section)
+- ~~Will DealHub accounts carry custom fields for Rillet tenants, and from where? (Account section)~~ Not without a
+  Billy change (2026-12-18, log).
 
 ## Log
 - 2026-12-11: Arc opened. Maintainer picked approach A (dropdowns on both sides; the DealHub part behind a module with a contract; "the component knows only Rillet" is a guideline). Spike passed (approved imports; backup `d20114f`; draft restored, 0 diffs). Builder check raised four questions: event shape and picklist `selections` (to capture on DEV), Resync after SUCCESS (DealHub refuses it: values missed at Post are fixed by hand in Rillet, builder's call), instance wizard vs designer (checked at release; typed fallback).
@@ -132,3 +133,8 @@ Account custom fields (none in DealHub's UI yet; built generic for later), line 
   (`/customFieldDefinition/ACCOUNT` → `[]`, the schema, `/accounts/{id}`). Waiting: the field created as a **billing**
   ACCOUNT custom field and filled on Newac22 → then case A (map on the page, save the account, show it in Rillet,
   15–30 min). Demo fallback: the 2026-12-15 designer runs.
+- 2026-12-18: **Account custom fields off the table** (maintainer). DealHub's developer, from their code: a CPQ field
+  ("Account Custom1") is stored on the Billy account as *attributes*, which neither the Subskribe account API, `/schema`
+  nor the sync to Prismatic exposes; supporting it needs a Billy change plus a CPQ endpoint for the field list (details
+  in `docs/apps/dealhub-billy.md`). Case C was right: nothing to fix on our side. v39's Account section and Account Sync
+  wiring stay dormant (map `{}`, writes nothing); their deferred minors parked under Later in TODO.

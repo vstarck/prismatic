@@ -31,5 +31,6 @@ right now, and when is it done?"
 | [0007](0007-rillet-payments.md) | Rillet payments ⇄ DealHub | active |
 | [0008](0008-rillet-account-sync.md) | Rillet account sync ⇄ DealHub | active |
 | [0009](0009-rillet-credit-memos.md) | Rillet credit memos (DealHub → Rillet) | active |
+| [0010](0010-rillet-custom-fields.md) | Rillet custom fields (DealHub → Rillet metadata) | active |
 
 Open items across all arcs: [`TODO.md`](../TODO.md).

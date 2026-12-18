@@ -9,6 +9,9 @@ already has a customer metadata field, "Segment" (`metadata.segment`).
 `customFields` and billing's `GET /accounts/{id}` has `customFields: {}`. Asked DealHub to create the field as a
 **billing** ACCOUNT custom field (arc 0010 log). Once `.tmp/acf-check.sh` lists it in §1, go on from §2.
 
+**Status 2026-12-18: parked.** DealHub's developer: CPQ fields are Billy account *attributes*, which nothing
+Prismatic reads exposes; support needs a Billy change (`docs/apps/dealhub-billy.md`). Keep this runbook for if they ship it.
+
 ## 0. Before their answer
 
 - Ask DealHub's developer whether "Account Custom1" (a CPQ field filled from Salesforce) is copied onto the

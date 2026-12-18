@@ -444,3 +444,9 @@ router's HMAC secret is committed.
   `/customFieldDefinition/ACCOUNT` is `[]`. So a CPQ account field doesn't reach billing. NetSuite (both
   `origin/DealHub` and `DEV-52862`'s Account Sync) and Campfire read the event's `account.customFields` only, so
   no ERP integration would see it either. It must exist as a billing ACCOUNT custom field (question sent to DealHub).
+- **Why (DealHub developer, from their code, via the maintainer, 2026-12-18).** CPQ sends a CRM field's value to
+  Billy, which stores it on the account as **attributes**, a Billy addition made only for the CPQ integration. The
+  Subskribe account API doesn't expose attributes, `/schema` lists only Billy custom fields (`custom_field_definition`,
+  none on ACCOUNT here), and the sync to Prismatic doesn't carry them. Supporting them needs a Billy change: the values
+  are easy (already in Billy), but the field list (names, labels, types) is known only to CPQ, so CPQ needs a new
+  endpoint that Billy calls. Not planned on our side.
