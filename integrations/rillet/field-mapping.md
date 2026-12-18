@@ -54,8 +54,8 @@ selection: those exist only on `FULL` invoices. Metadata is written after the cr
 | `exchangeRate`, `exchangeRateDate`, `exchangeRateId` | no | `exchange_rate` `{ base, target, rate, date }` | ❌ Rillet applies its own rate (PRD) |
 | `functional*` totals | no | — | — |
 | `customFields` | yes | invoice metadata | ✅ arc 0010 |
-| `purchaseOrderNumber` | no | invoice metadata only | ❌ |
-| `note` | no | invoice metadata only | ❌ |
+| `purchaseOrderNumber` | yes (INV-000015, INV-000016, 2026-12-14) | invoice metadata only | ❌ |
+| `note` | yes (INV-000016) | invoice metadata only | ❌ |
 | `taxTransactionCode` | no | metadata at most | ❌ |
 | `resellerAccountId` | no | — (a customer family?) | ❌ TARGET Q17 |
 | `subscriptionId` | yes | — (Rillet contracts out of scope) | — |
