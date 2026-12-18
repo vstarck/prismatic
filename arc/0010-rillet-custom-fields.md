@@ -164,3 +164,8 @@ Account custom fields (none in DealHub's UI yet; built generic for later), line 
   `SW50ZWdyYXRpb246ODZkMGUzN2ItZTFiNC00MTU0LTkyNzEtNDExMThjMzlkNmQw`): invoice standard fields, rillet v34. Next:
   maintainer updates the instance, maps Purchase Order Number → PO Number (and tries Finish with an empty added row);
   end to end with a DealHub invoice carrying a PO.
+- 2026-12-18: Subsidiaries **Notes** (design `docs/superpowers/specs/2026-12-18-rillet-mapping-notes-design.md`; maintainer's
+  case: ENT-1 and DHUS both → "Dealhub Sandbox (USD)"; panel header stays the subsidiary, option B) + standard field
+  follow-ups ("Invoice fields" wording, typed `generatedBy` refused). Built natively (plan
+  `docs/superpowers/plans/2026-12-18-rillet-mapping-notes.md`): DealHub `d107054` (rillet v35, not yet published), ours
+  `754f9a2` (557 tests). Final review (fable): ready, 6 minors. Next: push + publish v35, validate-yaml, merge, release v41.
