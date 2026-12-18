@@ -146,3 +146,10 @@ Account custom fields (none in DealHub's UI yet; built generic for later), line 
   dropdowns, None, delete icons); **accordion chosen** (consistent with Subsidiaries, room per row), header = the DealHub
   field's title. New: an optional multi-line **Notes** per row (admin comment, never synced); spec amended. `options.multi`
   variant sent to the playground.
+- 2026-12-18: **Invoice standard fields built** (plan `docs/superpowers/plans/2026-12-18-rillet-standard-fields.md`, native
+  execution; final review (fable): ready, 0 Critical/Important, 10 minors in the plan ledger). rillet v34 published
+  (DealHub `7d903d5`, `750485f`; record `c04cf3d`): Metadata Field Mapping `rows: standard` (accordion, DealHub/Rillet
+  dropdowns, multi-line Notes). Integration: "Invoice Standard Field Map" below the custom form; Map Custom Fields reads
+  it (custom first) and checks taken keys by own property. Prismatic moved the test configuration reference again
+  (`34cf5b27…`, `81c9733`). Backup `5ef6914`, merged (`60f30d1`, 552 tests, validate-yaml valid), replace-import
+  (approved): re-export 0 diffs, 11 test URLs unchanged. Next: designer check, publish v40, instance, PO end to end.
