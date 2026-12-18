@@ -138,3 +138,7 @@ Account custom fields (none in DealHub's UI yet; built generic for later), line 
   nor the sync to Prismatic exposes; supporting it needs a Billy change plus a CPQ endpoint for the field list (details
   in `docs/apps/dealhub-billy.md`). Case C was right: nothing to fix on our side. v39's Account section and Account Sync
   wiring stay dormant (map `{}`, writes nothing); their deferred minors parked under Later in TODO.
+- 2026-12-18: **Invoice standard fields** (maintainer): PO number (seen in INV-000015/16 events) and other DealHub invoice
+  fields → Rillet invoice metadata. Design `docs/superpowers/specs/2026-12-18-rillet-standard-fields-design.md`
+  (approach 2: a second form "Invoice Standard Field Map" below the custom one, rows added by the admin, dropdowns both
+  sides; one metadata write). Account version later, if the format holds.
