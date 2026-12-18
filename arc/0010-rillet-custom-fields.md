@@ -169,3 +169,7 @@ Account custom fields (none in DealHub's UI yet; built generic for later), line 
   follow-ups ("Invoice fields" wording, typed `generatedBy` refused). Built natively (plan
   `docs/superpowers/plans/2026-12-18-rillet-mapping-notes.md`): DealHub `d107054` (rillet v35, not yet published), ours
   `754f9a2` (557 tests). Final review (fable): ready, 6 minors. Next: push + publish v35, validate-yaml, merge, release v41.
+- 2026-12-18: rillet v35 published (record `9c62603`), validate-yaml valid. Prismatic moved the test configuration
+  reference again (`bdd25fc6…`, `f68d317`). Backup `e0b35b0`, merged (`6670666`, 557 tests), replace-import (approved):
+  re-export 0 diffs, 11 test URLs unchanged. Next: designer check (Subsidiaries Notes; the saved table opens and saves),
+  publish v41, instance, the ENT-1/DHUS note.
