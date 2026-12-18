@@ -191,6 +191,14 @@ test("syncPayment uses the bank account of the invoice's subsidiary", async () =
   }
 });
 
+// Notes (design 2026-12-18): a Subsidiaries row with Notes sends the same bank account.
+test("syncPayment: a row's Notes changes nothing", async () => {
+  const calls = stubFetch(dealhub([]));
+  const rows = ROWS.map((row) => ({ ...row, Notes: 'ENT-1 keeps the old invoices; DHUS replaces it' }));
+  await runLogged(syncPayment, ukItem(), BILLY, { 'Entity Subsidiary Mapping': rows });
+  assert.equal(sentBankAccount(calls), 'BANK-UK');
+});
+
 test("syncPayment sends no bank account when the subsidiary's rows have none, ignoring the old setting", async () => {
   const uk = { 'DealHub Entity': 'DHUK', 'Rillet Subsidiary': 'sub-uk' };
   const cases = [

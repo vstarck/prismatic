@@ -148,3 +148,24 @@ test('the log names what is written', async () => {
   for (const key of ['metadata.cf1', 'metadata.po', 'metadata.note']) assert.ok(info[0].includes(key), key);
   assert.equal(info[0].includes('123456'), false);
 });
+
+// Follow-ups of the final review (2026-12-18): personal data never leaves, even typed; the warnings say "Invoice fields".
+test('personal data is never sent, even typed', async () => {
+  const { lines, logger } = recorder();
+  const result = await map({
+    standard: [{ 'DealHub Field': 'generatedBy', 'Rillet Field': 'metadata.by' }],
+    change: (invoice) => (invoice.generatedBy = 'someone@example.com'),
+    logger,
+  });
+  assert.deepEqual(result.metadata, {});
+  assert.deepEqual(result.warnings, ['generatedBy not sent: personal data']);
+  assert.equal(lines.some((line) => line.includes('example.com')), false);
+});
+
+test('warnings say Invoice fields', async () => {
+  const { lines, logger } = recorder();
+  await map({ standard: [{ 'DealHub Field': 'note', 'Rillet Field': 'metadata.note' }], change: (i) => (i.note = 'z'.repeat(300)), logger });
+  const warns = lines.filter((line) => line.startsWith('warn: '));
+  assert.equal(warns.length, 1);
+  assert.ok(warns[0].startsWith('warn: Invoice fields: '), warns[0]);
+});

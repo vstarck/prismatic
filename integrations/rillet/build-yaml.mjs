@@ -24,7 +24,7 @@ const C = {
   branch: { isPublic: true, key: 'branch', version: 7 },
   crossFlow: { isPublic: true, key: 'cross-flow', version: 4 },
   stop: { isPublic: true, key: 'stop-execution', version: 5 },
-  rillet: { isPublic: false, key: 'rillet', version: 34 },
+  rillet: { isPublic: false, key: 'rillet', version: 35 },
   billy: { isPublic: false, key: 'dealhub-billy', version: 5 },
   loop: { isPublic: true, key: 'loop', version: 6 },
 };
@@ -510,7 +510,7 @@ const requiredConfigVars = [
 ];
 
 // A Custom Fields page form: the rillet component's Metadata Field Mapping for one Rillet record and DealHub object;
-// rows 'custom' (one fixed row per custom field) or 'standard' (rows the admin adds, rillet v34).
+// rows 'custom' (one fixed row per custom field) or 'standard' (rows the admin adds, rillet v34+).
 function metadataForm(key, rilletEntityType, dealhubObject, { rows = 'custom', keyColumn = 'DealHub Custom Field' } = {}) {
   return {
     dataSource: { component: C.rillet, key: 'metadataMapping' },
@@ -537,7 +537,7 @@ export function integration() {
   return {
     category: 'Accounting & Finance',
     // The designer's test configuration, as Prismatic's export carries it since 2026-12-09 (kept on import: maintainer).
-    configuration: { instance: { version: '34cf5b27-fbe5-4bfa-8fbd-65aeae4e9a0a' } },
+    configuration: { instance: { version: 'bdd25fc6-27b0-4e68-9d88-fc65bc4204cf' } },
     configPages: [
       {
         elements: ['Rillet Connection', 'Rillet SKU Field', 'External Reference Type', 'Payment Sync'].map((v) => ({ type: 'configVar', value: v })),

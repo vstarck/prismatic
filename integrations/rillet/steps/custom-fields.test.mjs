@@ -177,7 +177,7 @@ test('noteCustomFields: nothing mapped, or everything written → the response u
 
 test("noteCustomFields: the map's warnings → one sentence, logged and in the message", async () => {
   const result = await note({ warnings: ['custom_field_1 is longer than 256 characters'] }, { results: { held: false } });
-  const sentence = 'Custom fields not written: custom_field_1 is longer than 256 characters.';
+  const sentence = 'Invoice fields not written: custom_field_1 is longer than 256 characters.';
   assert.deepEqual(result, { response: { ...RESPONSE, message: sentence }, logged: [sentence] });
 });
 
@@ -188,26 +188,26 @@ test("noteCustomFields: Rillet refused the write (ignored step error) → the se
     { error: 'VALIDATION_ERROR: Rillet answered 400.' },
   ]) {
     const { response } = await note({}, update);
-    assert.equal(response.message, 'Custom fields not written: Rillet refused them (VALIDATION_ERROR: Rillet answered 400.).');
+    assert.equal(response.message, 'Invoice fields not written: Rillet refused them (VALIDATION_ERROR: Rillet answered 400.).');
     assert.deepEqual([response.id, response.tranId], [RESPONSE.id, RESPONSE.tranId]);
   }
 });
 
 test('noteCustomFields: held for approval, or no result at all after a mapped write', async () => {
-  assert.equal((await note({}, { results: { held: true } })).response.message, 'Custom fields not written: they wait for approval in Rillet.');
-  assert.equal((await note({}, {})).response.message, 'Custom fields not written: Rillet gave no answer.');
+  assert.equal((await note({}, { results: { held: true } })).response.message, 'Invoice fields not written: they wait for approval in Rillet.');
+  assert.equal((await note({}, {})).response.message, 'Invoice fields not written: Rillet gave no answer.');
 });
 
 test('noteCustomFields joins several reasons with "; "', async () => {
   const { response } = await note({ warnings: ['a is longer than 256 characters'] }, { error: { message: 'X' } });
-  assert.equal(response.message, 'Custom fields not written: a is longer than 256 characters; Rillet refused them (X).');
+  assert.equal(response.message, 'Invoice fields not written: a is longer than 256 characters; Rillet refused them (X).');
 });
 
 test('noteCustomFields never forwards a whole error object, only its message or status', async () => {
   const leaky = { status: 400, config: { headers: { Authorization: 'Bearer SECRET' } }, response: { data: 'Jane Doe' } };
   const { response, logged } = await note({}, { results: { error: leaky } });
-  assert.equal(response.message, 'Custom fields not written: Rillet refused them (HTTP 400).');
+  assert.equal(response.message, 'Invoice fields not written: Rillet refused them (HTTP 400).');
   assert.equal(JSON.stringify([response, logged]).includes('SECRET'), false);
   assert.equal(JSON.stringify([response, logged]).includes('Jane Doe'), false);
-  assert.equal((await note({}, { error: {} })).response.message, 'Custom fields not written: Rillet refused them (no reason given).');
+  assert.equal((await note({}, { error: {} })).response.message, 'Invoice fields not written: Rillet refused them (no reason given).');
 });
