@@ -1,57 +1,57 @@
-// DealHub invoice custom fields → Rillet invoice metadata (design 2026-12-11): the page's mapping (v29's object, or v36's
-// rows) × the event's invoice.customFields. Each type goes as DealHub's own `value`, single line, ≤ 256 characters.
-// Never fails the invoice: what can't be sent is a warning naming fields, never values.
+// DealHub invoice fields → Rillet invoice metadata, one write: custom fields (design 2026-12-11) from invoice.customFields,
+// then the standard rows the admin added (2026-12-18) from the trigger's dataPayload.invoice (their Notes never read).
+// A Rillet key already filled warns. Never fails the invoice: warnings name fields, never values.
 const MAX_LENGTH = 256;
 
 module.exports = async ({ logger, configVars }, stepResults) => {
   const warnings = [];
-  const rows = mappingRows(configVars["Invoice Custom Field Map"], warnings);
   const fields = Object.values(stepResults.getInvoicePayload.results.invoice?.customFields ?? {}).filter(
     (f) => f && typeof f === "object",
   );
+  const invoice = stepResults.invoicePostedTrigger?.results?.body?.data?.dataPayload?.invoice ?? {};
 
-  const metadata = {};
-  const source = {}; // Rillet key → the DealHub field that filled it
-  for (const row of rows) {
+  const candidates = []; // { dealhub, rillet, text }: custom rows first, then standard rows
+  for (const row of mappingRows(configVars["Invoice Custom Field Map"], warnings)) {
     const field = findField(fields, row.dealhub);
     if (!field) {
       const sent = fields.map((f) => f.name).filter(Boolean);
       warnings.push(`DealHub sent no ${row.dealhub} (it sent ${sent.length ? sent.join(", ") : "none"})`);
       continue;
     }
-    const text = valueOf(field);
+    candidates.push({ ...row, text: valueOf(field) });
+  }
+  for (const row of standardRows(configVars["Invoice Standard Field Map"], warnings)) {
+    candidates.push({ ...row, text: standardValue(invoice, row.dealhub) });
+  }
+
+  // Null-prototype maps, checked by own key: inherited names (toString, __proto__) are ordinary keys here.
+  const metadata = Object.create(null);
+  const source = Object.create(null); // Rillet key → the DealHub field that filled it
+  for (const { dealhub, rillet, text } of candidates) {
     if (!text) continue;
     if (text.length > MAX_LENGTH) {
-      warnings.push(`${row.dealhub} is longer than ${MAX_LENGTH} characters`);
+      warnings.push(`${dealhub} is longer than ${MAX_LENGTH} characters`);
       continue;
     }
-    if (row.rillet in metadata) {
-      warnings.push(`${row.dealhub} not sent: ${row.rillet} already takes ${source[row.rillet]}`);
+    if (Object.hasOwn(metadata, rillet)) {
+      warnings.push(`${dealhub} not sent: ${rillet} already takes ${source[rillet]}`);
       continue;
     }
-    metadata[row.rillet] = text;
-    source[row.rillet] = row.dealhub;
+    metadata[rillet] = text;
+    source[rillet] = dealhub;
   }
 
   const keys = Object.keys(metadata);
-  if (keys.length) logger.info(`Custom fields to write: ${keys.join(", ")}`);
+  if (keys.length) logger.info(`Invoice fields to write: ${keys.join(", ")}`);
   for (const warning of warnings) logger.warn(`Custom fields: ${warning}`);
-  return { data: { hasMetadata: keys.length > 0, metadata, warnings } };
+  // A plain object for the step result; spreading keeps `__proto__` as an own key.
+  return { data: { hasMetadata: keys.length > 0, metadata: { ...metadata }, warnings } };
 };
 
 // The page's mapping as rows with both sides filled: the object (in DealHub name order, as the page shows it), v36's
 // rows (in saved order), or the JSON text of either. A `customFields.` prefix is tolerated.
 function mappingRows(value, warnings) {
-  let saved = value;
-  if (typeof saved === "string") {
-    if (!saved.trim()) return [];
-    try {
-      saved = JSON.parse(saved);
-    } catch {
-      warnings.push("the Invoice Custom Field Map is not valid JSON");
-      return [];
-    }
-  }
+  const saved = parsed(value, "Invoice Custom Field Map", warnings);
   if (!saved || typeof saved !== "object") return [];
   const pairs = Array.isArray(saved)
     ? saved.map((row) => [row?.["DealHub Custom Field"], row?.["Rillet Field"]])
@@ -62,6 +62,30 @@ function mappingRows(value, warnings) {
       rillet: String(rillet ?? "").trim(),
     }))
     .filter((row) => row.dealhub && row.rillet);
+}
+
+// The added standard rows, in saved order, with both sides filled: the list or its JSON text; anything else: none.
+function standardRows(value, warnings) {
+  const saved = parsed(value, "Invoice Standard Field Map", warnings);
+  if (!Array.isArray(saved)) return [];
+  return saved
+    .map((row) => ({
+      dealhub: String(row?.["DealHub Field"] ?? "").trim(),
+      rillet: String(row?.["Rillet Field"] ?? "").trim(),
+    }))
+    .filter((row) => row.dealhub && row.rillet);
+}
+
+// A form's saved value, parsed when it's JSON text; "" or blank: null; malformed: null, warned.
+function parsed(value, name, warnings) {
+  if (typeof value !== "string") return value;
+  if (!value.trim()) return null;
+  try {
+    return JSON.parse(value);
+  } catch {
+    warnings.push(`the ${name} is not valid JSON`);
+    return null;
+  }
 }
 
 // The DealHub field by name, else by label, case-insensitively.
@@ -75,4 +99,12 @@ function valueOf(field) {
   let text = typeof field.value === "string" ? field.value : field.value == null ? "" : String(field.value);
   if (!text.trim() && Array.isArray(field.selections)) text = field.selections.map(String).join("; ");
   return text.replace(/\s*[\r\n]+\s*/g, " ").trim();
+}
+
+// A standard field's value: the invoice's own property, text (single line) or a finite number (0 included); else "".
+function standardValue(invoice, name) {
+  if (!invoice || typeof invoice !== "object" || !Object.hasOwn(invoice, name)) return "";
+  const value = invoice[name];
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  return typeof value === "string" ? value.replace(/\s*[\r\n]+\s*/g, " ").trim() : "";
 }
