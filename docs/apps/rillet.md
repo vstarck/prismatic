@@ -296,6 +296,8 @@ Source: OpenAPI (`docs/apps/rillet/openapi.json`) and sandbox, 2026-12-11 (arc 0
   `metadata.po_reference` "PO Reference", INVOICE). The `key` is permanent (derived from the name at creation).
 - Values: `GET`/`PUT`/`PATCH /invoices/{id}/metadata` (and the same on customers). PATCH is partial and atomic (one bad
   key → 400, nothing written); null/empty clears one key; TEXT ≤ 256 chars, no line breaks; 202 when held for approval.
+  A key whose definition is **ARCHIVED** is still accepted and stored (`metadata.po_reference`, designer run on
+  INV-TEST-1208-cf, 2026-12-18): only unknown keys are refused.
 - Revenue-recognition-only invoice creates take no metadata, so it is written after the create.
 - **Live (approved write, 2026-12-11):** rillet's Update Invoice Metadata set `metadata.po_reference` on INV-TEST-1208
   (`8b7facd6-…`, revenue recognition only) to a value with quotes, `<>`, `;` and `,`: 200, and `GET …/metadata` read
