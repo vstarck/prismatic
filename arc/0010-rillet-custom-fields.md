@@ -173,3 +173,8 @@ Account custom fields (none in DealHub's UI yet; built generic for later), line 
   reference again (`bdd25fc6…`, `f68d317`). Backup `e0b35b0`, merged (`6670666`, 557 tests), replace-import (approved):
   re-export 0 diffs, 11 test URLs unchanged. Next: designer check (Subsidiaries Notes; the saved table opens and saves),
   publish v41, instance, the ENT-1/DHUS note.
+- 2026-12-18: Designer: Subsidiaries panels end with Notes (multi-line), saved rows reopened intact, a note saved
+  (maintainer). v41 published to DEV (approved) from `f98363f` (draft == rillet.yml, 0 diffs; version id
+  `SW50ZWdyYXRpb246MjVhYzdmNTktMGEzNy00ZWM1LWJjODYtOTEyNTY5MjM1Zjcx`): Subsidiaries notes, invoice field warnings, no
+  personal data in metadata (rillet v35). Next: maintainer updates the instance (v39 → v41), maps PO, writes the
+  ENT-1/DHUS note; PO end to end.
