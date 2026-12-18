@@ -1,9 +1,9 @@
 {
-  "version": 33,
-  "signature": "a2186c950281373605bc03e86b70afebb4b8d80c",
-  "date": "2026-12-15T15:06:41.752Z",
-  "componentCommit": "cd13901a7b19052ab743c16171389afea7129e71",
-  "repoCommit": "122922d62e43a3b3ccf0f635ba8a7a87dcb172a1",
+  "version": 34,
+  "signature": "ef9fb62b34ac5ee5b1f271005aede160a954784d",
+  "date": "2026-12-18T17:22:51.922Z",
+  "componentCommit": "750485f4de5396be2b42a0f4da789d2ad58a2e4f",
+  "repoCommit": "45eb1ab8b2ef69f6b1c50a442685333d9b931f54",
   "surface": {
     "actions": {
       "addFieldValues": {
@@ -335,6 +335,10 @@
             "required": false
           },
           "rilletEntityType": {
+            "type": "string",
+            "required": false
+          },
+          "rows": {
             "type": "string",
             "required": false
           },
