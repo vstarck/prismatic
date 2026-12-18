@@ -160,3 +160,7 @@ Account custom fields (none in DealHub's UI yet; built generic for later), line 
   `metadata.po_number` = "PO-TEST-1218". Run 21 without a PO: only `metadata.po_reference`, no warning, PO untouched.
   Side finding: Rillet accepts writes to an ARCHIVED definition (`docs/apps/rillet.md`). Not checked: Finish with an
   empty added row (no required fields; component-tested). Next: publish v40 (approval), instance, end to end.
+- 2026-12-18: v40 published to DEV (approved) from `61e5601` (draft == rillet.yml, 0 diffs; version id
+  `SW50ZWdyYXRpb246ODZkMGUzN2ItZTFiNC00MTU0LTkyNzEtNDExMThjMzlkNmQw`): invoice standard fields, rillet v34. Next:
+  maintainer updates the instance, maps Purchase Order Number → PO Number (and tries Finish with an empty added row);
+  end to end with a DealHub invoice carrying a PO.
