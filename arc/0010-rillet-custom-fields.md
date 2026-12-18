@@ -142,3 +142,7 @@ Account custom fields (none in DealHub's UI yet; built generic for later), line 
   fields → Rillet invoice metadata. Design `docs/superpowers/specs/2026-12-18-rillet-standard-fields-design.md`
   (approach 2: a second form "Invoice Standard Field Map" below the custom one, rows added by the admin, dropdowns both
   sides; one metadata write). Account version later, if the format holds.
+- 2026-12-18: Playground (maintainer screenshots, 24 DealHub options from DEV's schema): the table renders well (two
+  dropdowns, None, delete icons); **accordion chosen** (consistent with Subsidiaries, room per row), header = the DealHub
+  field's title. New: an optional multi-line **Notes** per row (admin comment, never synced); spec amended. `options.multi`
+  variant sent to the playground.

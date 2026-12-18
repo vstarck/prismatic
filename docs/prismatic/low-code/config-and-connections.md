@@ -227,6 +227,10 @@ Sources: https://prismatic.io/docs/components/code ; llms-full #229 Code Compone
   property is accepted. A `oneOf` dropdown offers **None** to clear it. A fixed set of rows without add/remove: an
   object schema with one property per row, laid out as `HorizontalLayout [Label, Control label: false]`; the Label sits
   a little higher than the dropdown (no documented option aligns them).
+- **Observed (playground, 2026-12-18, standard fields):** a root array of `{ two oneOf columns }` renders as a table
+  with full-width dropdowns, a **None** option in each, and a delete icon per row; a 24-option list with titles up to
+  30 characters reads fine. The `Accordion` variant heads each panel with the `oneOf` **title** of `elementLabelProp`
+  (an empty row: just its number); a new row opens expanded, the others stay collapsed.
 - **Observed (designer, 2026-12-14, rillet v29–v31):** changing a jsonForm's schema **type** (array → object) leaves the
   stored value (an array) invalid against the new schema, and the wizard's **Finish** stays disabled with no message
   (the error is on the root, and no Control renders `#`); changing rows doesn't help. Clearing the value by API
