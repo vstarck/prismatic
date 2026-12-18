@@ -450,3 +450,30 @@ router's HMAC secret is committed.
   none on ACCOUNT here), and the sync to Prismatic doesn't carry them. Supporting them needs a Billy change: the values
   are easy (already in Billy), but the field list (names, labels, types) is known only to CPQ, so CPQ needs a new
   endpoint that Billy calls. Not planned on our side.
+
+### Other ERPs: credit memos, invoice lines, custom fields (2026-12-18)
+Read from DealHub's exports (`external/prismatic`, DEV-51920 = `origin/DealHub` + ours): Campfire, NetSuite, Xero
+(Billy); Sage, QuickBooks (old billing). Agent reads, spot-checked where marked.
+
+| | Campfire | NetSuite | Xero | Sage | QuickBooks |
+|---|---|---|---|---|---|
+| Credit memo source | DealHub CREDIT_MEMO (flow 9) | DealHub CREDIT_MEMO (flow 7) | invoice cancellation (`canceledInvoice`, flow 3 "Credit Memo Posted") | invoice cancellation ("Invoice Cancelled": AR adjustment copying the Sage invoice's lines, negated) | cancellation invoice (branch of the invoice flow) |
+| Memo header | fixed: number, date, entity, client, currency, `notes` → message | fixed (`externalId` = number, date, `notes` → memo, `location: 1`) + "Credit Memo Mapping" page (flat keys only) | mapping var read but never defined (L2552, checked): always empty | fixed | "Invoice Dynamic Mapper" (PO, Deal_ID → QBO custom fields) |
+| Memo lines | amount, tax (sent when non-zero), description; product by bulk search; no quantity or period | item by SKU, amount, quantity (default 1), description = `chargeId`; no tax, no period | old-billing shape (`InvoiceLines`, `SKU`): likely throws on Billy payloads (UNVERIFIED) | copied from the Sage invoice | as the invoice |
+| Applications | flow 10: `POST invoice/{id}/pay`, balance checks, `BALANCE_MISMATCH` | flow 8: `PATCH creditmemo` apply, balance checks | allocation to the cancelled invoice | none | $0 payment linking both |
+| Status / void / `sourceType` | not read | not read | — | — | — |
+| Invoice lines | fixed: quantity, amount (rate = amount/qty), tax, `service_date` = period start, description, product | configurable ("Invoice Lines Mapping", flat keys; quantity and rate required, defaults `quantity`, `listAmount`), tax code lookup | configurable (defaults `quantity`, `listAmount` as line total), tax code when "Tax calculation in DealHub" | configurable (GL account, amount, location, item, tax; department/class lookups) | fixed (description, qty, unit price, SKU, tax on/off) |
+| `precisionQuantity`, discount | not read | only if mapped | only if mapped | — | — |
+| Custom fields: account | ✅ | ✅ | ✅ | ❌ | ❌ |
+| Custom fields: invoice header | ✅ | ✅ | listed, not resolved (`customFields.*` unhandled) | built, insertion commented out | ✅ (PO, Deal_ID only) |
+| Custom fields: invoice line | page reads `InvoiceItem.customFields`, which DealHub's schema doesn't have (checked, tenant 1526): never finds a value | listed, not resolved (flat lookup) | not resolved | ✅ flat key → Sage `customfield` | ❌ |
+| Custom fields: credit memo / lines | ❌ | listed, not resolved | ❌ | ❌ | header only (same mapper) |
+
+- DealHub's INVOICE schema: lines have **no `customFields`**, only `customAttributes` (string map); invoices have
+  both. `customAttributes` never seen in an event; possibly where CPQ attributes would surface (UNVERIFIED, ask).
+- Campfire's custom field engine (`customFieldMapper`): matches by name or label, coerces to the target type, never
+  fails the sync, reads the record back to log what was kept.
+- Reportable (behavior): Xero credit memos (undefined mapping var; old payload shape), Sage `datedue` hardcoded to
+  2025-10-03 inside `if (true)` (L913-920, checked), NetSuite and Xero mapping pages offering `customFields.*` and
+  related-object paths their code can't resolve, Campfire line custom fields reading a field DealHub doesn't send,
+  NetSuite credit memo SKU lookup hardcoding `product.sku` (vs the configured field) and an unreachable error branch.
