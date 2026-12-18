@@ -47,6 +47,36 @@
           }
         }
       ]
+    },
+    {
+      "name": "standard rows: an empty list of added rows; Rillet fields offered, the DealHub column typed without config vars",
+      "expect": "success",
+      "inputs": {
+        "rows": "standard",
+        "keyColumn": "DealHub Field"
+      },
+      "http": [
+        {
+          "method": "GET",
+          "url": "https://sandbox.api.rillet.com/metadata-definitions",
+          "status": 200,
+          "body": {
+            "metadata_definitions": [
+              {
+                "id": "0199e21a-14c2-7abc-9d3e-000000000021",
+                "key": "metadata.po_reference",
+                "name": "PO Reference",
+                "value_type": "TEXT",
+                "max_length": 256,
+                "entity_types": [
+                  "INVOICE"
+                ],
+                "status": "ACTIVE"
+              }
+            ]
+          }
+        }
+      ]
     }
   ]
 }
