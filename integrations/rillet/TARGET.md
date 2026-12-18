@@ -67,6 +67,8 @@ Out of scope (proposed): bills, vendors, journal entries, reports, bank.
   (`paymentInternalId`). R1 (DealHub rejects a known `internalId`) is still asked as a second guard.
 
 ## 5. Field mapping
+**Current coverage (2026-12-18):** `field-mapping.md` (account, invoice, lines, credit memos; field by field, with candidates).
+
 To be produced from (a) the NetSuite integration's mapping config (account, address, invoice, invoice-lines
 and credit-memo JSON-form mappings, whose values live in the sandbox **instance**, not the YAML) and
 (b) Rillet's OpenAPI schemas. Keep the customer-configurable mapping approach (JSON forms) unless the client prefers fixed mappings.
