@@ -116,3 +116,12 @@ invoice without a PO writes nothing and warns nothing.
 
 Page wording; the label function; table vs accordion (playground); test cases; the info line's wording; whether option
 C (TODO, same step) lands in the same release.
+
+## Amendment 2026-12-18 (playground)
+
+- **Layout: Accordion** (maintainer, playground screenshots): one panel per row, headed by the DealHub field's title
+  (`elementLabelProp: "DealHub Field"`), the two dropdowns side by side inside, as the Subsidiaries page. The table
+  rendered fine too; the accordion was preferred for consistency and room.
+- **Notes per row** (maintainer): an optional multi-line "Notes" field under the dropdowns (`options.multi: true`), the
+  admin's own comment on the mapping. Stored with the row: `{ "DealHub Field", "Rillet Field", "Notes" }`. The sync
+  never reads, sends or logs it. `options.multi` renders a multi-line box in Prismatic's playground (maintainer, 2026-12-18).

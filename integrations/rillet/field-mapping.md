@@ -54,9 +54,9 @@ selection: those exist only on `FULL` invoices. Metadata is written after the cr
 | `exchangeRate`, `exchangeRateDate`, `exchangeRateId` | no | `exchange_rate` `{ base, target, rate, date }` | ❌ Rillet applies its own rate (PRD) |
 | `functional*` totals | no | — | — |
 | `customFields` | yes | invoice metadata | ✅ arc 0010 |
-| `purchaseOrderNumber` | yes (INV-000015, INV-000016, 2026-12-14) | invoice metadata only | ❌ |
-| `note` | yes (INV-000016) | invoice metadata only | ❌ |
-| `taxTransactionCode` | no | metadata at most | ❌ |
+| `purchaseOrderNumber` | yes (INV-000015, INV-000016, 2026-12-14) | invoice metadata | ✅ when mapped (Invoice Standard Field Map, v40) |
+| `note` | yes (INV-000016) | invoice metadata | ✅ when mapped (≤ 256 characters, one line) |
+| `taxTransactionCode` | no | invoice metadata | ✅ when mapped |
 | `resellerAccountId` | no | — (a customer family?) | ❌ TARGET Q17 |
 | `subscriptionId` | yes | — (Rillet contracts out of scope) | — |
 | `shippingContact` | yes | customer `shipping_addresses` | ❌ (see account) |
@@ -116,8 +116,8 @@ selection: those exist only on `FULL` invoices. Metadata is written after the cr
 2. `exchange_rate` from DealHub's rate, so Rillet's functional amounts match DealHub's. Only valid when the entity's
    `functionalCurrency` equals the subsidiary's currency (not DHUK: USD in DealHub, GBP in Rillet). Today the PRD
    says Rillet uses its own rate.
-3. Invoice `purchaseOrderNumber` (and `note`) → invoice metadata: the custom fields page could offer these standard
-   fields too. Ask DealHub/the client whether they matter.
+3. ~~Invoice `purchaseOrderNumber` (and `note`) → invoice metadata~~: built (2026-12-18), any top-level text or number
+   invoice field can be mapped on the Custom Fields page.
 4. Shipping address → customer `shipping_addresses`: cheap, low value (Rillet doesn't tax or send).
 5. Small fixes: `streetAddressLine3` appended to line2; `legalName` → `name_on_invoice` when set.
 6. Questions for the client: VAT numbers (`tax_ids`, no DealHub source); `resellerAccountId` and parent–child (Q17);

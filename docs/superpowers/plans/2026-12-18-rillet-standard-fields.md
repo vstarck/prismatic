@@ -22,7 +22,7 @@
 - `rows: "custom"` (the default) returns exactly what v33 returns: every existing metadataMapping test passes unchanged.
 - The data source never throws on a Rillet or DealHub problem; never shows the Billy secret.
 - Standard fields offered: top-level `<Root>.properties` of type `string` or `number`; never `customFields`, `customAttributes`, objects, arrays, booleans, integers; never personal data (`generatedBy`).
-- Stored shape: `[{ "DealHub Field": "<field name>", "Rillet Field": "<metadata key>" }]`; a row with either side empty means nothing.
+- Stored shape: `[{ "DealHub Field": "<field name>", "Rillet Field": "<metadata key>", "Notes"?: "<admin text>" }]`; a row with either side empty means nothing; Notes are never read by the sync.
 - Values: own property of `dataPayload.invoice`; string as is, finite number as `String(n)`; single line, trimmed, ≤ 256 characters (longer → warning naming the field, never the value).
 - Order: custom rows first, then standard rows in saved order; a Rillet key already taken → the existing "`<x>` not sent: `<key>` already takes `<y>`" warning.
 - One write: standard and custom values go in the same Update Invoice Metadata call. Nothing ever fails the invoice.
@@ -87,7 +87,8 @@
   - `"nothing saved → data []; saved rows come back as data"` (saved as array and as JSON text, `savedRowsConfigVar: "Invoice Standard Field Map"`).
   - `"a saved DealHub field no longer listed stays selectable, marked"`: saved `{DealHub Field:"oldField",…}` → option `{title:"oldField (not in DealHub now)",const:"oldField"}`; a gone Rillet key → `"(not an active Rillet field now)"`.
   - `"DealHub can't be listed → the DealHub column typed, the reason in a Label"`; `"Rillet can't be listed → the Rillet column typed, the reason in a Label"`.
-  - `"the root Control lays out the rows"`: `uiSchema` has one Control with `scope: "#"` and the Task 1 options.
+  - `"the root Control lays out the rows"`: `uiSchema` has one Control with `scope: "#"`, `options.layout: "Accordion"`, `elementLabelProp: "DealHub Field"` (the key column title), its `detail` a VerticalLayout: a HorizontalLayout of the two column Controls, then the Notes Control with `options: { multi: true }` (spec amendment 2026-12-18).
+  - `"each row has an optional Notes text"`: item property `Notes` `{ type: "string", title: "Notes" }`, not required; saved notes come back in `data`.
   - `"custom is the default: no rows input → the v33 object form"` (one assertion that `schema.type === "object"`; the existing suite covers the rest).
   - `"never shows the DealHub secret"` in standard mode.
 - [ ] **Step 2: Run** `npm test -- metadataMapping` → new tests FAIL; existing ones PASS.
@@ -111,6 +112,7 @@
   - `"an invoice without the field writes nothing and warns nothing"` (PO absent, `null`, `""`).
   - `"numbers go as text, 0 included"` (`totalDiscount: 0` → `"0"`, `exchangeRate: 1.25` → `"1.25"`).
   - `"objects, arrays and booleans are skipped silently"`.
+  - `"Notes never reach Rillet or the logs"` (a row with `Notes: "secret text"` → metadata holds only the mapped value; no logged line contains "secret text").
   - `"inherited names write nothing"` (`constructor`, `__proto__`, `toString`).
   - `"inherited names as Rillet keys: no false conflict"` (custom and standard rows with Rillet key `toString` → written, no "already takes" warning; `__proto__` as a Rillet key → written as an own key, not dropped).
   - `"a note: line breaks become spaces; over 256 characters is warned by name"`.

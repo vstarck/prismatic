@@ -24,7 +24,7 @@ const C = {
   branch: { isPublic: true, key: 'branch', version: 7 },
   crossFlow: { isPublic: true, key: 'cross-flow', version: 4 },
   stop: { isPublic: true, key: 'stop-execution', version: 5 },
-  rillet: { isPublic: false, key: 'rillet', version: 33 },
+  rillet: { isPublic: false, key: 'rillet', version: 34 },
   billy: { isPublic: false, key: 'dealhub-billy', version: 5 },
   loop: { isPublic: true, key: 'loop', version: 6 },
 };
@@ -502,12 +502,16 @@ const requiredConfigVars = [
   // DealHub list comes from the Billy connection (the form reads it from the instance's config vars). Optional.
   // Not "Invoice Custom Fields": v36's stored array blocks the wizard against v29's object schema (2026-12-14).
   metadataForm('Invoice Custom Field Map', 'INVOICE', 'INVOICE'),
+  // Standard fields (design 2026-12-18): rows the admin adds, DealHub invoice standard field → Rillet invoice metadata,
+  // with Notes the sync never reads. Its own var: the custom map's saved shape stays untouched. Optional.
+  metadataForm('Invoice Standard Field Map', 'INVOICE', 'INVOICE', { rows: 'standard', keyColumn: 'DealHub Field' }),
   // Account custom fields (design 2026-12-15): DealHub account custom field → Rillet customer metadata. Optional.
   metadataForm('Account Custom Field Map', 'CUSTOMER', 'ACCOUNT'),
 ];
 
-// A Custom Fields page form: the rillet component's Metadata Field Mapping for one Rillet record and DealHub object.
-function metadataForm(key, rilletEntityType, dealhubObject) {
+// A Custom Fields page form: the rillet component's Metadata Field Mapping for one Rillet record and DealHub object;
+// rows 'custom' (one fixed row per custom field) or 'standard' (rows the admin adds, rillet v34).
+function metadataForm(key, rilletEntityType, dealhubObject, { rows = 'custom', keyColumn = 'DealHub Custom Field' } = {}) {
   return {
     dataSource: { component: C.rillet, key: 'metadataMapping' },
     dataType: 'jsonForm',
@@ -520,8 +524,9 @@ function metadataForm(key, rilletEntityType, dealhubObject) {
       dealhubConnection: { meta: HIDDEN, ...value('Dealhub Billy Connection') },
       // v28: wired like the spike's page; context.configVars alone didn't carry the scoped connection (designer, 2026-12-11).
       dealhubBillyConnection: { meta: HIDDEN, ...cv('Dealhub Billy Connection') },
-      keyColumn: { meta: HIDDEN, ...value('DealHub Custom Field') },
+      keyColumn: { meta: HIDDEN, ...value(keyColumn) },
       savedRowsConfigVar: { meta: HIDDEN, ...value(key) },
+      rows: { meta: HIDDEN, ...value(rows) },
     },
     key,
     orgOnly: false,
@@ -532,7 +537,7 @@ export function integration() {
   return {
     category: 'Accounting & Finance',
     // The designer's test configuration, as Prismatic's export carries it since 2026-12-09 (kept on import: maintainer).
-    configuration: { instance: { version: 'ee0151ce-6f46-4196-8cab-a9d9a9aef51d' } },
+    configuration: { instance: { version: '34cf5b27-fbe5-4bfa-8fbd-65aeae4e9a0a' } },
     configPages: [
       {
         elements: ['Rillet Connection', 'Rillet SKU Field', 'External Reference Type', 'Payment Sync'].map((v) => ({ type: 'configVar', value: v })),
@@ -559,6 +564,8 @@ export function integration() {
               'Values are sent when the invoice is posted: fill them in DealHub before Post.</p>',
           },
           { type: 'configVar', value: 'Invoice Custom Field Map' },
+          { type: 'htmlElement', value: '<p>Other DealHub invoice fields, such as the PO number: add a row for each one to send.</p>' },
+          { type: 'configVar', value: 'Invoice Standard Field Map' },
           {
             type: 'htmlElement',
             value:
