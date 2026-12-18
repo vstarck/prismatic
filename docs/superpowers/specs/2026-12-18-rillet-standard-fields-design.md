@@ -124,4 +124,4 @@ C (TODO, same step) lands in the same release.
   rendered fine too; the accordion was preferred for consistency and room.
 - **Notes per row** (maintainer): an optional multi-line "Notes" field under the dropdowns (`options.multi: true`), the
   admin's own comment on the mapping. Stored with the row: `{ "DealHub Field", "Rillet Field", "Notes" }`. The sync
-  never reads, sends or logs it. `options.multi` in Prismatic's renderer: checked in the playground (UNVERIFIED until then).
+  never reads, sends or logs it. `options.multi` renders a multi-line box in Prismatic's playground (maintainer, 2026-12-18).

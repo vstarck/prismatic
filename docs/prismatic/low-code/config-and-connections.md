@@ -230,7 +230,8 @@ Sources: https://prismatic.io/docs/components/code ; llms-full #229 Code Compone
 - **Observed (playground, 2026-12-18, standard fields):** a root array of `{ two oneOf columns }` renders as a table
   with full-width dropdowns, a **None** option in each, and a delete icon per row; a 24-option list with titles up to
   30 characters reads fine. The `Accordion` variant heads each panel with the `oneOf` **title** of `elementLabelProp`
-  (an empty row: just its number); a new row opens expanded, the others stay collapsed.
+  (an empty row: just its number); a new row opens expanded, the others stay collapsed. A string Control with
+  `options: { multi: true }` inside the Accordion's `detail` renders as a multi-line text box.
 - **Observed (designer, 2026-12-14, rillet v29–v31):** changing a jsonForm's schema **type** (array → object) leaves the
   stored value (an array) invalid against the new schema, and the wizard's **Finish** stays disabled with no message
   (the error is on the root, and no Control renders `#`); changing rows doesn't help. Clearing the value by API
