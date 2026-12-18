@@ -700,7 +700,7 @@ test('no stop step in the credit memo flows has "account" in its name', () => {
 // Prismatic's export carries the designer's test configuration since 2026-12-09 (configuration.instance.version, seen in
 // rillet-export.yml); importing without it might detach the test config (maintainer: keep it).
 test('the integration keeps the designer test configuration reference from the export', () => {
-  assert.deepEqual(doc.configuration, { instance: { version: '34cf5b27-fbe5-4bfa-8fbd-65aeae4e9a0a' } });
+  assert.deepEqual(doc.configuration, { instance: { version: 'bdd25fc6-27b0-4e68-9d88-fc65bc4204cf' } });
 });
 
 // Custom fields (design 2026-12-11): DealHub invoice custom field → Rillet invoice metadata, on a page of its own after
