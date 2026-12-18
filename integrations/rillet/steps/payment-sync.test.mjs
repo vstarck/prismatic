@@ -218,3 +218,9 @@ test('paymentSyncResponse answers the router with the Rillet payment id', async 
 test('paymentSyncResponse fails without a Rillet payment id', async () => {
   await assert.rejects(respond({ ok: true, alreadyRecorded: false, invoiceNumber: 'INV-1001', status: 'PAID' }, { payment: {} }), /PAYMENT_CREATE_FAILED/);
 });
+
+// Notes (design 2026-12-18): a Subsidiaries row with Notes checks exactly as without.
+test("checkPayment: a row's Notes changes nothing", async () => {
+  const withNotes = ROWS.map((row) => ({ ...row, Notes: 'ENT-1 keeps the old invoices; DHUS replaces it' }));
+  assert.deepEqual(await check({ rows: withNotes }), await check());
+});

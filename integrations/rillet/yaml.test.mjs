@@ -106,7 +106,7 @@ test('steps use the latest public component versions', () => {
     'webhook-triggers': 9,
     code: 11,
     'cross-flow': 4,
-    rillet: 34,
+    rillet: 35,
     branch: 7,
     'stop-execution': 5,
     'dealhub-billy': 5,
@@ -426,10 +426,10 @@ test('Update Invoice Payments: async; Is Ours Else = Return Skipped; loop body =
   }
 });
 
-test('every rillet step pins version 34', () => {
+test('every rillet step pins version 35', () => {
   const rillet = doc.flows.flatMap((f) => allSteps(f.steps)).filter((s) => s.action.component.key === 'rillet');
   assert.equal(rillet.length, 29); // Invoice Posted 5, Create Account Rillet 2, Account Sync 6, trigger, Get Invoice, List Invoice Payments, Get Customer, List Payments, Payment Sync 4, Credit Memo Sync 4, Credit Memo Application Sync 3
-  for (const s of rillet) assert.equal(s.action.component.version, 34, s.name);
+  for (const s of rillet) assert.equal(s.action.component.version, 35, s.name);
 });
 
 // Phase 1 (design 2026-12-07): on demand. { since? } lists the payments updated since; { invoiceIds } skips the listing.
@@ -527,11 +527,11 @@ test('Rillet Connection lists every rilletApiKey input, Webhook Token included, 
 // PRD Story 1: "Mapping tables the admin fills. DealHub entity → Rillet subsidiary", no default. The form is the rillet
 // component's data source again (v23, design 2026-12-08): Rillet subsidiary and bank account dropdowns, the DealHub
 // entity typed, the DealHub bank account as an extra typed column (saved rows keep their keys).
-test('Entity Subsidiary Mapping: the rillet component form (v34), entity typed, DealHub bank account as an extra column', () => {
+test('Entity Subsidiary Mapping: the rillet component form (v35), entity typed, DealHub bank account as an extra column', () => {
   const cv = doc.requiredConfigVars.find((v) => v.key === 'Entity Subsidiary Mapping');
   const hidden = { orgOnly: true, visibleToCustomerDeployer: false, visibleToOrgDeployer: false };
   assert.deepEqual([cv.dataType, cv.defaultValue, cv.orgOnly], ['jsonForm', '', false]);
-  assert.deepEqual(cv.dataSource, { component: { isPublic: false, key: 'rillet', version: 34 }, key: 'subsidiaryMapping' });
+  assert.deepEqual(cv.dataSource, { component: { isPublic: false, key: 'rillet', version: 35 }, key: 'subsidiaryMapping' });
   assert.deepEqual(cv.inputs, {
     connection: { meta: hidden, type: 'configVar', value: 'Rillet Connection' },
     contextValue: { meta: hidden, type: 'value', value: '' },
@@ -711,7 +711,7 @@ test('Invoice Custom Field Map: the rillet Metadata Field Mapping form, on the C
   const cv = doc.requiredConfigVars.find((v) => v.key === 'Invoice Custom Field Map');
   const hidden = { orgOnly: true, visibleToCustomerDeployer: false, visibleToOrgDeployer: false };
   assert.deepEqual([cv.dataType, cv.defaultValue, cv.orgOnly], ['jsonForm', '', false]);
-  assert.deepEqual(cv.dataSource, { component: { isPublic: false, key: 'rillet', version: 34 }, key: 'metadataMapping' });
+  assert.deepEqual(cv.dataSource, { component: { isPublic: false, key: 'rillet', version: 35 }, key: 'metadataMapping' });
   assert.deepEqual(cv.inputs, {
     connection: { meta: hidden, type: 'configVar', value: 'Rillet Connection' },
     contextValue: { meta: hidden, type: 'value', value: '' },
@@ -749,12 +749,12 @@ const STANDARD_TEXT = {
   value: '<p>Other DealHub invoice fields, such as the PO number: add a row for each one to send.</p>',
 };
 
-test('Invoice Standard Field Map: the rillet v34 metadataMapping form, standard rows, after the invoice custom fields', () => {
+test('Invoice Standard Field Map: the rillet v35 metadataMapping form, standard rows, after the invoice custom fields', () => {
   const cv = doc.requiredConfigVars.find((v) => v.key === 'Invoice Standard Field Map');
   const invoice = doc.requiredConfigVars.find((v) => v.key === 'Invoice Custom Field Map');
   const hidden = { orgOnly: true, visibleToCustomerDeployer: false, visibleToOrgDeployer: false };
   assert.deepEqual([cv.dataType, cv.defaultValue, cv.orgOnly], ['jsonForm', '', false]);
-  assert.deepEqual(cv.dataSource, { component: { isPublic: false, key: 'rillet', version: 34 }, key: 'metadataMapping' });
+  assert.deepEqual(cv.dataSource, { component: { isPublic: false, key: 'rillet', version: 35 }, key: 'metadataMapping' });
   assert.deepEqual(cv.inputs, {
     ...invoice.inputs,
     rows: { meta: hidden, type: 'value', value: 'standard' },
@@ -780,7 +780,7 @@ test('Account Custom Field Map: the rillet metadataMapping form for CUSTOMER/ACC
   const invoice = doc.requiredConfigVars.find((v) => v.key === 'Invoice Custom Field Map');
   const hidden = { orgOnly: true, visibleToCustomerDeployer: false, visibleToOrgDeployer: false };
   assert.deepEqual([cv.dataType, cv.defaultValue, cv.orgOnly], ['jsonForm', '', false]);
-  assert.deepEqual(cv.dataSource, { component: { isPublic: false, key: 'rillet', version: 34 }, key: 'metadataMapping' });
+  assert.deepEqual(cv.dataSource, { component: { isPublic: false, key: 'rillet', version: 35 }, key: 'metadataMapping' });
   assert.deepEqual(cv.inputs, {
     ...invoice.inputs,
     rilletEntityType: { meta: hidden, type: 'value', value: 'CUSTOMER' },

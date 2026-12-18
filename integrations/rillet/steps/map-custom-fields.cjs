@@ -2,6 +2,8 @@
 // then the standard rows the admin added (2026-12-18) from the trigger's dataPayload.invoice (their Notes never read).
 // A Rillet key already filled warns. Never fails the invoice: warnings name fields, never values.
 const MAX_LENGTH = 256;
+// Never sent, even typed while DealHub can't be listed: personal data (as the rillet component's dropdown leaves out).
+const PERSONAL_FIELDS = new Set(["generatedBy"]);
 
 module.exports = async ({ logger, configVars }, stepResults) => {
   const warnings = [];
@@ -21,7 +23,8 @@ module.exports = async ({ logger, configVars }, stepResults) => {
     candidates.push({ ...row, text: valueOf(field) });
   }
   for (const row of standardRows(configVars["Invoice Standard Field Map"], warnings)) {
-    candidates.push({ ...row, text: standardValue(invoice, row.dealhub) });
+    if (PERSONAL_FIELDS.has(row.dealhub)) warnings.push(`${row.dealhub} not sent: personal data`);
+    else candidates.push({ ...row, text: standardValue(invoice, row.dealhub) });
   }
 
   // Null-prototype maps, checked by own key: inherited names (toString, __proto__) are ordinary keys here.
@@ -43,7 +46,7 @@ module.exports = async ({ logger, configVars }, stepResults) => {
 
   const keys = Object.keys(metadata);
   if (keys.length) logger.info(`Invoice fields to write: ${keys.join(", ")}`);
-  for (const warning of warnings) logger.warn(`Custom fields: ${warning}`);
+  for (const warning of warnings) logger.warn(`Invoice fields: ${warning}`);
   // A plain object for the step result; spreading keeps `__proto__` as an own key.
   return { data: { hasMetadata: keys.length > 0, metadata: { ...metadata }, warnings } };
 };

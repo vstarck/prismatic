@@ -15,7 +15,7 @@ module.exports = async ({ logger }, stepResults) => {
   }
 
   if (!reasons.length) return { data: { response } };
-  const message = `Custom fields not written: ${reasons.join("; ")}.`;
+  const message = `Invoice fields not written: ${reasons.join("; ")}.`;
   logger.warn(message);
   return { data: { response: { ...response, message } } };
 };

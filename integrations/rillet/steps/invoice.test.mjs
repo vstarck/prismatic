@@ -434,3 +434,8 @@ test('getSubsidiary fails when the event has no entity', async () => {
   });
 });
 
+// Notes (design 2026-12-18): the admin's own text on a Subsidiaries row; no step reads it.
+test("getSubsidiary: a row's Notes changes nothing", async () => {
+  const rows = [{ 'DealHub Entity': 'ENT-1', 'Rillet Subsidiary': 'SUB-1', Notes: 'ENT-1 keeps the old invoices; DHUS replaces it' }];
+  assert.deepEqual(await subsidiaryFor(rows), { subsidiaryId: 'SUB-1' });
+});
