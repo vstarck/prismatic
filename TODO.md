@@ -5,8 +5,17 @@ One list across all arcs: what's open, who it waits on, and where the details li
 
 Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision or a UI action) · **@DealHub** (client).
 
+## Next session (order agreed 2026-12-17)
+1. @maintainer: send DealHub the outbox (questions `docs/outbox/2026-12-08-dealhub-questions.md`, the Campfire review, the security report: items under Now) plus the credit memo unapply question; the security report first.
+2. @maintainer: the test invoice with a discount, tax and quantity > 1 (under Now); @us reads the event.
+3. @us, one small release while DealHub answers: the payment date clamp (`min(noon, now)`), custom fields option C, the account custom fields and rillet v33 deferred minors (all under Now). Release routine, with approvals.
+4. @maintainer + @us: credit settlements in DealHub's payments list (DH-UK0000000004); instance checks (Account Sync (2) and (3), a failure end to end).
+5. Housekeeping: re-export the DEV router, delete "DEV – Rillet Webhook Capture" (approval), the Rillet sandbox leftovers.
+
+Account custom fields resume whenever DealHub answers (first item under Now).
+
 ## Now
-- [ ] Account custom fields (v39, 2026-12-15; instance on v39): the live check waits on DealHub: ask their developer whether a CPQ account custom field ("Account Custom1", from Salesforce) is copied onto the billing account (schema `object=ACCOUNT` and the account event's `customFields`). Then map it on the instance and run an account event · 0010 · @maintainer
+- [ ] Account custom fields (v39, instance on v39): the live check waits on DealHub. 2026-12-16, Newac22: the CPQ field ("Account Custom1", from Salesforce) doesn't reach billing (event without `customFields`, `GET /accounts/{id}` → `{}`, `/customFieldDefinition/ACCOUNT` → `[]`); NetSuite reads the same place. Asked their developer to create it as a **billing** ACCOUNT custom field. Then: `.tmp/acf-check.sh`, map on the page, save the account, show it in Rillet (runbook `integrations/rillet/runbook-account-custom-fields.md`) · 0010 · @DealHub
 - [ ] 2026-12-15: Custom fields option C: Map Custom Fields logs a mapped DealHub name the event didn't carry as info, not a warning. A saved stale key can't be removed from the page (Data Source Reset Never keeps the saved value). Optional: try `meta.dataSourceReset: always` in the designer · 0010 · @us
 - [ ] Account custom fields deferred minors (final review 2026-12-15): `build-yaml.mjs` comment and TARGET entry say the write runs "after the answer is sent" (it runs before Return Account Response: one Rillet call, up to 30 s, on the synchronous answer); warnings logged twice (Map and Note, as invoices); an empty `{}` on `dataPayload.account.customFields` hides the envelope's; the absent-field info log repeats sent names per row; tests: a carried copy with a value and an empty field, `customFields` as an array · 0010 · @us
 - [ ] rillet v33 deferred minors (final review 2026-12-15): a nested-object metadata value test for Update Customer Metadata; malformed DealHub roots (`{ Account: [] }`, `{ Account: {} }`) count as answered (plain message, no diagnostic); metadataMapping's kept-rows comment should mention "DealHub answered with none" too · 0010 · @us
@@ -18,7 +27,7 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 - [ ] Test invoice in the DealHub sandbox with a discount, tax and quantity > 1 (replaces the quantity/amount questions): settles whether line `amount` is after discount, how tax arrives, `quantity` vs `precisionQuantity` (we send `quantity`, NetSuite's default) · 0005 · @maintainer (create) + @us (read the event)
 - [ ] Decide: show Rillet's error text in DealHub's message (old outbox A3, TARGET Q27)? NetSuite passes its ERP's text; Rillet's `detail` can echo customer data · 0005 · @maintainer
 - [ ] A Rillet customer edit still reaches Rillet Account Sync (unchanged since v22; instance now on v23) · 0008 · @maintainer
-- [ ] **Next: update the instance to v30** (Configuration page loses "DealHub Bank Account Id"; Subsidiaries rows already carry ENT-1 → `BANK-9FYFPGN`, DHUK → `BANK-1X6X9NM`); the next payment on either entity confirms it · 0007 · @maintainer
+- [ ] Bank per subsidiary (v30+; instance now on v39): the next payment on ENT-1 or DHUK confirms the DealHub bank comes from the Subsidiaries rows (ENT-1 → `BANK-9FYFPGN`, DHUK → `BANK-1X6X9NM`) · 0007 · @maintainer
 - [ ] v23 instance checks, remaining: (2) an executed order for a new account → customer created, DealHub account SUCCESS with the Rillet id (first real router callback on the new answer), then its invoice found by ERP id; (3) rename that account in DealHub, new invoice → Rillet name changes, Rillet Account Sync logs the echo. Check (1) done 2026-12-07 (INV-000011, DH-UK0000000003: "changed: nothing", created, callbacks SUCCESS) · 0008 · @maintainer
 - [ ] Rillet sandbox leftovers from the product-mapping tests (2026-12-07): invoice `TEST-FIELDS-1796657938` (`2e5a232a-…`, Adobe, $10) kept for the UI check: delete it; Data Storage keeps tags `dealhub`=`Add On`, `external_id`=`test` (UI examples); field `__test` (values 1, 2) unused: delete when done · 0005 · @maintainer
 - [ ] Re-export the DEV Subskribe Generic Router into `examples/dealhub-dev/` (sanitized): ours is from 2026-11-17 and lacks the `Order Executed` → Account Sync mapping and the async check · @us

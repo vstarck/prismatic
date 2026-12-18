@@ -5,6 +5,10 @@ Arc 0010. The goal is to show a DealHub account custom field arriving on the Ril
 Setup: DEV instance "Rillet" on v39 (deployed 2026-12-15 17:27Z). The Account Custom Field Map is empty (`{}`). Rillet
 already has a customer metadata field, "Segment" (`metadata.segment`).
 
+**Status 2026-12-16: case C.** Newac22 (`JGhFRwpVYCdZIB7N`) carries the CPQ field, but its account event has no
+`customFields` and billing's `GET /accounts/{id}` has `customFields: {}`. Asked DealHub to create the field as a
+**billing** ACCOUNT custom field (arc 0010 log). Once `.tmp/acf-check.sh` lists it in §1, go on from §2.
+
 ## 0. Before their answer
 
 - Ask DealHub's developer whether "Account Custom1" (a CPQ field filled from Salesforce) is copied onto the

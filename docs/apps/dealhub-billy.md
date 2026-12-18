@@ -437,3 +437,10 @@ router's HMAC secret is committed.
   integration's "Account Input Mapping" (DEV: "Account Custom1" ← `Account.Id`). Invoice custom fields are made in the
   billing UI. On tenant 1526, neither `/customFieldDefinition/ACCOUNT` nor the ACCOUNT schema lists the CPQ field.
   Whether its value ever reaches the billing account or the account event is unknown.
+- **Observed on a CPQ-side account (Newac22, `JGhFRwpVYCdZIB7N`, 2026-12-16).** DealHub's developer made an editable
+  account with the CPQ field filled. Its account event (Account Sync, 12:13Z) has **no `customFields` key** on
+  `account` or `dataPayload.account`. Billing's record, `GET /accounts/{id}` (public API key; `/account/{id}` and
+  `/account?extId=` answer an error envelope), has `customFields: {}`, also after an edit at 12:18Z;
+  `/customFieldDefinition/ACCOUNT` is `[]`. So a CPQ account field doesn't reach billing. NetSuite (both
+  `origin/DealHub` and `DEV-52862`'s Account Sync) and Campfire read the event's `account.customFields` only, so
+  no ERP integration would see it either. It must exist as a billing ACCOUNT custom field (question sent to DealHub).
