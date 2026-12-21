@@ -576,7 +576,12 @@ export function integration() {
     ],
     defaultInstanceProfile: 'Default Instance Profile',
     definitionVersion: 7,
-    description: 'DealHub (Subskribe) → Rillet: posted invoices and their customers. MVP: happy paths, fixed mapping.',
+    // Marketplace text (maintainer, 2026-12-21).
+    description:
+      'Connect DealHub Billing with Rillet to get your billing and accounting in sync.\n' +
+      'Posted invoices and accounts flow straight into Rillet.\n' +
+      'Payments and credit memos sync, posted to the right accounts.\n' +
+      'No manual re-keying, and a clear view of everything paid.',
     documentation: '',
     endpointType: 'flow_specific',
     flows: [invoicePosted, createAccount, dealhubCallback, rilletWebhook, updateInvoicePayments, accountSync, dealhubAccountSync, paymentsSync, paymentSync, creditMemoSync, creditMemoApplicationSync],

@@ -42,7 +42,11 @@ configuration:
     version: 01cb089f-2e44-4f12-95d1-47adbf2d74b2
 defaultInstanceProfile: Default Instance Profile
 definitionVersion: 7
-description: "DealHub (Subskribe) → Rillet: posted invoices and their customers. MVP: happy paths, fixed mapping."
+description: |-
+  Connect DealHub Billing with Rillet to get your billing and accounting in sync.
+  Posted invoices and accounts flow straight into Rillet.
+  Payments and credit memos sync, posted to the right accounts.
+  No manual re-keying, and a clear view of everything paid.
 documentation: ""
 endpointType: flow_specific
 flows:
