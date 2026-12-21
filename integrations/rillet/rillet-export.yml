@@ -52,7 +52,7 @@ configPages:
     userLevelConfigured: false
 configuration:
   instance:
-    version: 01cb089f-2e44-4f12-95d1-47adbf2d74b2
+    version: fbdd9d16-c923-4e98-8db4-577cab8076cc
 defaultInstanceProfile: Default Instance Profile
 definitionVersion: 7
 description: >-
@@ -224,14 +224,15 @@ flows:
                 const invoice = stepResults.invoicePostedTrigger?.results?.body?.data?.dataPayload?.invoice ?? {};
 
                 const candidates = []; // { dealhub, rillet, text }: custom rows first, then standard rows
+                const absent = []; // mapped custom fields the event didn't carry: info, not a warning (option C, 2026-12-15)
                 for (const row of mappingRows(configVars["Invoice Custom Field Map"], warnings)) {
                   const field = findField(fields, row.dealhub);
-                  if (!field) {
-                    const sent = fields.map((f) => f.name).filter(Boolean);
-                    warnings.push(`DealHub sent no ${row.dealhub} (it sent ${sent.length ? sent.join(", ") : "none"})`);
-                    continue;
-                  }
-                  candidates.push({ ...row, text: valueOf(field) });
+                  if (field) candidates.push({ ...row, text: valueOf(field) });
+                  else absent.push(row.dealhub);
+                }
+                if (absent.length) {
+                  const sent = fields.map((f) => f.name).filter(Boolean);
+                  logger.info(`Invoice fields not on this invoice: ${absent.join(", ")} (DealHub sent ${sent.join(", ") || "none"})`);
                 }
                 for (const row of standardRows(configVars["Invoice Standard Field Map"], warnings)) {
                   if (PERSONAL_FIELDS.has(row.dealhub)) warnings.push(`${row.dealhub} not sent: personal data`);
@@ -2681,8 +2682,7 @@ flows:
                       amount: Number(payment.amount),
                       invoice_balance: invoiceBalance,
                       currency: payment.currency,
-                      // Rillet gives a date only; noon UTC shows the same day in DealHub from UTC-11 to UTC+11.
-                      payment_date: `${payment.date}T12:00:00Z`,
+                      payment_date: paymentDate(payment.date),
                       payment_type: "EXTERNAL",
                       note: `Imported from Rillet payment ${payment.id}`,
                     };
@@ -2776,6 +2776,19 @@ flows:
                       },
                       body,
                     });
+                  }
+
+
+                  // Rillet gives a date only; noon UTC shows the same day in
+                  DealHub from UTC-11 to UTC+11. Never in the future (DealHub
+
+                  // wants a past date, as Campfire clamps): a same-day payment
+                  synced before 12:00 UTC goes with the current time.
+
+                  function paymentDate(date) {
+                    const noon = new Date(`${date}T12:00:00Z`);
+                    const now = new Date();
+                    return noon > now ? `${now.toISOString().slice(0, 19)}Z` : `${date}T12:00:00Z`;
                   }
             name: Sync Payment
       - action:
