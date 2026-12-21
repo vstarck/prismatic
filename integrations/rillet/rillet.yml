@@ -39,7 +39,7 @@ configPages:
     userLevelConfigured: false
 configuration:
   instance:
-    version: fbdd9d16-c923-4e98-8db4-577cab8076cc
+    version: cff0defe-edce-46fe-a127-aa1f4da4f805
 defaultInstanceProfile: Default Instance Profile
 definitionVersion: 7
 description: |-
@@ -2741,8 +2741,8 @@ flows:
                 }
                 const address = body.billing_addresses?.[0];
                 if (address && !sameAddress(address, customer.billing_addresses?.[0])) {
-                  fields.billing_addresses = [address]; // DealHub's address replaces the list
-                  fields.address = address; // as Rillet does on create
+                  // DealHub's address replaces the list; never with `address`: Rillet refuses both on update (400, 2026-12-21).
+                  fields.billing_addresses = [address];
                   changed.push("billing address");
                 }
                 if (body.emails?.length && !customer.emails?.length) {

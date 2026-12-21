@@ -245,10 +245,11 @@ test('decide-account-sync: a new name updates name and name on invoice', async (
   });
 });
 
-test('decide-account-sync: a new complete address replaces the billing addresses and the address', async () => {
+// Rillet refuses `address` with `billing_addresses` on update (400 ConflictingCustomerAddressFields, DH-US0000000003, 2026-12-21).
+test('decide-account-sync: a new complete address replaces the billing addresses only', async () => {
   const moved = { ...ADDRESS, line1: '200 New Street' };
   const result = await decide({ buildCustomer: built({ billing_addresses: [moved] }), findCustomer: { found: true, customer: rilletCustomer() } });
-  assert.deepEqual(result.fields, { billing_addresses: [moved], address: moved });
+  assert.deepEqual(result.fields, { billing_addresses: [moved] });
   assert.deepEqual(result.changed, ['billing address']);
 });
 
