@@ -1,5 +1,5 @@
 // Flow "Update Invoice Payments": the steps that call DealHub (getPaymentsByInvoiceInternalId, syncPayment).
-import { test, afterEach } from 'node:test';
+import { test, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac, randomBytes } from 'node:crypto';
 import { loadStep, runLoop } from './_harness.mjs';
@@ -352,4 +352,24 @@ test('no log line holds the secret or a signature', async () => {
     assert.ok(!line.includes(SECRET), line);
     for (const s of signatures) assert.ok(!line.includes(s), line);
   }
+});
+
+// The payment date (TODO 2026-12-17): noon UTC of Rillet's date, but never in the future. A same-day payment synced
+// before 12:00 UTC goes with the current time (Campfire clamps likewise; DealHub's rule "date must be in the past").
+const sentDate = async (now, date = '2026-11-19') => {
+  mock.timers.enable({ apis: ['Date'], now: new Date(now) });
+  try {
+    const calls = stubFetch(dealhub([]));
+    await runLogged(syncPayment, { ...loopItem, loopOverItems: { currentItem: { ...MISSING, date }, index: 0 } }, BILLY);
+    return JSON.parse(syncCall(calls).body).payment_date;
+  } finally {
+    mock.timers.reset();
+  }
+};
+
+test('syncPayment: payment_date is noon UTC of the payment day, never in the future', async () => {
+  assert.equal(await sentDate('2026-11-20T08:00:00Z'), '2026-11-19T12:00:00Z');
+  assert.equal(await sentDate('2026-11-19T12:00:00Z'), '2026-11-19T12:00:00Z');
+  assert.equal(await sentDate('2026-11-19T09:30:00Z'), '2026-11-19T09:30:00Z');
+  assert.equal(await sentDate('2026-11-18T23:00:00Z'), '2026-11-18T23:00:00Z');
 });

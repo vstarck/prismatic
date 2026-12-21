@@ -165,7 +165,7 @@ No router input yet (R8).
 Sync Payment body (Xero's fields): `invoiceInternalId` = Rillet invoice id · `payment_bank_account_id` = the DealHub
 Bank Account of the invoice's subsidiary on the Subsidiaries page, only when set (interim, TARGET Q22; Xero has the field commented out) · `externalId` = `internalId` = Rillet payment
 id · `amount` · `invoice_balance` = DealHub's balance before the payment, which `syncPayment` checks (409 "refresh first"): Rillet `total` − every DealHub payment, re-read just before this payment, so a refused earlier one doesn't shift it (not Rillet's `amount_due`, which differs once a synced payment is deleted or edited in Rillet; DealHub credits not counted, UNVERIFIED) ·
-`currency` · `payment_date` = the payment's date at `T12:00:00Z` (noon UTC: same calendar day in any timezone from UTC−11 to UTC+11) · `payment_type` `EXTERNAL` · `note` `Imported from
+`currency` · `payment_date` = the payment's date at `T12:00:00Z` (noon UTC: same calendar day in any timezone from UTC−11 to UTC+11), or the current time when that noon is still in the future (2026-12-21) · `payment_type` `EXTERNAL` · `note` `Imported from
 Rillet payment <id>`. A failed sync never touches the Rillet payment.
 
 ## Flow "Rillet Account Sync"

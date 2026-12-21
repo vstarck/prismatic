@@ -83,10 +83,18 @@ test('mapCustomFields: line breaks become single spaces; over 256 characters is 
   assert.equal(long.warnings.join('').includes('xxx'), false);
 });
 
-test('mapCustomFields warns about a mapped field DealHub did not send, naming the ones it sent', async () => {
-  const result = await map([{ 'DealHub Custom Field': 'gone_field', 'Rillet Field': 'metadata.g' }, ...ROWS.slice(0, 1)]);
-  assert.deepEqual(result.metadata, { 'metadata.cf1': 'wrtitten value' });
-  assert.deepEqual(result.warnings, ['DealHub sent no gone_field (it sent custom_field_1, multifield_1, pickfield_1)']);
+// Option C (2026-12-15): a mapped name the event didn't carry is info, not a warning (a stale saved key can't be removed
+// from the page; an invoice without the field is normal). Not in warnings, so not in the response's message.
+test('mapCustomFields logs a mapped field DealHub did not send as info, naming the ones it sent', async () => {
+  const lines = [];
+  const logger = { info: (t) => lines.push(`info: ${t}`), warn: (t) => lines.push(`warn: ${t}`) };
+  const stepResults = { getInvoicePayload: { results: await payload() } };
+  const configVars = { ...CONFIG_VARS, 'Invoice Custom Field Map': [{ 'DealHub Custom Field': 'gone_field', 'Rillet Field': 'metadata.g' }, ...ROWS.slice(0, 1)] };
+  const { data } = await mapCustomFields({ logger, configVars }, stepResults);
+  assert.deepEqual(data.metadata, { 'metadata.cf1': 'wrtitten value' });
+  assert.deepEqual(data.warnings, []);
+  assert.ok(lines.includes('info: Invoice fields not on this invoice: gone_field (DealHub sent custom_field_1, multifield_1, pickfield_1)'), lines.join('\n'));
+  assert.equal(lines.some((l) => l.startsWith('warn: ')), false);
 });
 
 test('mapCustomFields: two rows to the same Rillet field, the first value wins and the other is warned', async () => {
@@ -108,12 +116,12 @@ test('mapCustomFields: the config var empty, "", JSON text or malformed', async 
   assert.deepEqual(await map('{not json'), { hasMetadata: false, metadata: {}, warnings: ['the Invoice Custom Field Map is not valid JSON'] });
 });
 
-test('mapCustomFields: an invoice without custom fields and nothing mapped is silent; mapped fields are warned', async () => {
+test('mapCustomFields: an invoice without custom fields is silent, mapped or not', async () => {
   const strip = (_fields, body) => {
     delete body.dataPayload.invoice.customFields;
   };
   assert.deepEqual(await map([], strip), { hasMetadata: false, metadata: {}, warnings: [] });
-  assert.deepEqual((await map(ROWS.slice(0, 1), strip)).warnings, ['DealHub sent no custom_field_1 (it sent none)']);
+  assert.deepEqual((await map(ROWS.slice(0, 1), strip)).warnings, []);
 });
 
 test('mapCustomFields ignores the old "Invoice Custom Fields" key (v36)', async () => {
@@ -149,10 +157,10 @@ test('mapCustomFields: two names to one Rillet key, the first by name wins whate
   assert.deepEqual(result.warnings, ['pickfield_1 not sent: metadata.x already takes custom_field_1']);
 });
 
-test("mapCustomFields: an object name DealHub didn't send is warned", async () => {
+test("mapCustomFields: an object name DealHub didn't send is not a warning", async () => {
   const result = await map({ renamed_field: 'metadata.g', custom_field_1: 'metadata.cf1' });
   assert.deepEqual(result.metadata, { 'metadata.cf1': 'wrtitten value' });
-  assert.deepEqual(result.warnings, ['DealHub sent no renamed_field (it sent custom_field_1, multifield_1, pickfield_1)']);
+  assert.deepEqual(result.warnings, []);
 });
 
 // --- Note Custom Fields: what wasn't written, in the run's log and the response's message (DealHub shows the router's
