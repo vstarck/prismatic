@@ -13,14 +13,15 @@ module.exports = async ({ logger, configVars }, stepResults) => {
   const invoice = stepResults.invoicePostedTrigger?.results?.body?.data?.dataPayload?.invoice ?? {};
 
   const candidates = []; // { dealhub, rillet, text }: custom rows first, then standard rows
+  const absent = []; // mapped custom fields the event didn't carry: info, not a warning (option C, 2026-12-15)
   for (const row of mappingRows(configVars["Invoice Custom Field Map"], warnings)) {
     const field = findField(fields, row.dealhub);
-    if (!field) {
-      const sent = fields.map((f) => f.name).filter(Boolean);
-      warnings.push(`DealHub sent no ${row.dealhub} (it sent ${sent.length ? sent.join(", ") : "none"})`);
-      continue;
-    }
-    candidates.push({ ...row, text: valueOf(field) });
+    if (field) candidates.push({ ...row, text: valueOf(field) });
+    else absent.push(row.dealhub);
+  }
+  if (absent.length) {
+    const sent = fields.map((f) => f.name).filter(Boolean);
+    logger.info(`Invoice fields not on this invoice: ${absent.join(", ")} (DealHub sent ${sent.join(", ") || "none"})`);
   }
   for (const row of standardRows(configVars["Invoice Standard Field Map"], warnings)) {
     if (PERSONAL_FIELDS.has(row.dealhub)) warnings.push(`${row.dealhub} not sent: personal data`);

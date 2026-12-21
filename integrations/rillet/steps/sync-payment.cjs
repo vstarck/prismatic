@@ -49,8 +49,7 @@ module.exports = async ({ logger, configVars }, stepResults) => {
     amount: Number(payment.amount),
     invoice_balance: invoiceBalance,
     currency: payment.currency,
-    // Rillet gives a date only; noon UTC shows the same day in DealHub from UTC-11 to UTC+11.
-    payment_date: `${payment.date}T12:00:00Z`,
+    payment_date: paymentDate(payment.date),
     payment_type: "EXTERNAL",
     note: `Imported from Rillet payment ${payment.id}`,
   };
@@ -125,4 +124,12 @@ function postDealhub({ baseUrl, secretKey, tenantId }, path, payload) {
     },
     body,
   });
+}
+
+// Rillet gives a date only; noon UTC shows the same day in DealHub from UTC-11 to UTC+11. Never in the future (DealHub
+// wants a past date, as Campfire clamps): a same-day payment synced before 12:00 UTC goes with the current time.
+function paymentDate(date) {
+  const noon = new Date(`${date}T12:00:00Z`);
+  const now = new Date();
+  return noon > now ? `${now.toISOString().slice(0, 19)}Z` : `${date}T12:00:00Z`;
 }
