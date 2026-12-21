@@ -707,7 +707,7 @@ test('the Dealhub Billy Connection points at DealHub\'s scoped config var', () =
 });
 
 test('the integration keeps the designer test configuration reference from the export', () => {
-  assert.deepEqual(doc.configuration, { instance: { version: '01cb089f-2e44-4f12-95d1-47adbf2d74b2' } });
+  assert.deepEqual(doc.configuration, { instance: { version: 'fbdd9d16-c923-4e98-8db4-577cab8076cc' } });
 });
 
 // Custom fields (design 2026-12-11): DealHub invoice custom field → Rillet invoice metadata, on a page of its own after
@@ -744,8 +744,6 @@ test('Invoice Custom Field Map: the rillet Metadata Field Mapping form, on the C
     { type: 'configVar', value: 'Invoice Custom Field Map' },
     STANDARD_TEXT,
     { type: 'configVar', value: 'Invoice Standard Field Map' },
-    ACCOUNT_SECTION,
-    { type: 'configVar', value: 'Account Custom Field Map' },
   ]);
 });
 
@@ -770,16 +768,12 @@ test('Invoice Standard Field Map: the rillet v35 metadataMapping form, standard 
   });
 });
 
-// Account custom fields (design 2026-12-15): DealHub account custom field → Rillet customer metadata.
-const ACCOUNT_SECTION = {
-  type: 'htmlElement',
-  value:
-    '<h3>Account</h3>\n<p>DealHub account custom fields → the Rillet customer. Leave Rillet Field empty to skip a field. ' +
-    'A value cleared in DealHub is cleared in Rillet.</p>',
-};
-
-test('Custom Fields page: the Account section after Invoice', () => {
-  assert.deepEqual(doc.configPages[2].elements.slice(-2), [ACCOUNT_SECTION, { type: 'configVar', value: 'Account Custom Field Map' }]);
+// Account custom fields (design 2026-12-15): DealHub account custom field → Rillet customer metadata. Hidden since
+// 2026-12-21 (CPQ attributes, out of Billy's reach): the var stays, on no page.
+test('Custom Fields page: no Account section; its var on no page', () => {
+  const onPages = doc.configPages.flatMap((page) => page.elements.map((e) => e.value));
+  assert.equal(onPages.some((v) => v.includes('Account')), false);
+  assert.ok(doc.requiredConfigVars.some((v) => v.key === 'Account Custom Field Map'));
 });
 
 test('Account Custom Field Map: the rillet metadataMapping form for CUSTOMER/ACCOUNT', () => {

@@ -34,21 +34,19 @@ configPages:
         value: "<p>Other DealHub invoice fields, such as the PO number: add a row for each one to send.</p>"
       - type: configVar
         value: Invoice Standard Field Map
-      - type: htmlElement
-        value: |-
-          <h3>Account</h3>
-          <p>DealHub account custom fields → the Rillet customer. Leave Rillet Field empty to skip a field. A value cleared in DealHub is cleared in Rillet.</p>
-      - type: configVar
-        value: Account Custom Field Map
     name: Custom Fields
     tagline: ""
     userLevelConfigured: false
 configuration:
   instance:
-    version: 01cb089f-2e44-4f12-95d1-47adbf2d74b2
+    version: fbdd9d16-c923-4e98-8db4-577cab8076cc
 defaultInstanceProfile: Default Instance Profile
 definitionVersion: 7
-description: "DealHub (Subskribe) → Rillet: posted invoices and their customers. MVP: happy paths, fixed mapping."
+description: |-
+  Connect DealHub Billing with Rillet to get your billing and accounting in sync.
+  Posted invoices and accounts flow straight into Rillet.
+  Payments and credit memos sync, posted to the right accounts.
+  No manual re-keying, and a clear view of everything paid.
 documentation: ""
 endpointType: flow_specific
 flows:

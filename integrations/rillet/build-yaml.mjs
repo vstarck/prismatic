@@ -506,6 +506,7 @@ const requiredConfigVars = [
   // with Notes the sync never reads. Its own var: the custom map's saved shape stays untouched. Optional.
   metadataForm('Invoice Standard Field Map', 'INVOICE', 'INVOICE', { rows: 'standard', keyColumn: 'DealHub Field' }),
   // Account custom fields (design 2026-12-15): DealHub account custom field → Rillet customer metadata. Optional.
+  // On no page since 2026-12-21 (maintainer): the instance keeps its value; an empty map writes nothing.
   metadataForm('Account Custom Field Map', 'CUSTOMER', 'ACCOUNT'),
 ];
 
@@ -537,7 +538,7 @@ export function integration() {
   return {
     category: 'Accounting & Finance',
     // The designer's test configuration, as Prismatic's export carries it since 2026-12-09 (kept on import: maintainer).
-    configuration: { instance: { version: '01cb089f-2e44-4f12-95d1-47adbf2d74b2' } },
+    configuration: { instance: { version: 'fbdd9d16-c923-4e98-8db4-577cab8076cc' } },
     configPages: [
       {
         elements: ['Rillet Connection', 'Rillet SKU Field', 'External Reference Type', 'Payment Sync'].map((v) => ({ type: 'configVar', value: v })),
@@ -566,13 +567,7 @@ export function integration() {
           { type: 'configVar', value: 'Invoice Custom Field Map' },
           { type: 'htmlElement', value: '<p>Other DealHub invoice fields, such as the PO number: add a row for each one to send.</p>' },
           { type: 'configVar', value: 'Invoice Standard Field Map' },
-          {
-            type: 'htmlElement',
-            value:
-              '<h3>Account</h3>\n<p>DealHub account custom fields → the Rillet customer. Leave Rillet Field empty to skip a field. ' +
-              'A value cleared in DealHub is cleared in Rillet.</p>',
-          },
-          { type: 'configVar', value: 'Account Custom Field Map' },
+          // No Account section since 2026-12-21: DealHub's account fields are CPQ attributes, out of Billy's reach.
         ],
         name: 'Custom Fields',
         tagline: '',
@@ -581,7 +576,12 @@ export function integration() {
     ],
     defaultInstanceProfile: 'Default Instance Profile',
     definitionVersion: 7,
-    description: 'DealHub (Subskribe) → Rillet: posted invoices and their customers. MVP: happy paths, fixed mapping.',
+    // Marketplace text (maintainer, 2026-12-21).
+    description:
+      'Connect DealHub Billing with Rillet to get your billing and accounting in sync.\n' +
+      'Posted invoices and accounts flow straight into Rillet.\n' +
+      'Payments and credit memos sync, posted to the right accounts.\n' +
+      'No manual re-keying, and a clear view of everything paid.',
     documentation: '',
     endpointType: 'flow_specific',
     flows: [invoicePosted, createAccount, dealhubCallback, rilletWebhook, updateInvoicePayments, accountSync, dealhubAccountSync, paymentsSync, paymentSync, creditMemoSync, creditMemoApplicationSync],
