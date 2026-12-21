@@ -148,6 +148,9 @@ Storage keeps `dealhub` = `Add On` as the maintainer's UI example).
 - **`PUT /customers/{customer_id}` is a full replace:** *"omitting any field will set it to null, wiping existing data.
   Always call retrieve-a-customer first."* Exceptions: omitting `metadata` keeps it, and omitting the address fields
   keeps the stored addresses. So an update is always GET, modify, PUT, which loses changes when two run at once.
+- **`address` and `billing_addresses` together on `PUT` → 400** (observed, DEV instance, 2026-12-21, Account Sync for
+  DH-US0000000002/3): `type: …/conflicting_customer_address_fields`, `detail: "address and billing_addresses cannot be
+  sent together; send billing_addresses only."`. Not in the OpenAPI. Rillet fills `address` itself from the billing address.
 - **Search by external reference (observed, sandbox, 2026-11-09):** `GET /customers?external_reference_type=…&external_reference_id=…`
   answers `200` with an empty list for an unknown id **and for a type that doesn't exist**. So the search can't detect
   `EXTERNAL_REFERENCE_TYPE_MISSING`; only a create would. None of the 50 sandbox customers listed has an external

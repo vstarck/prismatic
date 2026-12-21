@@ -204,7 +204,7 @@ ignored by their steps and answered as FAILURE.
 | 4 | Has ERP Id | branch → If Condition is Met | branch "Yes": `exists(ref getAccountInput.results.erpId)`; else "Else" |
 | 4.Yes.1 | Get Customer | rillet → Get Customer | `customerId` = ref `getAccountInput.results.erpId`. **Ignore** |
 | 4.Else.1 | Find Customer | rillet → Find Customer by External Reference | cv External Reference Type · ref `getAccountInput.results.accountId`. **Ignore** |
-| 5 | Decide Account Sync | code | `steps/decide-account-sync.cjs`: `create` (not found), `update` (only what differs: name with name on invoice; a complete billing address replaces the list and `address`; email only when Rillet has none), `none`, or `fail` (lookup error; ERP id gone: `CUSTOMER_NOT_FOUND_IN_ERP`) |
+| 5 | Decide Account Sync | code | `steps/decide-account-sync.cjs`: `create` (not found), `update` (only what differs: name with name on invoice; a complete billing address replaces the list, never with `address` (Rillet refuses both on update); email only when Rillet has none), `none`, or `fail` (lookup error; ERP id gone: `CUSTOMER_NOT_FOUND_IN_ERP`) |
 | 6 | Sync Action | branch → Branch on Expression | "Create": `equal(ref decideAccountSync.results.action, "create")`; "Update": `… "update"`; else nothing |
 | 6.Create.1 | Create Customer | rillet → Create Customer | `customer` = ref `buildCustomer.results` · `idempotencyKey` = ref `getAccountInput.results.idempotencyKey`. **Ignore** |
 | 6.Create.2 | Create Failed | branch → If Condition is Met | "Yes": `exists(ref createCustomer.results.error)` → 6.Create.2.Yes.1 |
