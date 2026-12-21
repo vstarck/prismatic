@@ -179,5 +179,5 @@ Account custom fields (none in DealHub's UI yet; built generic for later), line 
   personal data in metadata (rillet v35). Next: maintainer updates the instance (v39 → v41), maps PO, writes the
   ENT-1/DHUS note; PO end to end.
 - 2026-12-21: Instance updated to v41 (maintainer): Purchase Order Number → PO Number mapped, an empty added row saves
-  (last open designer check, done), ENT-1/DHUS note written. PO end to end waits: DEV sandbox can't generate invoices
+  (last open designer check, done). PO end to end waits: DEV sandbox can't generate invoices
   since DealHub's Salesforce integration (TODO, Waiting on DealHub).
