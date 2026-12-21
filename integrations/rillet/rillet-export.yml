@@ -52,7 +52,7 @@ configPages:
     userLevelConfigured: false
 configuration:
   instance:
-    version: bdd25fc6-27b0-4e68-9d88-fc65bc4204cf
+    version: 01cb089f-2e44-4f12-95d1-47adbf2d74b2
 defaultInstanceProfile: Default Instance Profile
 definitionVersion: 7
 description: >-
@@ -210,6 +210,11 @@ flows:
 
               const MAX_LENGTH = 256;
 
+              // Never sent, even typed while DealHub can't be listed: personal
+              data (as the rillet component's dropdown leaves out).
+
+              const PERSONAL_FIELDS = new Set(["generatedBy"]);
+
 
               module.exports = async ({ logger, configVars }, stepResults) => {
                 const warnings = [];
@@ -229,7 +234,8 @@ flows:
                   candidates.push({ ...row, text: valueOf(field) });
                 }
                 for (const row of standardRows(configVars["Invoice Standard Field Map"], warnings)) {
-                  candidates.push({ ...row, text: standardValue(invoice, row.dealhub) });
+                  if (PERSONAL_FIELDS.has(row.dealhub)) warnings.push(`${row.dealhub} not sent: personal data`);
+                  else candidates.push({ ...row, text: standardValue(invoice, row.dealhub) });
                 }
 
                 // Null-prototype maps, checked by own key: inherited names (toString, __proto__) are ordinary keys here.
@@ -251,7 +257,7 @@ flows:
 
                 const keys = Object.keys(metadata);
                 if (keys.length) logger.info(`Invoice fields to write: ${keys.join(", ")}`);
-                for (const warning of warnings) logger.warn(`Custom fields: ${warning}`);
+                for (const warning of warnings) logger.warn(`Invoice fields: ${warning}`);
                 // A plain object for the step result; spreading keeps `__proto__` as an own key.
                 return { data: { hasMetadata: keys.length > 0, metadata: { ...metadata }, warnings } };
               };
@@ -549,7 +555,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 34
+            version: 35
           key: findInvoiceByExternalReference
         description: ''
         inputs:
@@ -726,7 +732,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 34
+                    version: 35
                   key: findProductsByFieldValues
                 description: ''
                 inputs:
@@ -779,7 +785,7 @@ flows:
                           component:
                             isPublic: false
                             key: rillet
-                            version: 34
+                            version: 35
                           key: addFieldValues
                         description: ''
                         inputs:
@@ -1141,7 +1147,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 34
+                    version: 35
                   key: createInvoice
                 description: ''
                 inputs:
@@ -1279,7 +1285,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 34
+                    version: 35
                   key: updateInvoiceMetadata
                 description: ''
                 errorConfig:
@@ -1349,7 +1355,7 @@ flows:
                 }
 
                 if (!reasons.length) return { data: { response } };
-                const message = `Custom fields not written: ${reasons.join("; ")}.`;
+                const message = `Invoice fields not written: ${reasons.join("; ")}.`;
                 logger.warn(message);
                 return { data: { response: { ...response, message } } };
               };
@@ -1473,7 +1479,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 34
+            version: 35
           key: findCustomerByExternalReference
         description: ''
         errorConfig:
@@ -1612,7 +1618,7 @@ flows:
                           component:
                             isPublic: false
                             key: rillet
-                            version: 34
+                            version: 35
                           key: createCustomer
                         description: ''
                         errorConfig:
@@ -2014,7 +2020,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 34
+            version: 35
           key: rilletWebhook
         description: ''
         inputs:
@@ -2259,7 +2265,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 34
+            version: 35
           key: getInvoice
         description: ''
         inputs:
@@ -2360,7 +2366,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 34
+            version: 35
           key: listInvoicePayments
         description: ''
         inputs:
@@ -2882,7 +2888,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 34
+            version: 35
           key: getCustomer
         description: ''
         inputs:
@@ -3249,7 +3255,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 34
+                    version: 35
                   key: getCustomer
                 description: ''
                 errorConfig:
@@ -3272,7 +3278,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 34
+                    version: 35
                   key: findCustomerByExternalReference
                 description: ''
                 errorConfig:
@@ -3417,7 +3423,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 34
+                    version: 35
                   key: createCustomer
                 description: ''
                 errorConfig:
@@ -3450,7 +3456,7 @@ flows:
                           component:
                             isPublic: false
                             key: rillet
-                            version: 34
+                            version: 35
                           key: findCustomerByExternalReference
                         description: ''
                         errorConfig:
@@ -3492,7 +3498,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 34
+                    version: 35
                   key: updateCustomerFields
                 description: ''
                 errorConfig:
@@ -3893,7 +3899,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 34
+                    version: 35
                   key: updateCustomerMetadata
                 description: ''
                 errorConfig:
@@ -4085,7 +4091,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 34
+                    version: 35
                   key: listPaymentsUpdatedSince
                 description: ''
                 inputs:
@@ -4371,7 +4377,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 34
+            version: 35
           key: getInvoice
         description: ''
         inputs:
@@ -4386,7 +4392,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 34
+            version: 35
           key: listBankAccounts
         description: ''
         inputs:
@@ -4398,7 +4404,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 34
+            version: 35
           key: listInvoicePayments
         description: ''
         inputs:
@@ -4589,7 +4595,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 34
+                    version: 35
                   key: createInvoicePayment
                 description: ''
                 inputs:
@@ -5171,7 +5177,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 34
+            version: 35
           key: findCreditMemoByExternalReference
         description: ''
         inputs:
@@ -5203,7 +5209,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 34
+                    version: 35
                   key: findProductsByFieldValues
                 description: ''
                 inputs:
@@ -5256,7 +5262,7 @@ flows:
                           component:
                             isPublic: false
                             key: rillet
-                            version: 34
+                            version: 35
                           key: addFieldValues
                         description: ''
                         inputs:
@@ -5483,7 +5489,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 34
+                    version: 35
                   key: createCreditMemo
                 description: ''
                 inputs:
@@ -5748,7 +5754,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 34
+            version: 35
           key: getCreditMemo
         description: ''
         inputs:
@@ -5763,7 +5769,7 @@ flows:
           component:
             isPublic: false
             key: rillet
-            version: 34
+            version: 35
           key: getInvoice
         description: ''
         inputs:
@@ -5952,7 +5958,7 @@ flows:
                   component:
                     isPublic: false
                     key: rillet
-                    version: 34
+                    version: 35
                   key: reconcileCreditMemoApplications
                 description: ''
                 inputs:
@@ -6048,7 +6054,7 @@ requiredConfigVars:
       component:
         isPublic: false
         key: rillet
-        version: 34
+        version: 35
       key: rilletApiKey
     dataType: connection
     inputs:
@@ -6120,7 +6126,7 @@ requiredConfigVars:
       component:
         isPublic: false
         key: rillet
-        version: 34
+        version: 35
       key: subsidiaryMapping
     dataType: jsonForm
     defaultValue: ''
@@ -6176,7 +6182,7 @@ requiredConfigVars:
       component:
         isPublic: false
         key: rillet
-        version: 34
+        version: 35
       key: metadataMapping
     dataType: jsonForm
     defaultValue: ''
@@ -6250,7 +6256,7 @@ requiredConfigVars:
       component:
         isPublic: false
         key: rillet
-        version: 34
+        version: 35
       key: metadataMapping
     dataType: jsonForm
     defaultValue: ''
@@ -6324,7 +6330,7 @@ requiredConfigVars:
       component:
         isPublic: false
         key: rillet
-        version: 34
+        version: 35
       key: metadataMapping
     dataType: jsonForm
     defaultValue: ''
