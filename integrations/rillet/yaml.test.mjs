@@ -699,8 +699,15 @@ test('no stop step in the credit memo flows has "account" in its name', () => {
 
 // Prismatic's export carries the designer's test configuration since 2026-12-09 (configuration.instance.version, seen in
 // rillet-export.yml); importing without it might detach the test config (maintainer: keep it).
+// The Billy connection is DealHub's org-level scoped config var (DEV: rillet-export.yml's useScopedConfigVar). A wrong id
+// still builds and passes the other tests, but Prismatic refuses the YAML (2026-12-21: a script swapped it by mistake).
+test('the Dealhub Billy Connection points at DealHub\'s scoped config var', () => {
+  const billy = doc.requiredConfigVars.find((v) => v.key === 'Dealhub Billy Connection');
+  assert.equal(billy.useScopedConfigVar, 'e3513873-8287-4edc-9ce3-11a0d769ee8c');
+});
+
 test('the integration keeps the designer test configuration reference from the export', () => {
-  assert.deepEqual(doc.configuration, { instance: { version: 'bdd25fc6-27b0-4e68-9d88-fc65bc4204cf' } });
+  assert.deepEqual(doc.configuration, { instance: { version: '01cb089f-2e44-4f12-95d1-47adbf2d74b2' } });
 });
 
 // Custom fields (design 2026-12-11): DealHub invoice custom field → Rillet invoice metadata, on a page of its own after

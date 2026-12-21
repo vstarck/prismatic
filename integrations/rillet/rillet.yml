@@ -45,7 +45,7 @@ configPages:
     userLevelConfigured: false
 configuration:
   instance:
-    version: bdd25fc6-27b0-4e68-9d88-fc65bc4204cf
+    version: 01cb089f-2e44-4f12-95d1-47adbf2d74b2
 defaultInstanceProfile: Default Instance Profile
 definitionVersion: 7
 description: "DealHub (Subskribe) → Rillet: posted invoices and their customers. MVP: happy paths, fixed mapping."
@@ -5010,7 +5010,7 @@ requiredConfigVars:
     meta:
       visibleToCustomerDeployer: false
       visibleToOrgDeployer: false
-    useScopedConfigVar: 01cb089f-2e44-4f12-95d1-47adbf2d74b2
+    useScopedConfigVar: e3513873-8287-4edc-9ce3-11a0d769ee8c
   - dataSource:
       component: *a4
       key: subsidiaryMapping

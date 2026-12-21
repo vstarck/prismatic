@@ -30,7 +30,7 @@ const C = {
 };
 
 // The org's scoped "Dealhub Billy Connection", as referenced by the Xero integration in the same org (DealHub DEV).
-const BILLY_SCOPED_VAR = '01cb089f-2e44-4f12-95d1-47adbf2d74b2';
+const BILLY_SCOPED_VAR = 'e3513873-8287-4edc-9ce3-11a0d769ee8c';
 
 const value = (v) => ({ type: 'value', value: v });
 const ref = (v) => ({ type: 'reference', value: v });
@@ -537,7 +537,7 @@ export function integration() {
   return {
     category: 'Accounting & Finance',
     // The designer's test configuration, as Prismatic's export carries it since 2026-12-09 (kept on import: maintainer).
-    configuration: { instance: { version: 'bdd25fc6-27b0-4e68-9d88-fc65bc4204cf' } },
+    configuration: { instance: { version: '01cb089f-2e44-4f12-95d1-47adbf2d74b2' } },
     configPages: [
       {
         elements: ['Rillet Connection', 'Rillet SKU Field', 'External Reference Type', 'Payment Sync'].map((v) => ({ type: 'configVar', value: v })),
