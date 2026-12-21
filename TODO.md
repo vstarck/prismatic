@@ -40,6 +40,7 @@ Account custom fields: off the table since 2026-12-18 (needs a Billy change on D
 
 
 ## Waiting on DealHub
+- [ ] **DEV sandbox blocked (2026-12-21):** since DealHub enabled the Salesforce integration, no invoice can be generated (maintainer's reading: the billing fields come empty from Salesforce and can't be edited in DealHub). Ask DealHub to revert it. Blocks every end to end: the PO invoice (v41), the discount/tax/quantity test invoice, payments, credit memos · 0005/0007/0009/0010 · @DealHub
 - [ ] "Bank account required" flag on payments (outbox Q4): if DealHub turns it off, the per-subsidiary DealHub Bank Account (v28, temporary) can go · 0007 · @DealHub
 
 - [ ] Payments: sign of VOID_PAYMENT / UNAPPLY_CREDIT amounts, or an invoice balance (outbox Q3); the rest of the wished API (typed errors, idempotent `syncPayment`) dropped as nice-to-have · 0007 · @DealHub
