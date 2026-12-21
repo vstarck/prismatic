@@ -8,7 +8,7 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 ## Next session (order agreed 2026-12-17)
 1. @maintainer: send DealHub the outbox (questions `docs/outbox/2026-12-08-dealhub-questions.md`, the Campfire review, the security report: items under Now) plus the credit memo unapply question; the security report first.
 2. @maintainer: the test invoice with a discount, tax and quantity > 1 (under Now); @us reads the event.
-3. ~~@us, the payment date clamp and option C~~: built 2026-12-21 (branch `feat/rillet-clamp-option-c`), release pending. Release routine, with approvals. (Account custom fields and rillet v33 minors parked 2026-12-18: see Later.)
+3. ~~@us, the payment date clamp and option C~~: v42 published 2026-12-21. @maintainer: update the instance; live checks when the sandbox works (a payment synced before 12:00 UTC; an invoice missing a mapped custom field → info, no warning). Release routine, with approvals. (Account custom fields and rillet v33 minors parked 2026-12-18: see Later.)
 4. @maintainer + @us: credit settlements in DealHub's payments list (DH-UK0000000004); instance checks (Account Sync (2) and (3), a failure end to end).
 5. Housekeeping: re-export the DEV router, delete "DEV – Rillet Webhook Capture" (approval), the Rillet sandbox leftovers.
 

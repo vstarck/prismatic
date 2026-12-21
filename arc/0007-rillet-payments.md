@@ -422,3 +422,7 @@ Send to DealHub's developers (maintainer: they will make reasonable changes). R1
   Rillet's UI). **DealHub side confirmed:** ERP Sync Status Success, ERP Internal ID = the Rillet payment id, message
   "Payment Sync run SUCCESSFULLY." (the router's text, not ours, as for invoices). Rillet shows $5.33 paid of $1,100.
   Each Payment Sync was followed ~1.5 min later by a 4-step "Dealhub Callback" run (the router's callback).
+- 2026-12-21: Payment date clamp: `payment_date` = noon UTC of the Rillet date, or now when that is in the future
+  (`sync-payment.cjs` `paymentDate`). Shipped in integration v42 (version id
+  `SW50ZWdyYXRpb246YmUxZTBmNDMtYmZmYy00ODg3LTliZGMtNmZjYjk5M2UxYWY2`) with arc 0010's option C. Live check waits for
+  the DEV sandbox.

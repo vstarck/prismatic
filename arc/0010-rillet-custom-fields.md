@@ -181,3 +181,5 @@ Account custom fields (none in DealHub's UI yet; built generic for later), line 
 - 2026-12-21: Instance updated to v41 (maintainer): Purchase Order Number → PO Number mapped, an empty added row saves
   (last open designer check, done). PO end to end waits: DEV sandbox can't generate invoices
   since DealHub's Salesforce integration (TODO, Waiting on DealHub).
+- 2026-12-21: Option C shipped in v42 (published from `c1ed322`, 0 diffs): a mapped custom field the invoice doesn't
+  carry is one info line, not a warning. Live check waits for the DEV sandbox.
