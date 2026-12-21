@@ -34,12 +34,6 @@ configPages:
         value: "<p>Other DealHub invoice fields, such as the PO number: add a row for each one to send.</p>"
       - type: configVar
         value: Invoice Standard Field Map
-      - type: htmlElement
-        value: |-
-          <h3>Account</h3>
-          <p>DealHub account custom fields → the Rillet customer. Leave Rillet Field empty to skip a field. A value cleared in DealHub is cleared in Rillet.</p>
-      - type: configVar
-        value: Account Custom Field Map
     name: Custom Fields
     tagline: ""
     userLevelConfigured: false

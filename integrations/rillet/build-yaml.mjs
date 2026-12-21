@@ -506,6 +506,7 @@ const requiredConfigVars = [
   // with Notes the sync never reads. Its own var: the custom map's saved shape stays untouched. Optional.
   metadataForm('Invoice Standard Field Map', 'INVOICE', 'INVOICE', { rows: 'standard', keyColumn: 'DealHub Field' }),
   // Account custom fields (design 2026-12-15): DealHub account custom field → Rillet customer metadata. Optional.
+  // On no page since 2026-12-21 (maintainer): the instance keeps its value; an empty map writes nothing.
   metadataForm('Account Custom Field Map', 'CUSTOMER', 'ACCOUNT'),
 ];
 
@@ -566,13 +567,7 @@ export function integration() {
           { type: 'configVar', value: 'Invoice Custom Field Map' },
           { type: 'htmlElement', value: '<p>Other DealHub invoice fields, such as the PO number: add a row for each one to send.</p>' },
           { type: 'configVar', value: 'Invoice Standard Field Map' },
-          {
-            type: 'htmlElement',
-            value:
-              '<h3>Account</h3>\n<p>DealHub account custom fields → the Rillet customer. Leave Rillet Field empty to skip a field. ' +
-              'A value cleared in DealHub is cleared in Rillet.</p>',
-          },
-          { type: 'configVar', value: 'Account Custom Field Map' },
+          // No Account section since 2026-12-21: DealHub's account fields are CPQ attributes, out of Billy's reach.
         ],
         name: 'Custom Fields',
         tagline: '',
