@@ -61,6 +61,8 @@
   `executions step-result get -e <id> -s <step> --yes -p <file>` (flagged mutating only for the local file; it ends with
   an `OUTPUT_SCHEMA_MISMATCH` error but writes the file). _(source: session + CLI source, 2026-11-23)_
 
+- **Each import round, Prismatic moves the designer test configuration reference** (`configuration.instance.version`); follow it in `build-yaml.mjs` and `yaml.test.mjs` by replacing that exact old value, never "the first UUID" (2026-12-21 a script swapped `BILLY_SCOPED_VAR` instead; a test now pins it). Check before every import and publish. _(source: sessions 2026-12-14 to 21)_
+
 ## Environment
 - Repo lives at `~/code/dacodes/prismatic` on the maintainer's machine. _(source: session, 2026-10-29)_
 - Docs style: keep docs dry and simple: short lists and tables, no narrative, no repetition. _(source: maintainer, 2026-11-12)_
