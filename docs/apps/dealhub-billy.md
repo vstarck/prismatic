@@ -119,6 +119,9 @@ middle flow (the router calls entity flows directly), a 100 s sleep instead of 4
 - Product mapping in Xero and NetSuite Subskribe (exports, 2026-12-08): line → plan → product `sku` (NetSuite: the product
   field is a config var, default `sku`) matched to an ERP item field; neither reads a product's or charge's ERP id, nor
   writes product ids back to DealHub. ERP ids are used for accounts and invoices only (`erpInternalId`).
+- **The invoice callback's result is not in the public API's `erpId`** (DH-US0000000002, 2026-12-21): DealHub's UI shows
+  ERP Sync Status "Success", ERP Internal ID = the Rillet invoice id, ERP Last Sync Date and ERP Synced Message ("Invoice
+  Posted run SUCCESSFULLY."), while `GET /invoices/{n}` answers `erpId: null`. Check sync state in the UI, not with that field.
 
 ## Account flow (NetSuite Subskribe "Create Customer Account NS", synchronous)
 
