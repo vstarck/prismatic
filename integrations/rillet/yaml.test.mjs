@@ -707,7 +707,7 @@ test('the Dealhub Billy Connection points at DealHub\'s scoped config var', () =
 });
 
 test('the integration keeps the designer test configuration reference from the export', () => {
-  assert.deepEqual(doc.configuration, { instance: { version: 'cff0defe-edce-46fe-a127-aa1f4da4f805' } });
+  assert.deepEqual(doc.configuration, { instance: { version: '1c831fe6-3b7a-4951-b445-9466c2225076' } });
 });
 
 // Custom fields (design 2026-12-11): DealHub invoice custom field → Rillet invoice metadata, on a page of its own after
