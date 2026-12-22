@@ -1,9 +1,9 @@
 {
-  "version": 36,
-  "signature": "5304cc1b15a2c47cb2fa34ea5b606df2039e9958",
-  "date": "2026-12-22T12:39:19.620Z",
-  "componentCommit": "173ee3539379820c90dcc91d8b9d5a878e0c4914",
-  "repoCommit": "2da745df5cdda2c66a91e50679979a811df7f346",
+  "version": 37,
+  "signature": "14682b139b2e86b22542e336dcd2849bfb591a9e",
+  "date": "2026-12-22T13:13:17.954Z",
+  "componentCommit": "17f03e88eac1f940f55f98633beac1ed43571c39",
+  "repoCommit": "2121f7d6ee1be87d7c9f911b8ee6255bff8d6aba",
   "surface": {
     "actions": {
       "addFieldValues": {
@@ -334,6 +334,10 @@
             "type": "string",
             "required": false
           },
+          "listLabel": {
+            "type": "string",
+            "required": false
+          },
           "rilletEntityType": {
             "type": "string",
             "required": false
@@ -372,6 +376,10 @@
           },
           "keyOptions": {
             "type": "code",
+            "required": false
+          },
+          "listLabel": {
+            "type": "string",
             "required": false
           }
         }
