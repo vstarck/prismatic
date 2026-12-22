@@ -53,7 +53,8 @@
       "expect": "success",
       "inputs": {
         "rows": "standard",
-        "keyColumn": "DealHub Field"
+        "keyColumn": "DealHub Field",
+        "listLabel": "Invoice Fields"
       },
       "http": [
         {
