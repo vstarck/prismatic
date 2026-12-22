@@ -541,7 +541,7 @@ export function integration() {
   return {
     category: 'Accounting & Finance',
     // The designer's test configuration, as Prismatic's export carries it since 2026-12-09 (kept on import: maintainer).
-    configuration: { instance: { version: '1c831fe6-3b7a-4951-b445-9466c2225076' } },
+    configuration: { instance: { version: 'c9b3ab8b-d887-49a0-870c-5a745fc7655e' } },
     configPages: [
       {
         elements: ['Rillet Connection', 'Rillet SKU Field', 'External Reference Type', 'Payment Sync'].map((v) => ({ type: 'configVar', value: v })),
