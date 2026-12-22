@@ -39,7 +39,7 @@ configPages:
     userLevelConfigured: false
 configuration:
   instance:
-    version: cff0defe-edce-46fe-a127-aa1f4da4f805
+    version: 1c831fe6-3b7a-4951-b445-9466c2225076
 defaultInstanceProfile: Default Instance Profile
 definitionVersion: 7
 description: |-
@@ -471,7 +471,7 @@ flows:
           component: &a4
             isPublic: false
             key: rillet
-            version: 35
+            version: 36
           key: findInvoiceByExternalReference
         description: ""
         inputs:
