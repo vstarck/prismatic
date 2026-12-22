@@ -50,6 +50,7 @@
       "name": "with key options and extra columns",
       "expect": "success",
       "inputs": {
+        "listLabel": "Subsidiaries",
         "keyOptions": "[{\"value\":\"ENT-1\",\"label\":\"US (ENT-1)\"}]",
         "extraColumns": "[{\"title\":\"DealHub Bank Account\",\"description\":\"BANK-…\"}]"
       },

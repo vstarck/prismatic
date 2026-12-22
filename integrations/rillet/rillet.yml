@@ -39,7 +39,7 @@ configPages:
     userLevelConfigured: false
 configuration:
   instance:
-    version: 1c831fe6-3b7a-4951-b445-9466c2225076
+    version: c9b3ab8b-d887-49a0-870c-5a745fc7655e
 defaultInstanceProfile: Default Instance Profile
 definitionVersion: 7
 description: |-
@@ -471,7 +471,7 @@ flows:
           component: &a4
             isPublic: false
             key: rillet
-            version: 36
+            version: 37
           key: findInvoiceByExternalReference
         description: ""
         inputs:
@@ -5042,6 +5042,10 @@ requiredConfigVars:
         meta: *a11
         type: value
         value: The DealHub entity id (ENT-…) or display id (ENT-1).
+      listLabel:
+        meta: *a11
+        type: value
+        value: Subsidiaries
     key: Entity Subsidiary Mapping
     orgOnly: false
   - dataSource:
@@ -5118,6 +5122,10 @@ requiredConfigVars:
         meta: *a11
         type: value
         value: DealHub Field
+      listLabel:
+        meta: *a11
+        type: value
+        value: Invoice Fields
       rilletEntityType:
         meta: *a11
         type: value

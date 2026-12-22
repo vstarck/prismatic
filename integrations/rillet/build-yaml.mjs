@@ -24,7 +24,7 @@ const C = {
   branch: { isPublic: true, key: 'branch', version: 7 },
   crossFlow: { isPublic: true, key: 'cross-flow', version: 4 },
   stop: { isPublic: true, key: 'stop-execution', version: 5 },
-  rillet: { isPublic: false, key: 'rillet', version: 36 },
+  rillet: { isPublic: false, key: 'rillet', version: 37 },
   billy: { isPublic: false, key: 'dealhub-billy', version: 5 },
   loop: { isPublic: true, key: 'loop', version: 6 },
 };
@@ -446,6 +446,7 @@ const rilletForm = (key) => ({
     keyDescription: { meta: HIDDEN, ...value('The DealHub entity id (ENT-…) or display id (ENT-1).') }, // Prismatic fills it anyway
     extraColumns: { meta: HIDDEN, ...value(JSON.stringify([DEALHUB_BANK_COLUMN])) },
     headerColumn: { meta: HIDDEN, ...value('Rillet Subsidiary') }, // v25 accordion: panels named by subsidiary
+    listLabel: { meta: HIDDEN, ...value('Subsidiaries') }, // v37: the add button reads "Add to Subsidiaries"
   },
   key,
   orgOnly: false,
@@ -504,7 +505,7 @@ const requiredConfigVars = [
   metadataForm('Invoice Custom Field Map', 'INVOICE', 'INVOICE'),
   // Standard fields (design 2026-12-18): rows the admin adds, DealHub invoice standard field → Rillet invoice metadata,
   // with Notes the sync never reads. Its own var: the custom map's saved shape stays untouched. Optional.
-  metadataForm('Invoice Standard Field Map', 'INVOICE', 'INVOICE', { rows: 'standard', keyColumn: 'DealHub Field' }),
+  metadataForm('Invoice Standard Field Map', 'INVOICE', 'INVOICE', { rows: 'standard', keyColumn: 'DealHub Field', listLabel: 'Invoice Fields' }),
   // Account custom fields (design 2026-12-15): DealHub account custom field → Rillet customer metadata. Optional.
   // On no page since 2026-12-21 (maintainer): the instance keeps its value; an empty map writes nothing.
   metadataForm('Account Custom Field Map', 'CUSTOMER', 'ACCOUNT'),
@@ -512,7 +513,7 @@ const requiredConfigVars = [
 
 // A Custom Fields page form: the rillet component's Metadata Field Mapping for one Rillet record and DealHub object;
 // rows 'custom' (one fixed row per custom field) or 'standard' (rows the admin adds, rillet v34+).
-function metadataForm(key, rilletEntityType, dealhubObject, { rows = 'custom', keyColumn = 'DealHub Custom Field' } = {}) {
+function metadataForm(key, rilletEntityType, dealhubObject, { rows = 'custom', keyColumn = 'DealHub Custom Field', listLabel } = {}) {
   return {
     dataSource: { component: C.rillet, key: 'metadataMapping' },
     dataType: 'jsonForm',
@@ -528,6 +529,8 @@ function metadataForm(key, rilletEntityType, dealhubObject, { rows = 'custom', k
       keyColumn: { meta: HIDDEN, ...value(keyColumn) },
       savedRowsConfigVar: { meta: HIDDEN, ...value(key) },
       rows: { meta: HIDDEN, ...value(rows) },
+      // v37: names the add button ("Add to <label>") and heads the rows; standard rows only (custom rows have no button).
+      ...(listLabel ? { listLabel: { meta: HIDDEN, ...value(listLabel) } } : {}),
     },
     key,
     orgOnly: false,
@@ -538,7 +541,7 @@ export function integration() {
   return {
     category: 'Accounting & Finance',
     // The designer's test configuration, as Prismatic's export carries it since 2026-12-09 (kept on import: maintainer).
-    configuration: { instance: { version: '1c831fe6-3b7a-4951-b445-9466c2225076' } },
+    configuration: { instance: { version: 'c9b3ab8b-d887-49a0-870c-5a745fc7655e' } },
     configPages: [
       {
         elements: ['Rillet Connection', 'Rillet SKU Field', 'External Reference Type', 'Payment Sync'].map((v) => ({ type: 'configVar', value: v })),

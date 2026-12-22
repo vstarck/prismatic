@@ -222,6 +222,12 @@ Sources: https://prismatic.io/docs/components/code ; llms-full #229 Code Compone
   columns; no documented option widens a column (`trim` only narrows). An `Accordion` with a `detail` layout (fields two
   per line) gives every field room; its panel header (`elementLabelProp`) shows a `oneOf` column's **title**, not the
   stored value (playground and wizard, rillet v25). Scopes with spaces (`#/properties/DealHub Entity`) work.
+- **Observed (playground, 2026-12-22, add button text):** the array add button reads "Add to <label>", where the label
+  is the root array Control's `label` (variant B: `label: "Subsidiaries"` → "Add to Subsidiaries", and "Subsidiaries"
+  heads the rows on the left, the button on the right). Without a label it reads "Add to". The text isn't one of
+  Prismatic's marketplace phrases (`prismatic-io/translations`, checked 2026-12-16 commit `0c42947`), so neither we nor
+  the embedding app can change the "Add to" part. Other variants (schema `title`, `{ text, show: false }`, `i18n`) not
+  reported (maintainer: "B is ok").
 - **Observed (playground, 2026-12-14, custom fields variants):** on a root array Control, `options.disableAdd` and
   `disableRemove` are ignored: the "Add to …" button and per-row delete icons still show. `readOnly: true` on an item
   property is accepted. A `oneOf` dropdown offers **None** to clear it. A fixed set of rows without add/remove: an
