@@ -5,7 +5,9 @@ One list across all arcs: what's open, who it waits on, and where the details li
 
 Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision or a UI action) · **@DealHub** (client).
 
-## Next session (order agreed 2026-12-17)
+## Next session (order agreed 2026-12-17; updated 2026-12-23)
+0. @maintainer + Lucio: review the line custom fields evidence (`docs/outbox/2026-12-21-line-custom-fields.draft.md`); then @us records it in docs and drafts the reply.
+0b. Live checks now possible on the DH-editable accounts Newac22 (`JGhFRwpVYCdZIB7N`) and test7 (`XZSZ9fQJlnmqUYew`): PO end to end, the payment date clamp, option C (instance on v46).
 1. @maintainer: send DealHub the outbox (questions `docs/outbox/2026-12-08-dealhub-questions.md`, the Campfire review, the security report: items under Now) plus the credit memo unapply question; the security report first.
 2. @maintainer: the test invoice with a discount, tax and quantity > 1 (under Now); @us reads the event.
 3. ~~@us, the payment date clamp and option C~~: v42 published 2026-12-21. @maintainer: update the instance; live checks when the sandbox works (a payment synced before 12:00 UTC; an invoice missing a mapped custom field → info, no warning). Release routine, with approvals. (Account custom fields and rillet v33 minors parked 2026-12-18: see Later.)
@@ -15,7 +17,10 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 Account custom fields: off the table since 2026-12-18 (needs a Billy change on DealHub's side; arc 0010 log). v39's account part stays dormant.
 
 ## Now
-- [ ] PO end to end (instance on v41 since 2026-12-21, PO Number mapped, empty added row saves): a DealHub invoice with a PO, posted → Rillet shows `metadata.po_number`. Blocked: DEV sandbox (Waiting on DealHub) · 0010 · @maintainer + @us
+- [ ] Tell DealHub's developer about the add buttons: "Add Subsidiary"/"Add Field" can't be set; Prismatic's form renderer only shows "Add to <label>", so v46 reads "Add to Subsidiaries" and "Add to Invoice Fields" (`docs/prismatic/low-code/config-and-connections.md`) · 0010 · @maintainer
+- [ ] Marketplace card (v43 description): check the four lines show as separate lines, not run together · 0010 · @maintainer
+- [ ] Branch `spike/custom-fields` (unmerged, 2026-12-11 spike): keep or delete (`-D`)? · 0010 · @maintainer
+- [ ] PO end to end (instance on v46, PO Number mapped): a DealHub invoice with a PO, posted → Rillet shows `metadata.po_number`. Use Newac22 or test7 (the Salesforce-managed accounts can't invoice) · 0010 · @maintainer + @us
 - [ ] Deferred minors (final reviews 2026-12-18): metadataMapping's description and dealhub* input comments say "custom fields" only; get-invoice-payload.cjs header doesn't mention Map Custom Fields reading the raw trigger; README deployment checklist bullets inside a broken sentence; TARGET change log date order; field-mapping.md marks `taxTransactionCode` mappable without checking its type; accordionLayout scopes not `pointer()`-escaped; no test pins Header Column "Notes"; build-yaml's Subsidiary Mapping comment predates Notes · 0010 · @us
 - [ ] Custom fields minors: when DealHub lists no field, the page appends the "config vars seen" diagnostic, which is noise for a tenant with none. Ask DealHub whether a PO number should reach Rillet: their invoice's native `purchaseOrderNumber` → Rillet invoice metadata (`purchase_order_number` exists only on FULL invoices, not ours), not synced today, outside this arc · 0010 · @us
 - [ ] Tell DealHub: unapplying a credit in DealHub sends no event (2026-12-11, CM-000005 on DH-UK0000000005), so Rillet keeps the credit and the balances differ. Ask: hide Unapply once synced, or send an event we can act on (their API already has `applicationType: UNAPPLY_CREDIT`). Ask for the Credit Memo PRD (our PRD defers to it). Also mention the ~100 s wait between applications of one memo · 0009 · @maintainer
@@ -38,7 +43,7 @@ Account custom fields: off the table since 2026-12-18 (needs a Billy change on D
 
 
 ## Waiting on DealHub
-- [ ] **DEV sandbox blocked (2026-12-21):** since DealHub enabled the Salesforce integration, no invoice can be generated (maintainer's reading: the billing fields come empty from Salesforce and can't be edited in DealHub). Ask DealHub to revert it. Blocks every end to end: the PO invoice (v41), the discount/tax/quantity test invoice, payments, credit memos · 0005/0007/0009/0010 · @DealHub
+- [ ] **DEV sandbox partly blocked (2026-12-21; eased 2026-12-21):** Newac22 and test7 are DH-hosted and editable, so invoices work there; the rest: since DealHub enabled the Salesforce integration, no invoice can be generated (maintainer's reading: the billing fields come empty from Salesforce and can't be edited in DealHub). Ask DealHub to revert it. Blocks every end to end: the PO invoice (v41), the discount/tax/quantity test invoice, payments, credit memos · 0005/0007/0009/0010 · @DealHub
 - [ ] "Bank account required" flag on payments (outbox Q4): if DealHub turns it off, the per-subsidiary DealHub Bank Account (v28, temporary) can go · 0007 · @DealHub
 
 - [ ] Payments: sign of VOID_PAYMENT / UNAPPLY_CREDIT amounts, or an invoice balance (outbox Q3); the rest of the wished API (typed errors, idempotent `syncPayment`) dropped as nice-to-have · 0007 · @DealHub
@@ -78,6 +83,8 @@ Account custom fields: off the table since 2026-12-18 (needs a Billy change on D
 - [ ] `rillet` Find Customer / Create Customer return the whole Rillet customer, but the flows read only `id` (personal data only where used, 2026-12-02): return less, or a slimmer action · 0005 · @us
 
 ## Done
+- [x] 2026-12-22: v46 published (rillet v37 List Label: "Add to Subsidiaries", "Add to Invoice Fields"); instance on v46, labels confirmed. v45 (rillet v36: Subsidiaries rows without notes) · 0010
+- [x] 2026-12-21: v44 published: Account Sync update sends `billing_addresses` only (Rillet 400 on `address` + `billing_addresses`); DH-US0000000002/3 re-synced, in Rillet. v43: Account custom field section hidden, new marketplace description · 0008/0010
 - [x] 2026-12-14: Custom fields end to end on the instance (v37, custom_field_1 → PO Reference): INV-000017 with CF1 = "test" → Rillet invoice metadata PO Reference = "test" (maintainer screenshot; run steps Map Custom Fields → `metadata.po_reference`, Update Invoice Metadata `held: false`, no warnings). INV-000014–16 were posted with CF1 empty: nothing written, as designed · 0010
 - [x] 2026-12-09: v34 published from `1bc5cf1` (rillet v25: Subsidiaries page as an accordion named by Rillet subsidiary, bank labels `name · code`; rillet v24 published on the way); test configuration checked by the maintainer; instance on v34, saved rows carried over; the var's logs button shows on the instance page too (Prismatic's, can't be removed) · 0005
 - [x] 2026-12-09: Outbound end to end on the instance (v33, Payment Sync = Outbound, tenant switched by DealHub): DealHub PAY-2GEJ9QN2 ($1.00) on DH-UK0000000004 → Rillet payment `01a25ae3-…` (account 11112), answer carries the Rillet id; Rillet's webhook for it stopped at the Outbound gate (no echo). Second payment PAY-Q3TPPX7B ($3.33) → `01a25ae6-…`: DealHub shows ERP Sync Status Success with that id. Also closes the v32 "capture a real Payment Sync event" item and the DealHub wait for a payload and an outbound tenant · 0007

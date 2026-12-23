@@ -183,3 +183,14 @@ Account custom fields (none in DealHub's UI yet; built generic for later), line 
   since DealHub's Salesforce integration (TODO, Waiting on DealHub).
 - 2026-12-21: Option C shipped in v42 (published from `c1ed322`, 0 diffs): a mapped custom field the invoice doesn't
   carry is one info line, not a warning. Live check waits for the DEV sandbox.
+- 2026-12-21: Account custom field section hidden from the wizard (var kept, on no page) and the marketplace
+  description replaced (maintainer's four lines): v43 published. Line custom fields "like NetSuite": evidence that it
+  can't be done (DealHub lines have no custom fields, Rillet lines take no metadata; charge custom fields → line
+  dimension is the only buildable variant) in `docs/outbox/2026-12-21-line-custom-fields.draft.md`; the maintainer
+  reviews it with Lucio before docs and reply.
+- 2026-12-21: DH-US0000000002/3 missing in Rillet: Account Sync got Rillet's 400 `conflicting_customer_address_fields`
+  (update sent `address` with `billing_addresses`). Fixed in v44 (billing_addresses only); both re-synced by the
+  maintainer, in Rillet with metadata `product_lines`, `project_code`, `sales_channel`.
+- 2026-12-22: Subsidiaries rows lost their Notes (rillet v36, DealHub didn't find them useful): v45. Named add buttons
+  (DealHub's developer asked "Add Subsidiary"/"Add Field"; the renderer only allows "Add to <label>"): rillet v37 List
+  Label input, "Add to Subsidiaries" and "Add to Invoice Fields": v46. Instance on v46, labels confirmed (maintainer).
