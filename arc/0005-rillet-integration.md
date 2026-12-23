@@ -152,3 +152,4 @@ Bills, vendors, journal entries, reports (unless the target doc changes).
   Field Values for new SKUs, Resolve Products (one PRODUCT_NOT_MAPPED listing every failing SKU); config var "Rillet SKU
   Field" (default `DealHub SKU`) replaces "Rillet Product Id"; mocked run 10 (new SKU). Released as v31 (2026-12-08):
   backup `af42801`, designer runs 6, 3, 10 passed, published from `c5d5544`; instance update pending.
+- 2026-12-23: DealHub PR prepared. `DEV-51920` gets the integration as DealHub keeps the others: `integrations/rillet/rillet-export.yml`, a fresh read-only export of DEV "Rillet" v46 (== `rillet.yml` except the test configuration reference, which we followed: `6406bbe`; our backup refreshed: `78279f6`). DealHub commit `80f0aa8` (not pushed). PR description: `docs/outbox/2026-12-23-dev-51920-pr.md` (target `DealHub`, history kept). Release routine gains a last step: the published export goes to DealHub's repo (facts.md).
