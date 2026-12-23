@@ -17,6 +17,8 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 Account custom fields: off the table since 2026-12-18 (needs a Billy change on DealHub's side; arc 0010 log). v39's account part stays dormant.
 
 ## Now
+- [ ] DEV-51920 PR: push `DEV-51920` (local `80f0aa8` adds `integrations/rillet/rillet-export.yml`, v46) and open the Bitbucket PR into `DealHub` with `docs/outbox/2026-12-23-dev-51920-pr.md` · 0005 · @maintainer
+- [ ] Before or with the PR: the component README says "Published to: not published yet" (it is v37 in DEV) and its Scope still lists ⬜ items; refresh it. The root `README.md` and `components/README.md` placeholders: the maintainer fills them later (for DealHub's devs and future agents) · 0005 · @us + @maintainer
 - [ ] Tell DealHub's developer about the add buttons: "Add Subsidiary"/"Add Field" can't be set; Prismatic's form renderer only shows "Add to <label>", so v46 reads "Add to Subsidiaries" and "Add to Invoice Fields" (`docs/prismatic/low-code/config-and-connections.md`) · 0010 · @maintainer
 - [ ] Marketplace card (v43 description): check the four lines show as separate lines, not run together · 0010 · @maintainer
 - [ ] Branch `spike/custom-fields` (unmerged, 2026-12-11 spike): keep or delete (`-D`)? · 0010 · @maintainer
