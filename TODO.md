@@ -19,7 +19,6 @@ Account custom fields: off the table since 2026-12-18 (needs a Billy change on D
 ## Now
 - [ ] Root `README.md` and `components/README.md` in DealHub's repo (untracked placeholders): the maintainer fills them later, for DealHub's devs and future agents · 0005 · @maintainer
 - [ ] Flow "Create Account Rillet": nothing calls it since Account Sync replaced it (v23: Invoice Posted and Credit Memo Sync invoke Account Sync; no invokeFlow targets it, 2026-12-28), yet its description still says "Invoked by Invoice Posted" (`build-yaml.mjs` L173). Decide: remove the flow, or keep it and fix the description. DealHub's README calls it legacy · 0005/0008 · @maintainer
-- [ ] Push `DEV-51920` (local `577e6bd`: `integrations/rillet/README.md`) · 0005 · @maintainer
 - [ ] rillet component: the next real release carries `a4010b0` (Saved Rows Config Var comment: custom rows drop a DealHub field no longer listed, standard rows keep it marked) and `7168559` (Biome import order). No behavior change, so no publish of its own: published v37 still shows the old comment in the designer · 0005 · @us
 - [ ] Tell DealHub's developer about the add buttons: "Add Subsidiary"/"Add Field" can't be set; Prismatic's form renderer only shows "Add to <label>", so v46 reads "Add to Subsidiaries" and "Add to Invoice Fields" (`docs/prismatic/low-code/config-and-connections.md`) · 0010 · @maintainer
 - [ ] Marketplace card (v43 description): check the four lines show as separate lines, not run together · 0010 · @maintainer
@@ -87,6 +86,7 @@ Account custom fields: off the table since 2026-12-18 (needs a Billy change on D
 - [ ] `rillet` Find Customer / Create Customer return the whole Rillet customer, but the flows read only `id` (personal data only where used, 2026-12-02): return less, or a slimmer action · 0005 · @us
 
 ## Done
+- [x] 2026-12-28: `DEV-51920` pushed at `577e6bd`: `integrations/rillet/README.md` (contracts, flows, setup outside Prismatic) · 0005
 - [x] 2026-12-28: `DEV-51920` pushed at `7168559`: component README refresh, docs split into `components/rillet/docs/`, comment and import-order fixes; the draft PR shows them · 0005
 - [x] 2026-12-28: DEV-51920 pushed (`80f0aa8`, Rillet export v46) and the Bitbucket PR into `DealHub` opened as a draft · 0005
 - [x] 2026-12-22: v46 published (rillet v37 List Label: "Add to Subsidiaries", "Add to Invoice Fields"); instance on v46, labels confirmed. v45 (rillet v36: Subsidiaries rows without notes) · 0010
