@@ -42,6 +42,7 @@ tools/
 | [builder](builder/README.md) | The single channel from a custom component's source to an org: checks (technical, security, data visibility), surface diff, publish (arc 0006) | usable |
 | [cards](cards/README.md) | Generates component cards + `_observed.json` evidence from exports and the docs dump (`npm run cards`) | usable |
 | [core](core/) | Shared, browser-safe parsing/model/checks used by iview and the viewer | library |
+| [drift](drift/README.md) | Before a replace-import: fails if an integration's Prismatic draft differs from our baseline export (designer edits); paths only, never values | usable (read-only) |
 | [iview](iview/README.md) | Token-efficient CLI viewer and consistency checker for integration YAML | usable (read-only) |
 | [secrets](secrets/README.md) | Secret and personal-data scanner for the working tree, staged changes and history. Also the pre-commit hook (`npm run secrets`) | usable |
 | [pdocs](pdocs/README.md) | Page-level access to Prismatic's 15 MB `llms-full.txt` docs dump (toc/show/search/connector) | usable |
