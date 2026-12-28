@@ -47,7 +47,7 @@
 - DealHub events enter through the **Generic Router** integration, which fans out to each live instance's "Integration Router" flow. _(source: generic-router export, 2026-10-30)_
 
 ## Rillet component (`external/prismatic/components/rillet`, branch `DEV-51920`)
-- Scope and status: the ✅/⬜ list in the component's `README.md`. Rationale: ADR 0006 (agnostic) and 0007 (location). _(source: session, 2026-11-12)_
+- Scope and status: the ✅/⬜ lists in the component's `docs/` (`foundation.md`, `actions.md`, `trigger.md`, `data-sources.md`; split out of its `README.md` 2026-12-28, the README indexes them). A new action's row goes in `docs/actions.md`. Biome formats the Markdown there too (`npx biome format --write README.md docs/`). Rationale: ADR 0006 (agnostic) and 0007 (location). _(source: session, 2026-11-12)_
 - Node 22 everywhere (`.nvmrc`, `@types/node@22`, tsdown `target: node22`): Prismatic's runner is Node 22. `npm install` crashes on Node 20 / npm 10.8 ("edgesOut"); run `nvm use` in the folder first. _(source: Prismatic docs + session, 2026-11-12)_
 - Checks: `npm test` (nock, offline), `npm run test:live` (read-only GETs, needs `.env` from `.env.example`), `npm run typecheck`, `npm run lint`, `npm run build`. Then our scanner: `node tools/secrets/secrets.mjs --repo <path>` before any commit there. _(source: session, 2026-11-12)_
 - axios-retry runs the response error interceptor again on every retried request, so the interceptor must pass a `RilletApiError` through untouched (else it double-wraps as UNAVAILABLE). _(source: session, 2026-11-12)_

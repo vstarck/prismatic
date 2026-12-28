@@ -17,7 +17,8 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 Account custom fields: off the table since 2026-12-18 (needs a Billy change on DealHub's side; arc 0010 log). v39's account part stays dormant.
 
 ## Now
-- [ ] Push `DEV-51920` (local `dfb71d2`: component README refreshed) so the draft PR shows it. The root `README.md` and `components/README.md` placeholders: the maintainer fills them later (for DealHub's devs and future agents) · 0005 · @maintainer
+- [ ] Push `DEV-51920` (local `dfb71d2` README refresh, `ec05067` docs split into `components/rillet/docs/`) so the draft PR shows them. The root `README.md` and `components/README.md` placeholders: the maintainer fills them later (for DealHub's devs and future agents) · 0005 · @maintainer
+- [ ] rillet component, next release: (1) the Saved Rows Config Var input comment (`src/inputs/metadataMapping.ts`) says saved DealHub fields no longer listed "stay, marked": true only for Standard fields; Custom fields drops them (v32). The comment shows in the designer, so it ships with a publish. (2) `npx biome check .` fails on 3 import orders (`findCreditMemoByExternalReference.ts`, `tests/client.test.ts`, `tests/live/metadata.write.live.test.ts`), already on the branch before 2026-12-28; `biome check --write` fixes them · 0005 · @us
 - [ ] Tell DealHub's developer about the add buttons: "Add Subsidiary"/"Add Field" can't be set; Prismatic's form renderer only shows "Add to <label>", so v46 reads "Add to Subsidiaries" and "Add to Invoice Fields" (`docs/prismatic/low-code/config-and-connections.md`) · 0010 · @maintainer
 - [ ] Marketplace card (v43 description): check the four lines show as separate lines, not run together · 0010 · @maintainer
 - [ ] Branch `spike/custom-fields` (unmerged, 2026-12-11 spike): keep or delete (`-D`)? · 0010 · @maintainer
