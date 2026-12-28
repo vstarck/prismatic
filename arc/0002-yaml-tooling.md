@@ -73,3 +73,8 @@ Executing flows (that is arc 0003).
   `tools/iview` (summary/tree/step/code/vars/pages/find/get/check/extract-code). Found that the step id
   rule is NOT lodash camelCase (inner capitals are not word boundaries); documented it in yaml-format.md.
   Measured: summary ≈360 tokens vs ≈37.6k to read the file. Export keys are alphabetically sorted.
+- 2026-12-28: `tools/drift` (maintainer: handle designer edits on our side, "diff before exporting and fail"): exports an
+  integration's draft read-only, compares it by meaning with a baseline export, exit 1 on any difference (paths with
+  flow/step names, never values), always ignores and reports `configuration.instance.version`. `npm run rillet:drift`.
+  15 tests; live: DEV == baseline (exit 0), v45 backup → 36 differences (exit 1). Release routine (facts): the baseline is
+  now the post-publish export, which replaces the pre-import backup.

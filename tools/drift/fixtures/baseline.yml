@@ -1,0 +1,19 @@
+configuration:
+  instance:
+    version: 00000000-0000-4000-8000-000000000001
+name: Example
+flows:
+  - name: First Flow
+    steps:
+      - name: Trigger
+        action:
+          component: { key: webhook-triggers, version: 9 }
+      - name: Build Body
+        action:
+          component: { key: code, version: 11 }
+        inputs:
+          code: { type: value, value: "module.exports = async () => ({ data: 1 });" }
+requiredConfigVars:
+  - key: Api Key
+    dataType: string
+    defaultValue: placeholder

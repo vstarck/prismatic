@@ -21,7 +21,8 @@
     "prepare": "node tools/secrets/install-hook.mjs --quiet",
     "verify": "node tools/verify.mjs",
     "rillet:mocked": "node integrations/rillet/mocked-runs.mjs",
-    "rillet:webhook": "node integrations/rillet/send-test-webhook.mjs"
+    "rillet:webhook": "node integrations/rillet/send-test-webhook.mjs",
+    "rillet:drift": "node tools/drift/drift.mjs --baseline integrations/rillet/rillet-export.yml --integration SW50ZWdyYXRpb246NjA0MDQ5YTItMTMzYS00ZmU1LThiYjEtOWVmNDQ4YWUwNzA3 --profile dealhub-dev"
   },
   "dependencies": {
     "react": "^19.3.1",
