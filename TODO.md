@@ -17,7 +17,6 @@ Tags: arc number · **@us** (we do it) · **@maintainer** (needs your decision o
 Account custom fields: off the table since 2026-12-18 (needs a Billy change on DealHub's side; arc 0010 log). v39's account part stays dormant.
 
 ## Now
-- [ ] DEV-51920 PR: push `DEV-51920` (local `80f0aa8` adds `integrations/rillet/rillet-export.yml`, v46) and open the Bitbucket PR into `DealHub` with `docs/outbox/2026-12-23-dev-51920-pr.md` · 0005 · @maintainer
 - [ ] Before or with the PR: the component README says "Published to: not published yet" (it is v37 in DEV) and its Scope still lists ⬜ items; refresh it. The root `README.md` and `components/README.md` placeholders: the maintainer fills them later (for DealHub's devs and future agents) · 0005 · @us + @maintainer
 - [ ] Tell DealHub's developer about the add buttons: "Add Subsidiary"/"Add Field" can't be set; Prismatic's form renderer only shows "Add to <label>", so v46 reads "Add to Subsidiaries" and "Add to Invoice Fields" (`docs/prismatic/low-code/config-and-connections.md`) · 0010 · @maintainer
 - [ ] Marketplace card (v43 description): check the four lines show as separate lines, not run together · 0010 · @maintainer
@@ -85,6 +84,7 @@ Account custom fields: off the table since 2026-12-18 (needs a Billy change on D
 - [ ] `rillet` Find Customer / Create Customer return the whole Rillet customer, but the flows read only `id` (personal data only where used, 2026-12-02): return less, or a slimmer action · 0005 · @us
 
 ## Done
+- [x] 2026-12-28: DEV-51920 pushed (`80f0aa8`, Rillet export v46) and the Bitbucket PR into `DealHub` opened as a draft · 0005
 - [x] 2026-12-22: v46 published (rillet v37 List Label: "Add to Subsidiaries", "Add to Invoice Fields"); instance on v46, labels confirmed. v45 (rillet v36: Subsidiaries rows without notes) · 0010
 - [x] 2026-12-21: v44 published: Account Sync update sends `billing_addresses` only (Rillet 400 on `address` + `billing_addresses`); DH-US0000000002/3 re-synced, in Rillet. v43: Account custom field section hidden, new marketplace description · 0008/0010
 - [x] 2026-12-14: Custom fields end to end on the instance (v37, custom_field_1 → PO Reference): INV-000017 with CF1 = "test" → Rillet invoice metadata PO Reference = "test" (maintainer screenshot; run steps Map Custom Fields → `metadata.po_reference`, Update Invoice Metadata `held: false`, no warnings). INV-000014–16 were posted with CF1 empty: nothing written, as designed · 0010
