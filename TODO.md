@@ -84,6 +84,7 @@ Account custom fields: off the table since 2026-12-18 (needs a Billy change on D
 - [ ] `rillet` Find Customer / Create Customer return the whole Rillet customer, but the flows read only `id` (personal data only where used, 2026-12-02): return less, or a slimmer action · 0005 · @us
 
 ## Done
+- [x] 2026-12-30: PRD re-read and compared with the integration (chat); Invoice Posted's text follows Story 8 (`0b8e350`, branch). Order-time account update kept as NetSuite does; asked DealHub (outbox Q10) · 0005
 - [x] 2026-12-30: PO end to end on Newac22: DH-US0000000005 posted → Rillet `cf6ce4df-…` (UNPAID, 4000) with `metadata.po_number` and the three custom fields; callback SUCCESS with both ids · 0010
 - [x] 2026-12-30: Deferred minors of the 2026-12-18 reviews: accordion scopes escaped, Metadata Field Mapping help, get-invoice-payload header, README deployment bullets rejoined, TARGET change log in date order, `taxTransactionCode` checked (schema `string`). Dropped as obsolete since v36 removed Subsidiaries Notes: the Header Column "Notes" test and build-yaml's Notes comment. `rillet.yml` differs from DEV only by that header comment (next integration release) · 0010
 - [x] 2026-12-30: DEV Subskribe Generic Router re-exported (v40) into `examples/dealhub-dev/`; notes in `docs/apps/dealhub-billy.md` · 0005

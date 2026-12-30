@@ -54,6 +54,12 @@ accounts and Rillet → DealHub payments work end to end, US and UK entities.
    it ("As DealHub") instead of the admin setting Outbound or Inbound by hand.
    *Meanwhile:* everything runs on DEV; Phase 2 is not started.
 
+10. **Account update on an order** (added 2026-12-30). The PRD (Stories 2, 3, 6) updates a synced customer only on an
+    invoice or by request ("Update in ERP"), never on an order. Your NetSuite "Account Sync" (DEV-52862) updates changed
+    fields on the `Order Executed` call too. Which one should Rillet follow? And which event will "Update in ERP" send:
+    the flow can't tell it from an order today (the router passes the payload, not the event type).
+    *Meanwhile:* as NetSuite: an order updates the changed fields (one Rillet call, none when nothing changed).
+
 ## For the PRD owner (no answer needed)
 
 1. Tax: sent per line only. An invoice-level `tax_amount` makes Rillet count it twice.
