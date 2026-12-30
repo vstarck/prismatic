@@ -56,7 +56,7 @@ selection: those exist only on `FULL` invoices. Metadata is written after the cr
 | `customFields` | yes | invoice metadata | ✅ arc 0010 |
 | `purchaseOrderNumber` | yes (INV-000015, INV-000016, 2026-12-14) | invoice metadata | ✅ when mapped (Invoice Standard Field Map, v40) |
 | `note` | yes (INV-000016) | invoice metadata | ✅ when mapped (≤ 256 characters, one line) |
-| `taxTransactionCode` | no | invoice metadata | ✅ when mapped |
+| `taxTransactionCode` | no | invoice metadata | ✅ when mapped (schema type `string`, so offered; checked 2026-12-30) |
 | `resellerAccountId` | no | — (a customer family?) | ❌ TARGET Q17 |
 | `subscriptionId` | yes | — (Rillet contracts out of scope) | — |
 | `shippingContact` | yes | customer `shipping_addresses` | ❌ (see account) |

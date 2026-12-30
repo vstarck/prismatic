@@ -1,6 +1,6 @@
 // invoiceId is the router's entityId (the DealHub invoice id). Never change the idempotencyKey format: a re-sent
-// invoice held for approval must get the same key (Create Invoice turns it into a UUID v8). accountSyncRequest is the
-// body for Invoke Flow → "Account Sync" (NetSuite's shape). Only the fields later steps read: personal data where used.
+// invoice held for approval must get the same key (Create Invoice: UUID v8). accountSyncRequest: Account Sync's body.
+// Only fields later steps read, personal data where used; Map Custom Fields' standard rows read the raw trigger instead.
 module.exports = async ({ logger, configVars }, stepResults) => {
   const data = stepResults.invoicePostedTrigger.results.body.data;
   assert(data && typeof data === "object", "MAPPING_INCOMPLETE: the event has no body.");
