@@ -79,8 +79,8 @@ _(source: `prism graphql query` on the instance's `flowConfigs` + router `Get We
 
 ⚠ **The live router maps `Order Executed` → flow `Account Sync`** (hard-coded in "Get Flow Name" and "Build WebhookUrl
 Query"), and checks whether the called flow is async ("Flow Type", "Flow Is Async?": an `executionId` in the response)
-before the 100 s sleep. Neither is in our 2026-11-17 export, which is out of date. _(source: DEV Subskribe Generic
-Router export + execution logs showing `flowConfigs(flow_Name: "Account Sync")`, 2026-12-03)_
+before the 100 s sleep. Both are in our export since the v40 re-export (2026-12-30). _(source: DEV Subskribe Generic
+Router export v40, 2026-12-30; execution logs showing `flowConfigs(flow_Name: "Account Sync")`, 2026-12-03)_
 
 ⚠ **DEV differs:** the router exported from DealHub DEV (`examples/dealhub-dev/subskribe-generic-router-export.yml`) uses a plain `webhook-triggers` trigger, not the HMAC one, so the repo and DEV are out of sync on auth.
 
@@ -93,12 +93,22 @@ Router export + execution logs showing `flowConfigs(flow_Name: "Account Sync")`,
   what DealHub stored from earlier callbacks).
 - ⚠ `entity` at the top level is the **object type** (`Object`), not the selling entity.
 
-**What the router reads back:** the results of the flow's last-finishing step. If the execution has an `error`
-→ FAILURE with that message. Otherwise SUCCESS with `internalId: results.id`, `externalId: results.tranId`
-(NetSuite names). `entityType` = `"account"` if the last step's **name** contains "account", else `"invoice"`.
+**What the router reads back** ("Get Flow Response", v40): for a **synchronous** flow, the HTTP answer (its `data`
+if present); for an **async** one, after the 100 s sleep, the results of the last-finishing step (decoded msgpack, its
+`data` if present), or `{ error }` when the execution failed. If that response has `error` → FAILURE, else SUCCESS
+with `internalId: id`, `externalId: tranId` (NetSuite names); `ignoreCallback: true` → no callback.
 
-**Callback payload** posted to the "Dealhub Callback" flow:
-`{ payload: { customerExternalId, status, message | internalId, externalId }, entityId, entity, flowName, status, entityType }`.
+**Callback payload** (v40) posted to the "Dealhub Callback" flow: `{ payload, entityId, entity, flowName, status }`,
+`payload` = `{ customerExternalId, status, message, internalId, externalId, syncSourceId, objectUpdatedOn, eventType }`.
+- SUCCESS `message`: the response's `flowSyncMessage`, else "`<flow>` run SUCCESSFULLY." ("Invoice `<tranId>` has been
+  created." for Invoice Created).
+- FAILURE `message`: the response's **`erpMessage ?? error.data.error`**, plus `testErrorMessage: error.message`.
+  Every ERP flow (NetSuite, Campfire, Rillet) answers `{ error: "<text>" }`, where both read `undefined`, unless the
+  response nests deeper than the code suggests. UNVERIFIED: a live failure decides it.
+- `syncSourceId` / `objectUpdatedOn`: the response's, else the event's `SyncSourceId` / `dataPayload.account.updatedOn`
+  (FAILURE only; that fallback throws if the payload has no `account`).
+- `entityType` (last step's name contains "account") is still computed but no longer sent.
+
 That flow (cross-flow trigger, reached through its webhook URL) cleans the error message (NetSuite
 `o:errorDetails`), sets `erpSyncMessage = "<flow> execution FAILED, message: …"` on failure, and calls
 `dealhubCallback(entity, entityId, payload)`.

@@ -37,7 +37,7 @@ Account custom fields: off the table since 2026-12-18 (needs a Billy change on D
 - [ ] Bank per subsidiary (v30+; instance now on v39): the next payment on ENT-1 or DHUK confirms the DealHub bank comes from the Subsidiaries rows (ENT-1 → `BANK-9FYFPGN`, DHUK → `BANK-1X6X9NM`) · 0007 · @maintainer
 - [ ] v23 instance checks, remaining: (2) an executed order for a new account → customer created, DealHub account SUCCESS with the Rillet id (first real router callback on the new answer), then its invoice found by ERP id; (3) rename that account in DealHub, new invoice → Rillet name changes, Rillet Account Sync logs the echo. Check (1) done 2026-12-07 (INV-000011, DH-UK0000000003: "changed: nothing", created, callbacks SUCCESS) · 0008 · @maintainer
 - [ ] Rillet sandbox leftovers from the product-mapping tests (2026-12-07): invoice `TEST-FIELDS-1796657938` (`2e5a232a-…`, Adobe, $10) kept for the UI check: delete it; Data Storage keeps tags `dealhub`=`Add On`, `external_id`=`test` (UI examples); field `__test` (values 1, 2) unused: delete when done · 0005 · @maintainer
-- [ ] Re-export the DEV Subskribe Generic Router into `examples/dealhub-dev/` (sanitized): ours is from 2026-11-17 and lacks the `Order Executed` → Account Sync mapping and the async check · @us
+- [ ] Router v40 failure message: the router now reads `erpMessage ?? error.data.error` from a failed flow's answer, while every ERP flow answers `{ error: "<text>" }`. A live failure (Newac22) shows what DealHub gets: if empty, answer `erpMessage` too (and tell DealHub: NetSuite and Campfire would be hit as well). `docs/apps/dealhub-billy.md` § Subskribe Generic Router · 0005 · @us
 - [ ] Send DealHub the questions `docs/outbox/2026-12-08-dealhub-questions.md` (9 questions, each with what we do meanwhile, plus PRD notes; replaces the 2026-12-02 list) · 0005/0007/0008 · @maintainer
 - [ ] Report to DealHub (security): a Prismatic connection API key committed in `xero-webhooks-export.yml` (rotate), and the Xero verifier token logged by `verifySignature`; the Stripe "ACH Webhook" acting on unsigned events (fake payments possible), the Subskribe router's HMAC secret committed; plus the Xero delete-on-failure behavior (`docs/apps/dealhub-billy.md`, ERP payments) · @maintainer
 - [ ] Delete the scratch integration "DEV – Rillet Webhook Capture" in DEV (FIFO confirmed on the deployed instance 2026-11-26; needs approval) · 0007 · @us
@@ -86,6 +86,7 @@ Account custom fields: off the table since 2026-12-18 (needs a Billy change on D
 - [ ] `rillet` Find Customer / Create Customer return the whole Rillet customer, but the flows read only `id` (personal data only where used, 2026-12-02): return less, or a slimmer action · 0005 · @us
 
 ## Done
+- [x] 2026-12-30: DEV Subskribe Generic Router re-exported (v40) into `examples/dealhub-dev/`; notes in `docs/apps/dealhub-billy.md` · 0005
 - [x] 2026-12-28: `DEV-51920` pushed at `577e6bd`: `integrations/rillet/README.md` (contracts, flows, setup outside Prismatic) · 0005
 - [x] 2026-12-28: `DEV-51920` pushed at `7168559`: component README refresh, docs split into `components/rillet/docs/`, comment and import-order fixes; the draft PR shows them · 0005
 - [x] 2026-12-28: DEV-51920 pushed (`80f0aa8`, Rillet export v46) and the Bitbucket PR into `DealHub` opened as a draft · 0005
