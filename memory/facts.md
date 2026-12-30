@@ -9,6 +9,7 @@
 ## Prismatic
 - There is no public full schema for the integration YAML. The docs show only top-level keys. _(source: docs research, 2026-10-29)_
 - Low-code to code-native conversion is one-way. _(source: Prismatic docs, 2026-10-29)_
+- An instance's **"needs deploy"** (`needsDeploy`) comes from saving its config without deploying, e.g. opening the wizard to look and finishing it; runs keep the last deployed config until a deploy. Who and when: `prism graphql query` on `activities(description_Icontains: "<instance id without the SW5zdGFuY2U6 prefix>")` ("updated" vs "deployed" Instance). Check it before a live test. _(source: DEV Rillet instance, update 2026-12-22 13:25Z after the v46 deploy, activity log, 2026-12-30)_
 - The official Prism MCP server (`@prismatic-io/prism-mcp`) focuses on code-native integrations and connectors, not low-code YAML. _(source: Prismatic docs, 2026-10-29)_
 
 - Step reference ids derive from step names; renaming a step breaks references to it. Rule: see docs/prismatic/yaml-format.md. _(source: netsuite-v1 export, 2026-10-29)_
