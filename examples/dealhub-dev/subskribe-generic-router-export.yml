@@ -4,6 +4,9 @@ configPages:
       - type: configVar
         value: Prismatic Connection
     name: Configuration
+configuration:
+  instance:
+    version: 5b059012-6844-4330-b111-1e25207ce207
 defaultInstanceProfile: Default Instance Profile
 definitionVersion: 7
 description: ''
@@ -209,12 +212,7 @@ flows:
         inputs:
           code:
             type: value
-            value: |-
-              module.exports = async ({ logger, configVars }, stepResults) => {
-                const flowName = stepResults.generalRouterProcessor.results.body.data["EventType"] || '';
-
-                return { data: flowName };
-              };
+            value: "module.exports = async ({ logger, configVars }, stepResults) => {\n\tlet flowName =\n\t\tstepResults.generalRouterProcessor.results.body.data[\"EventType\"] || \"\";\n\n\tif (flowName === \"Order Executed\") {\n\t\tflowName = \"Account Sync\";\n\t}\n\n\treturn { data: flowName };\n};\n"
         name: Get Flow Name
       - action:
           component:
@@ -242,6 +240,7 @@ flows:
                         const entityId = stepResults.generalRouterProcessor.results.body.data.Id;
                         const entity = stepResults.generalRouterProcessor.results.body.data.Object;
                         const customerExternalId = stepResults.generalRouterProcessor.results.body.data.CustomerExternalId;
+                        const syncSourceId = stepResults.generalRouterProcessor.results.body.data.SyncSourceId;
                         const flowName = stepResults.getFlowName.results;
 
                         // if (typeof payload === "string") {
@@ -309,7 +308,8 @@ flows:
                           account,
                           entityId,
                           entity,
-                          customerExternalId
+                          customerExternalId, 
+                          syncSourceId
                           // canceledInvoice,
                           // payment
                         };
@@ -516,42 +516,7 @@ flows:
                     inputs:
                       code:
                         type: value
-                        value: >
-                          module.exports = async ({ logger, configVars },
-                          stepResults) => {
-                            const instanceId = stepResults.processInstances.currentItem.id;
-                            const eventType = stepResults.generalRouterProcessor.results.body.data.EventType;
-                            const gqlQuery = buildInstanceFlowQuery(instanceId, eventType);
-                            console.log(gqlQuery);
-
-                            return { data: gqlQuery };
-                          };
-
-
-                          function buildInstanceFlowQuery(
-                            instanceId,
-                            eventType
-                          ) {
-                            var filterParam = "";
-                            if (eventType) {
-                              const safeFlowName = eventType.replace(/"/g, '\\"');
-                              filterParam = `(flow_Name: "${safeFlowName}")`;
-                            }
-
-                            const query = `
-                              query {
-                                instance(id: "${instanceId}") {
-                                  flowConfigs${filterParam} {
-                                    nodes {
-                                      webhookUrl
-                                    }
-                                  }
-                                }
-                              }
-                            `;
-
-                            return query;
-                          }
+                        value: "module.exports = async ({ logger, configVars }, stepResults) => {\n\tconst instanceId = stepResults.processInstances.currentItem.id;\n\n\tlet eventType =\n\t\tstepResults.generalRouterProcessor.results.body.data.EventType || \"\";\n\n\tif (eventType === \"Order Executed\") {\n\t\teventType = \"Account Sync\";\n\t}\n\n\tconst gqlQuery = buildInstanceFlowQuery(instanceId, eventType);\n\tconsole.log(gqlQuery);\n\n\treturn { data: gqlQuery };\n};\n\nfunction buildInstanceFlowQuery(instanceId, eventType) {\n\tvar filterParam = \"\";\n\tif (eventType) {\n\t\tconst safeFlowName = eventType.replace(/\"/g, '\\\\\"');\n\t\tfilterParam = `(flow_Name: \"${safeFlowName}\")`;\n\t}\n\n\tconst query = `\n    query {\n      instance(id: \"${instanceId}\") {\n        flowConfigs${filterParam} {\n          nodes {\n            webhookUrl\n          }\n        }\n      }\n    }\n  `;\n\n\treturn query;\n}\n"
                     name: Build WebhookUrl Query
                   - action:
                       component:
@@ -632,8 +597,7 @@ flows:
                                 value: '60000'
                               url:
                                 type: template
-                                value: >-
-                                  {{$getWebhookUrl.results.data.data.instance.flowConfigs.nodes.0.webhookUrl}}
+                                value: '{{$getWebhookUrl.results.data.data.instance.flowConfigs.nodes.0.webhookUrl}}'
                               useExponentialBackoff:
                                 type: value
                                 value: 'false'
@@ -641,67 +605,151 @@ flows:
                           - action:
                               component:
                                 isPublic: true
-                                key: sleep
-                                version: 2
-                              key: sleep
+                                key: code
+                                version: 8
+                              key: runCode
                             description: ''
                             inputs:
-                              ms:
+                              code:
                                 type: value
-                                value: '100000'
-                            name: Sleep
+                                value: "module.exports = async ({ logger, configVars }, stepResults) => {\n\tconst result = stepResults.callFlow.results || {};\n\n\tconst isAsync = Boolean(result.executionId || result.execution_id);\n\n\treturn {\n\t\tdata: {\n\t\t\tresult,\n\t\t\tisAsync,\n\t\t\tisSync: !isAsync,\n\t\t},\n\t};\n};"
+                            name: Flow Type
                           - action:
                               component:
                                 isPublic: true
-                                key: prismatic
-                                version: 4
-                              key: rawRequest
+                                key: branch
+                                version: 3
+                              key: branchOnExpression
+                            branches:
+                              - name: 'Yes'
+                                steps:
+                                  - action:
+                                      component:
+                                        isPublic: true
+                                        key: sleep
+                                        version: 2
+                                      key: sleep
+                                    description: ''
+                                    inputs:
+                                      ms:
+                                        type: value
+                                        value: '100000'
+                                    name: Sleep
+                                  - action:
+                                      component:
+                                        isPublic: true
+                                        key: prismatic
+                                        version: 4
+                                      key: rawRequest
+                                    description: ''
+                                    inputs:
+                                      connection:
+                                        type: configVar
+                                        value: Prismatic Connection
+                                      query:
+                                        type: value
+                                        value: |-
+                                          # query exampleQuery($id: ID!) {
+                                          #   executionResult(id: $id) {
+                                          #     error
+                                          #     endedAt
+                                          #     stepResults {
+                                          #       nodes {
+                                          #         hasError
+                                          #         endedAt
+                                          #         resultsUrl
+                                          #         stepName
+                                          #       }
+                                          #     }
+                                          #   }
+                                          # }
+
+                                          query exampleQuery($id: ID!) {
+                                            executionResult(id: $id) {
+                                              error
+                                              endedAt
+                                              stepResults(first: 100, sortBy: [{ field: ENDED_AT, direction: DESC }]) {
+                                                nodes {
+                                                  hasError
+                                                  endedAt
+                                                  resultsUrl
+                                                  stepName
+                                                }
+                                              }
+                                            }
+                                          }
+                                      variables:
+                                        type: complex
+                                        value:
+                                          - name:
+                                              type: value
+                                              value: id
+                                            type: reference
+                                            value: callFlow.results.executionId
+                                    name: Get Execution Result
+                                  - action:
+                                      component:
+                                        isPublic: true
+                                        key: code
+                                        version: 8
+                                      key: runCode
+                                    description: ''
+                                    inputs:
+                                      code:
+                                        type: value
+                                        value: >
+                                          module.exports = async ({ logger,
+                                          configVars }, stepResults) => {
+                                            const stepsResults =
+                                              stepResults.getExecutionResult.results.data.data.executionResult.stepResults
+                                                .nodes;
+                                            const error =
+                                              stepResults.getExecutionResult.results.data.data.executionResult.error;
+
+                                            // Find the step with the most recent endedAt.
+                                            const lastStep = stepsResults.reduce((latest, current) => {
+                                              return new Date(current.endedAt) > new Date(latest.endedAt)
+                                                ? current
+                                                : latest;
+                                            }, stepsResults[0]);
+
+                                            const stepName = lastStep?.stepName;
+                                            
+                                            console.log("lastStep", lastStep);
+                                            console.log("stepResults", stepResults);
+                                            console.log("stepName", stepName);
+
+                                            const entityType =
+                                              typeof stepName === "string" && stepName.toLowerCase().includes("account")
+                                                ? "account"
+                                                : "invoice";
+
+                                            return {
+                                              data: {
+                                                lastStep,
+                                                stepsResults,
+                                                error,
+                                                entityType
+                                              },
+                                            };
+                                          };
+                                    name: Get Last Step
+                              - name: Else
+                                steps: []
                             description: ''
                             inputs:
-                              connection:
-                                type: configVar
-                                value: Prismatic Connection
-                              query:
-                                type: value
-                                value: |-
-                                  # query exampleQuery($id: ID!) {
-                                  #   executionResult(id: $id) {
-                                  #     error
-                                  #     endedAt
-                                  #     stepResults {
-                                  #       nodes {
-                                  #         hasError
-                                  #         endedAt
-                                  #         resultsUrl
-                                  #         stepName
-                                  #       }
-                                  #     }
-                                  #   }
-                                  # }
-
-                                  query exampleQuery($id: ID!) {
-                                    executionResult(id: $id) {
-                                      error
-                                      endedAt
-                                      stepResults(first: 100, sortBy: [{ field: ENDED_AT, direction: DESC }]) {
-                                        nodes {
-                                          hasError
-                                          endedAt
-                                          resultsUrl
-                                          stepName
-                                        }
-                                      }
-                                    }
-                                  }
-                              variables:
+                              conditions:
                                 type: complex
                                 value:
-                                  - name:
-                                      type: value
-                                      value: id
-                                    type: reference
-                                    value: callFlow.results.executionId
-                            name: Get Execution Result
+                                  - name: 'Yes'
+                                    type: complex
+                                    value:
+                                      - and
+                                      - - isTrue
+                                        - name: ''
+                                          type: reference
+                                          value: flowType.results.isAsync
+                            name: Flow Is Async?
                           - action:
                               component:
                                 isPublic: true
@@ -712,94 +760,7 @@ flows:
                             inputs:
                               code:
                                 type: value
-                                value: >
-                                  module.exports = async ({ logger, configVars
-                                  }, stepResults) => {
-                                    const stepsResults =
-                                      stepResults.getExecutionResult.results.data.data.executionResult.stepResults
-                                        .nodes;
-                                    const error =
-                                      stepResults.getExecutionResult.results.data.data.executionResult.error;
-
-                                    // Find the step with the most recent endedAt.
-                                    const lastStep = stepsResults.reduce((latest, current) => {
-                                      return new Date(current.endedAt) > new Date(latest.endedAt)
-                                        ? current
-                                        : latest;
-                                    }, stepsResults[0]);
-
-                                    const stepName = lastStep?.stepName;
-                                    
-                                    console.log("lastStep", lastStep);
-                                    console.log("stepResults", stepResults);
-                                    console.log("stepName", stepName);
-
-                                    const entityType =
-                                      typeof stepName === "string" && stepName.toLowerCase().includes("account")
-                                        ? "account"
-                                        : "invoice";
-
-                                    return {
-                                      data: {
-                                        lastStep,
-                                        stepsResults,
-                                        error,
-                                        entityType
-                                      },
-                                    };
-                                  };
-                            name: Get Last Step
-                          - action:
-                              component:
-                                isPublic: true
-                                key: code
-                                version: 8
-                              key: runCode
-                            description: ''
-                            inputs:
-                              code:
-                                type: value
-                                value: >
-                                  module.exports = async ({ logger, configVars
-                                  }, stepResults) => {
-                                    const axios = require("axios");
-                                    const msgpack = require("@msgpack/msgpack");
-                                    let error = stepResults.getLastStep.results.error;
-
-                                    if (error) {
-                                      return {
-                                        data: {
-                                          error,
-                                        },
-                                      };
-                                    }
-
-                                    const url = stepResults.getLastStep.results.lastStep.resultsUrl;
-
-                                    let decoded;
-                                    try {
-                                      if (!url) {
-                                        throw new Error("There is no URL in lastStep.resultsUrl");
-                                      }
-
-                                      console.log("Downloading File from", url);
-
-                                      // Download binary file (.msgpack)
-                                      const response = await axios.get(url, {
-                                        responseType: "arraybuffer",
-                                      });
-
-                                      // Decode file using msgpack
-                                      decoded = msgpack.decode(new Uint8Array(response.data));
-
-                                      console.log("Decoded content:", decoded);
-
-                                    } catch (err) {
-                                      console.error("Error:", err.message);
-                                    }
-
-                                    return { data: decoded.data };
-                                  };
+                                value: "// module.exports = async ({ logger, configVars }, stepResults) => {\n//   const axios = require(\"axios\");\n//   const msgpack = require(\"@msgpack/msgpack\");\n//   let error = stepResults.getLastStep.results.error;\n\n//   if (error) {\n//     return {\n//       data: {\n//         error,\n//       },\n//     };\n//   }\n\n//   const url = stepResults.getLastStep.results.lastStep.resultsUrl;\n\n//   let decoded;\n//   try {\n//     if (!url) {\n//       throw new Error(\"There is no URL in lastStep.resultsUrl\");\n//     }\n\n//     console.log(\"Downloading File from\", url);\n\n//     // Download binary file (.msgpack)\n//     const response = await axios.get(url, {\n//       responseType: \"arraybuffer\",\n//     });\n\n//     // Decode file using msgpack\n//     decoded = msgpack.decode(new Uint8Array(response.data));\n\n//     console.log(\"Decoded content:\", decoded);\n\n//   } catch (err) {\n//     console.error(\"Error:\", err.message);\n//   }\n\n//   return { data: decoded.data };\n// };\nmodule.exports = async ({ logger, configVars }, stepResults) => {\n\tconst axios = require(\"axios\");\n\tconst msgpack = require(\"@msgpack/msgpack\");\n\n\tconst callFlowResult = stepResults.callFlow?.results || {};\n\n\t// Determine whether the invoked flow is asynchronous.\n\tconst isAsync = Boolean(\n\t\tcallFlowResult.executionId || callFlowResult.execution_id,\n\t);\n\n\t// Synchronous execution: response is already available.\n\tif (!isAsync) {\n\t\tconst syncResult =\n\t\t\tcallFlowResult.data !== undefined\n\t\t\t\t? callFlowResult.data\n\t\t\t\t: callFlowResult;\n\n\t\treturn {\n\t\t\tdata: syncResult,\n\t\t};\n\t}\n\n\t// Asynchronous execution: retrieve the completed execution result.\n\tconst lastStepResult = stepResults.getLastStep?.results || {};\n\tconst error = lastStepResult.error;\n\n\tif (error) {\n\t\treturn {\n\t\t\tdata: {\n\t\t\t\terror,\n\t\t\t},\n\t\t};\n\t}\n\n\tconst url = lastStepResult.lastStep?.resultsUrl;\n\n\tlet decoded;\n\n\ttry {\n\t\tif (!url) {\n\t\t\tthrow new Error(\"There is no URL in lastStep.resultsUrl\");\n\t\t}\n\n\t\tlogger.info(\"Downloading async execution result from:\", url);\n\n\t\tconst response = await axios.get(url, {\n\t\t\tresponseType: \"arraybuffer\",\n\t\t});\n\n\t\tdecoded = msgpack.decode(new Uint8Array(response.data));\n\n\t\tlogger.info(\"Decoded async execution result:\", decoded);\n\n\t\tif (decoded?.data !== undefined) {\n\t\t\treturn {\n\t\t\t\tdata: decoded.data,\n\t\t\t};\n\t\t}\n\n\t\treturn {\n\t\t\tdata: decoded,\n\t\t};\n\t} catch (err) {\n\t\tlogger.error(\"Error retrieving async execution result:\", err.message);\n\n\t\treturn {\n\t\t\tdata: {\n\t\t\t\terror: err.message,\n\t\t\t},\n\t\t};\n\t}\n};"
                             name: Get Flow Response
                           - action:
                               component:
@@ -913,31 +874,7 @@ flows:
                                             inputs:
                                               code:
                                                 type: value
-                                                value: >
-                                                  module.exports = async ({ logger,
-                                                  configVars }, stepResults) => {
-                                                    const payload = stepResults.getPayload.results;
-                                                    const entityId = payload.entityId;
-                                                    const entity = payload.entity
-                                                    const error = stepResults.getFlowResponse.results.error;
-                                                    const flowName = stepResults.getFlowName.results;
-                                                    const entityType = stepResults.getLastStep.results.entityType;
-
-                                                    const invoiceCallbackPayload = {
-                                                      customerExternalId: stepResults.generalRouterProcessor.results.body.data["CustomerExternalId"],
-                                                      status: "FAILURE",
-                                                      message: error,
-                                                      // erpLastSyncDate: new Date().toISOString(),
-                                                    };
-                                                    return {
-                                                      payload: invoiceCallbackPayload,
-                                                      entityId: entityId,
-                                                      entity: entity,
-                                                      flowName: flowName,
-                                                      status: "FAILURE",
-                                                      entityType: entityType
-                                                    };
-                                                  };
+                                                value: "module.exports = async ({ logger, configVars }, stepResults) => {\n\tconst payload = stepResults.getPayload.results;\n\tconst entityId = payload.entityId;\n\tconst entity = payload.entity;\n\tconst error = stepResults.getFlowResponse.results.error;\n\tconst erpMessage = stepResults.getFlowResponse.results.erpMessage;\n\tconst flowName = stepResults.getFlowName.results;\n\tconst eventType =\n\t\tstepResults.generalRouterProcessor.results.body.data.EventType || \"\";\n\tconst flowResponse = stepResults.getFlowResponse.results;\n\tconst entityERPId = flowResponse.id;\n\tconst entityERPTranId = flowResponse.tranId;\n\tconst syncSourceId = flowResponse.syncSourceId ?? payload.syncSourceId;\n\tconst objectUpdatedOn = flowResponse.objectUpdatedOn ?? payload.dataPayload.account.updatedOn;\n\n\tconst invoiceCallbackPayload = {\n\t\tcustomerExternalId:\n\t\t\tstepResults.generalRouterProcessor.results.body.data[\n\t\t\t\t\"CustomerExternalId\"\n\t\t\t],\n\t\tstatus: \"FAILURE\",\n\t\tmessage: erpMessage ?? error?.data?.error,\n\t\ttestErrorMessage: error?.message,\n\t\tinternalId: entityERPId,\n\t\texternalId: entityERPTranId,\n\t\tsyncSourceId: syncSourceId,\n\t\tobjectUpdatedOn: objectUpdatedOn,\n\t\teventType: eventType\n\t};\n\treturn {\n\t\tpayload: invoiceCallbackPayload,\n\t\tentityId: entityId,\n\t\tentity: entity,\n\t\tflowName: flowName,\n\t\tstatus: \"FAILURE\",\n\t\t// entityType: entityType\n\t};\n};\n"
                                             name: Build Dealhub Callback on Error Payload
                                           - action:
                                               component:
@@ -958,8 +895,7 @@ flows:
                                                 value: ''
                                               data:
                                                 type: reference
-                                                value: >-
-                                                  buildDealhubCallbackOnErrorPayload.results
+                                                value: buildDealhubCallbackOnErrorPayload.results
                                               debugRequest:
                                                 type: value
                                                 value: 'true'
@@ -992,8 +928,7 @@ flows:
                                                 value: ''
                                               url:
                                                 type: template
-                                                value: >-
-                                                  {{$getDealhubcallbackWebhookUrl.results.data.data.instance.flowConfigs.nodes.0.webhookUrl}}
+                                                value: '{{$getDealhubcallbackWebhookUrl.results.data.data.instance.flowConfigs.nodes.0.webhookUrl}}'
                                               useExponentialBackoff:
                                                 type: value
                                                 value: 'false'
@@ -1010,45 +945,7 @@ flows:
                                             inputs:
                                               code:
                                                 type: value
-                                                value: >
-                                                  module.exports = async ({ logger,
-                                                  configVars }, stepResults) => {
-                                                    const payload = stepResults.getPayload.results;
-                                                    const entityId = payload.entityId;
-                                                    const entity = payload.entity;
-                                                    const flowName = stepResults.getFlowName.results;
-                                                    const flowResponse = stepResults.getFlowResponse.results;
-
-                                                  console.log(flowResponse,
-                                                  'flowResponse')
-                                                    const entityERPId = flowResponse.id;
-                                                    const entityERPTranId = flowResponse.tranId;
-
-                                                    let syncMessage = `${flowName} run SUCCESSFULLY.`;
-
-                                                    if (flowName === 'Invoice Created') {
-                                                      syncMessage = `Invoice ${entityERPTranId} has been created.`
-                                                    }
-
-                                                    const dealhubCallbackPayload = {
-                                                      customerExternalId: stepResults.generalRouterProcessor.results.body.data["CustomerExternalId"],
-                                                      status: "SUCCESS",
-                                                      internalId: entityERPId,
-                                                      externalId: entityERPTranId,
-                                                      message: syncMessage,
-                                                      //erpLastSyncDate: new Date().toISOString(),
-                                                    };
-
-                                                    console.log(dealhubCallbackPayload);
-                                                    
-                                                    return {
-                                                      payload: dealhubCallbackPayload,
-                                                      entityId: entityId,
-                                                      entity: entity,
-                                                      flowName: flowName,
-                                                      status: "SUCCESS"
-                                                    };
-                                                  };
+                                                value: "module.exports = async ({ logger, configVars }, stepResults) => {\n\tconst payload = stepResults.getPayload.results;\n\tconst entityId = payload.entityId;\n\tconst entity = payload.entity;\n\tconst flowName = stepResults.getFlowName.results;\n\tconst flowResponse = stepResults.getFlowResponse.results;\n\tconst eventType =\n\t\tstepResults.generalRouterProcessor.results.body.data.EventType || \"\";\n\n\tconsole.log(flowResponse, \"flowResponse\");\n\tconst entityERPId = flowResponse.id;\n\tconst entityERPTranId = flowResponse.tranId;\n\tconst syncSourceId = flowResponse.syncSourceId;\n\tconst objectUpdatedOn = flowResponse.objectUpdatedOn;\n\tconst flowSyncMessage = flowResponse.flowSyncMessage;\n\n\tlet syncMessage = `${flowName} run SUCCESSFULLY.`;\n\n\tif (flowName === \"Invoice Created\") {\n\t\tsyncMessage = `Invoice ${entityERPTranId} has been created.`;\n\t}\n\tif (flowSyncMessage) {\n\t\tsyncMessage = flowSyncMessage;\n\t}\n\n\tconst dealhubCallbackPayload = {\n\t\tcustomerExternalId:\n\t\t\tstepResults.generalRouterProcessor.results.body.data[\n\t\t\t\t\"CustomerExternalId\"\n\t\t\t],\n\t\tstatus: \"SUCCESS\",\n\t\tinternalId: entityERPId,\n\t\texternalId: entityERPTranId,\n\t\tmessage: syncMessage,\n\t\tsyncSourceId: syncSourceId,\n\t\tobjectUpdatedOn: objectUpdatedOn,\n\t\teventType: eventType,\n\t};\n\n\tconsole.log(dealhubCallbackPayload);\n\n\treturn {\n\t\tpayload: dealhubCallbackPayload,\n\t\tentityId: entityId,\n\t\tentity: entity,\n\t\tflowName: flowName,\n\t\tstatus: \"SUCCESS\",\n\t};\n};\n"
                                             name: >-
                                               Build Dealhub Callback On Success
                                               Payload
@@ -1071,8 +968,7 @@ flows:
                                                 value: ''
                                               data:
                                                 type: reference
-                                                value: >-
-                                                  buildDealhubCallbackOnSuccessPayload.results
+                                                value: buildDealhubCallbackOnSuccessPayload.results
                                               debugRequest:
                                                 type: value
                                                 value: 'true'
@@ -1105,8 +1001,7 @@ flows:
                                                 value: ''
                                               url:
                                                 type: template
-                                                value: >-
-                                                  {{$getDealhubcallbackWebhookUrl.results.data.data.instance.flowConfigs.nodes.0.webhookUrl}}
+                                                value: '{{$getDealhubcallbackWebhookUrl.results.data.data.instance.flowConfigs.nodes.0.webhookUrl}}'
                                               useExponentialBackoff:
                                                 type: value
                                                 value: 'false'
@@ -1214,8 +1109,7 @@ flows:
                                 value: ''
                               url:
                                 type: reference
-                                value: >-
-                                  getWebhookUrlV3.results.data.data.instance.flowConfigs.nodes.0.webhookUrl
+                                value: getWebhookUrlV3.results.data.data.instance.flowConfigs.nodes.0.webhookUrl
                               useExponentialBackoff:
                                 type: value
                                 value: 'false'
@@ -1232,8 +1126,7 @@ flows:
                               - - isNotEmpty
                                 - name: ''
                                   type: reference
-                                  value: >-
-                                    getWebhookUrl.results.data.data.instance.flowConfigs.nodes
+                                  value: getWebhookUrl.results.data.data.instance.flowConfigs.nodes
                                 - name: ''
                                   type: value
                                   value: ''
@@ -1313,8 +1206,7 @@ flows:
                         value: ''
                       url:
                         type: reference
-                        value: >-
-                          getWebhookUrlV2.results.data.data.instance.flowConfigs.nodes.0.webhookUrl
+                        value: getWebhookUrlV2.results.data.data.instance.flowConfigs.nodes.0.webhookUrl
                       useExponentialBackoff:
                         type: value
                         value: 'false'
