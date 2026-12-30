@@ -103,8 +103,10 @@ with `internalId: id`, `externalId: tranId` (NetSuite names); `ignoreCallback: t
 - SUCCESS `message`: the response's `flowSyncMessage`, else "`<flow>` run SUCCESSFULLY." ("Invoice `<tranId>` has been
   created." for Invoice Created).
 - FAILURE `message`: the response's **`erpMessage ?? error.data.error`**, plus `testErrorMessage: error.message`.
-  Every ERP flow (NetSuite, Campfire, Rillet) answers `{ error: "<text>" }`, where both read `undefined`, unless the
-  response nests deeper than the code suggests. UNVERIFIED: a live failure decides it.
+  Every ERP flow (NetSuite, Campfire, Rillet) answers `{ error: "<text>" }`, where both read `undefined`: **the
+  callback carries no message**. Seen live: DH-US0000000003's FAILURE (Invoice Posted, 2026-12-21 10:41Z) reached our
+  Dealhub Callback as `{ customerExternalId, status: "FAILURE", objectUpdatedOn, eventType }` (decoded trigger result,
+  2026-12-30). An `erpMessage` in the flow's answer is the only text the router passes on.
 - `syncSourceId` / `objectUpdatedOn`: the response's, else the event's `SyncSourceId` / `dataPayload.account.updatedOn`
   (FAILURE only; that fallback throws if the payload has no `account`).
 - `entityType` (last step's name contains "account") is still computed but no longer sent.
