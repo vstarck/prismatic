@@ -21,7 +21,7 @@
 | ✅ | `entityData` | — | reference | `ref:buildCallbackPayload3.results.payload` |
 | ✅ | `entityId` | — | reference | `ref:buildCallbackPayload3.results.entityId` |
 
-<details><summary>Example from <code>integrations/rillet/rillet-export.yml</code> L1716–1742</summary>
+<details><summary>Example from <code>integrations/rillet/rillet-export.yml</code> L1961–1987</summary>
 
 ```yaml
 - action:

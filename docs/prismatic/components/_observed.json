@@ -788,6 +788,38 @@
         ]
       }
     },
+    "rillet/addFieldValues": {
+      "files": [
+        "integrations/rillet/rillet-export.yml"
+      ],
+      "inputs": {
+        "connection": [
+          "integrations/rillet/rillet-export.yml"
+        ],
+        "fieldName": [
+          "integrations/rillet/rillet-export.yml"
+        ],
+        "values": [
+          "integrations/rillet/rillet-export.yml"
+        ]
+      }
+    },
+    "rillet/createCreditMemo": {
+      "files": [
+        "integrations/rillet/rillet-export.yml"
+      ],
+      "inputs": {
+        "connection": [
+          "integrations/rillet/rillet-export.yml"
+        ],
+        "creditMemo": [
+          "integrations/rillet/rillet-export.yml"
+        ],
+        "idempotencyKey": [
+          "integrations/rillet/rillet-export.yml"
+        ]
+      }
+    },
     "rillet/createCustomer": {
       "files": [
         "integrations/rillet/rillet-export.yml"
@@ -816,6 +848,53 @@
           "integrations/rillet/rillet-export.yml"
         ],
         "invoice": [
+          "integrations/rillet/rillet-export.yml"
+        ]
+      }
+    },
+    "rillet/createInvoicePayment": {
+      "files": [
+        "integrations/rillet/rillet-export.yml"
+      ],
+      "inputs": {
+        "accountCode": [
+          "integrations/rillet/rillet-export.yml"
+        ],
+        "amount": [
+          "integrations/rillet/rillet-export.yml"
+        ],
+        "connection": [
+          "integrations/rillet/rillet-export.yml"
+        ],
+        "currency": [
+          "integrations/rillet/rillet-export.yml"
+        ],
+        "date": [
+          "integrations/rillet/rillet-export.yml"
+        ],
+        "idempotencyKey": [
+          "integrations/rillet/rillet-export.yml"
+        ],
+        "invoiceId": [
+          "integrations/rillet/rillet-export.yml"
+        ]
+      }
+    },
+    "rillet/findCreditMemoByExternalReference": {
+      "files": [
+        "integrations/rillet/rillet-export.yml"
+      ],
+      "inputs": {
+        "connection": [
+          "integrations/rillet/rillet-export.yml"
+        ],
+        "customerId": [
+          "integrations/rillet/rillet-export.yml"
+        ],
+        "externalReferenceId": [
+          "integrations/rillet/rillet-export.yml"
+        ],
+        "externalReferenceType": [
           "integrations/rillet/rillet-export.yml"
         ]
       }
@@ -852,6 +931,35 @@
         ]
       }
     },
+    "rillet/findProductsByFieldValues": {
+      "files": [
+        "integrations/rillet/rillet-export.yml"
+      ],
+      "inputs": {
+        "connection": [
+          "integrations/rillet/rillet-export.yml"
+        ],
+        "fieldName": [
+          "integrations/rillet/rillet-export.yml"
+        ],
+        "values": [
+          "integrations/rillet/rillet-export.yml"
+        ]
+      }
+    },
+    "rillet/getCreditMemo": {
+      "files": [
+        "integrations/rillet/rillet-export.yml"
+      ],
+      "inputs": {
+        "connection": [
+          "integrations/rillet/rillet-export.yml"
+        ],
+        "creditMemoId": [
+          "integrations/rillet/rillet-export.yml"
+        ]
+      }
+    },
     "rillet/getCustomer": {
       "files": [
         "integrations/rillet/rillet-export.yml"
@@ -878,6 +986,16 @@
         ]
       }
     },
+    "rillet/listBankAccounts": {
+      "files": [
+        "integrations/rillet/rillet-export.yml"
+      ],
+      "inputs": {
+        "connection": [
+          "integrations/rillet/rillet-export.yml"
+        ]
+      }
+    },
     "rillet/listInvoicePayments": {
       "files": [
         "integrations/rillet/rillet-export.yml"
@@ -891,6 +1009,35 @@
         ]
       }
     },
+    "rillet/listPaymentsUpdatedSince": {
+      "files": [
+        "integrations/rillet/rillet-export.yml"
+      ],
+      "inputs": {
+        "connection": [
+          "integrations/rillet/rillet-export.yml"
+        ],
+        "since": [
+          "integrations/rillet/rillet-export.yml"
+        ]
+      }
+    },
+    "rillet/reconcileCreditMemoApplications": {
+      "files": [
+        "integrations/rillet/rillet-export.yml"
+      ],
+      "inputs": {
+        "applications": [
+          "integrations/rillet/rillet-export.yml"
+        ],
+        "connection": [
+          "integrations/rillet/rillet-export.yml"
+        ],
+        "creditMemoId": [
+          "integrations/rillet/rillet-export.yml"
+        ]
+      }
+    },
     "rillet/rilletWebhook": {
       "files": [
         "integrations/rillet-webhook-capture/rillet-webhook-capture-export.yml",
@@ -899,6 +1046,54 @@
       "inputs": {
         "connection": [
           "integrations/rillet-webhook-capture/rillet-webhook-capture-export.yml",
+          "integrations/rillet/rillet-export.yml"
+        ]
+      }
+    },
+    "rillet/updateCustomerFields": {
+      "files": [
+        "integrations/rillet/rillet-export.yml"
+      ],
+      "inputs": {
+        "connection": [
+          "integrations/rillet/rillet-export.yml"
+        ],
+        "customerId": [
+          "integrations/rillet/rillet-export.yml"
+        ],
+        "fields": [
+          "integrations/rillet/rillet-export.yml"
+        ]
+      }
+    },
+    "rillet/updateCustomerMetadata": {
+      "files": [
+        "integrations/rillet/rillet-export.yml"
+      ],
+      "inputs": {
+        "connection": [
+          "integrations/rillet/rillet-export.yml"
+        ],
+        "customerId": [
+          "integrations/rillet/rillet-export.yml"
+        ],
+        "metadata": [
+          "integrations/rillet/rillet-export.yml"
+        ]
+      }
+    },
+    "rillet/updateInvoiceMetadata": {
+      "files": [
+        "integrations/rillet/rillet-export.yml"
+      ],
+      "inputs": {
+        "connection": [
+          "integrations/rillet/rillet-export.yml"
+        ],
+        "invoiceId": [
+          "integrations/rillet/rillet-export.yml"
+        ],
+        "metadata": [
           "integrations/rillet/rillet-export.yml"
         ]
       }
