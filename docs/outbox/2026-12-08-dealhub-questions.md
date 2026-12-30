@@ -1,5 +1,7 @@
 # DealHub × Rillet: open questions (2026-12-08)
 
+> **Replaced by `2026-12-30-dealhub-questions.md`** (refreshed; not sent). Kept as the record.
+
 Replaces the list of 2026-12-02. Answer by number ("Q3: …"). Each question says what we do meanwhile, so nothing is
 blocked by it today.
 
